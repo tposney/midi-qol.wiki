@@ -13,6 +13,18 @@ To be ready for either mode:
 - **Comparisons:** compare members with `workflow.tokenDocument`, not `workflow.token`, or use `set.has(token)`.
 - **Copies:** use `new MidiQOL.TokenDocumentSet(set)`, which keeps every member. A plain copy can lose members; see below.
 
+## Assigning a set
+
+Assigning a set to a workflow's token set (`targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `superSavers`, `semiSuperSavers`, `fumbleSaves`, `criticalSaves`, `advantageSaves`) turns it into a TokenDocumentSet, in either mode. Each member is mapped to its TokenDocument: a Token becomes its document, a TokenDocument is kept, a uuid is looked up, and anything else is dropped. So existing macros that assign plain Sets of Tokens keep working:
+
+```js
+workflow.targets = new Set(tokens);                 // Tokens
+workflow.failedSaves = new Set([tokenDocument]);    // TokenDocuments
+workflow.hitTargets = new Set([token.document.uuid]); // uuids
+```
+
+The workflow stores a new set, not the one you assigned, so later changes to your Set don't reach the workflow. Change `workflow.targets` itself (`workflow.targets.delete(token)`), or assign again.
+
 ## Copying a token set
 
 A token set can hold members that aren't drawn on the canvas you're viewing: a target on another scene or another level, or a token deleted after it was targeted. Whether a copy keeps them depends on how it's made:
