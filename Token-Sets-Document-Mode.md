@@ -10,6 +10,7 @@ To be ready for either mode:
 - **Every member:** use `set.documents` and `set.count`. For saves, damage, effects and HP, the TokenDocument's `actor` is all you need.
 - **The canvas** (distance, sight, cover, `center`, moving tokens): use `set.tokens`.
 - **`member.document`:** replace with the member itself.
+- **Harmless warnings:** while testing document mode, the getter applies to every TokenDocument, not just set members, so it also warns for code that is already safe. A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can be ignored: without the getter `x.document` is undefined for a TokenDocument and the line falls back to `x`, so it works in either mode. dnd5e (`TargetsField.getDescriptors`) and Simple Cover 5e do this on every use. Change only the lines that need `member.document` to return something.
 - **Comparisons:** compare members with `workflow.tokenDocument`, not `workflow.token`, or use `set.has(token)`.
 - **Copies:** use `new MidiQOL.TokenDocumentSet(set)`, which keeps every member. A plain copy can lose members; see below.
 
