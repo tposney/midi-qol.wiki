@@ -48,9 +48,9 @@ workflow.targets = targets;
 
 ## Survey of existing modules
 
-How many lines in each module read a workflow token set, and what document mode does to them. *Fixed by patch* lines work in document mode only because of the temporary `member.document` getter; *Still breaks* lines need changing before document mode is used. Each module's page lists every line in both groups.
+How many lines in each module read a workflow token set, and what document mode does to them. *Work only with patch* lines still run in document mode, but only because of the temporary `member.document` getter, and will break when it is removed. *Still breaks* lines need changing before document mode is used. Each module's page lists every line in both groups, with a sample fix for each line that still breaks.
 
-| Module | Lines | Break without patch | Fixed by patch | Still breaks | Fine either way |
+| Module | Lines | Break without patch | Work only with patch | Still breaks | Fine either way |
 |---|---|---|---|---|---|
 | [CAT](Token-Survey-CAT) | 34 | 7 | 5 | 2 | 27 |
 | [CPR](Token-Survey-CPR) | 535 | 163 | 153 | 10 | 372 |
