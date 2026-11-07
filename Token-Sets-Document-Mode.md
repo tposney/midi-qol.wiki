@@ -11,7 +11,28 @@ To be ready for either mode:
 - **The canvas** (distance, sight, cover, `center`, moving tokens): use `set.tokens`.
 - **`member.document`:** replace with the member itself.
 - **Comparisons:** compare members with `workflow.tokenDocument`, not `workflow.token`, or use `set.has(token)`.
-- **Copies:** `new MidiQOL.TokenDocumentSet(set)` keeps every member. `new Set(set)` and spreading keep only what reading the set gives.
+- **Copies:** use `new MidiQOL.TokenDocumentSet(set)`, which keeps every member. A plain copy can lose members; see below.
+
+## Copying a token set
+
+A token set can hold members that aren't drawn on the canvas you're viewing: a target on another scene or another level, or a token deleted after it was targeted. Whether a copy keeps them depends on how it's made:
+
+| Copy made with | Token mode (default) | Document mode |
+|---|---|---|
+| `new MidiQOL.TokenDocumentSet(set)` | every member; still a TokenDocumentSet | every member; still a TokenDocumentSet |
+| `new Set(set)`, `[...set]`, `Array.from(set)` | only the drawn members, as Tokens; the rest are dropped | every member, as TokenDocuments |
+
+A plain copy is built by iterating the set, so it gets exactly what reading the set gives. In Token mode reading gives only the drawn Tokens, so undrawn members don't make it into the copy. Tokens on the scene that are hidden or that you can't see still count as drawn.
+
+A plain copy also loses the views (`documents`, `tokens`, `count`, `uuids`), and what it holds changes type between modes, Tokens then TokenDocuments. Code that copies a set and then compares its contents with Tokens breaks when the mode changes. For example, `new Set(workflow.targets).add(workflow.token)` holds the caster twice in document mode, once as its TokenDocument and once as its Token.
+
+`new MidiQOL.TokenDocumentSet(set)` keeps every member and the views, and reads the same way as the original. Use it whenever you copy a set, for example before changing the copy and assigning it back:
+
+```js
+const targets = new MidiQOL.TokenDocumentSet(workflow.targets);
+targets.delete(workflow.token);   // a Token, TokenDocument or uuid all work
+workflow.targets = targets;
+```
 
 ## Survey of existing modules
 
@@ -23,4 +44,4 @@ How many lines in each module read a workflow token set, and what document mode 
 | [CPR](Token-Survey-CPR) | 535 | 163 | 153 | 10 | 372 |
 | [Gambit's Premades](Token-Survey-Gambits) code | 181 | 61 | 56 | 5 | 120 |
 | [Gambit's Premades](Token-Survey-Gambits) items | 37 | 14 | 11 | 3 | 23 |
-| [MISC](Token-Survey-MISC) | 140 | 26 | 18 | 8 | 114 |
+| [MISC](Token-Survey-MISC) | 140 | 25 | 18 | 7 | 115 |
