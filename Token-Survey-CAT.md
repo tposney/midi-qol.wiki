@@ -13,7 +13,26 @@ See [Token sets in document mode](Token-Sets-Document-Mode) for the migration no
 ### Still breaks with the patch (2)
 
 - `scripts/applications/dice/roll-resolver.mjs:383`<br>`const targets = workflow?.targets ? [...workflow.targets] : (game.user?.targets ? [...game.user.targets] : []);`<br>**Why:** Line 385 shows `t.name` only when `t.visible`. A TokenDocument has no `visible`, so players see every target as Unknown.
+
+  **Fix:** Read the drawn Tokens explicitly with `workflow.targets.tokens`. It gives the same Tokens in either mode, so `t.visible` works as it does today:
+
+  ```js
+  const targets = workflow?.targets ? workflow.targets.tokens : [...(game.user?.targets ?? [])];
+  if (!targets.length) return null;
+  return targets.map(t => (t.visible || game.user.isGM) ? t.name : _loc('CAT.Manual.Unknown')).join(', ');
+  ```
+
 - `scripts/utilities/workflowUtils.mjs:697`<br>`const targets = Array.from(workflow.targets).filter(token => !tokens.includes(token));`<br>**Why:** `removeTargets(workflow, tokens)` keeps a member unless `tokens.includes(member)`. The callers pass Tokens, which never equal a TokenDocument member, so nothing is removed.
+
+  **Fix:** Let the token set do the matching. `difference` compares by document, so callers can pass Tokens, TokenDocuments or uuids. `.documents` keeps every member, including targets on another scene or level, in either mode. `updateTargets` only needs each member's `id`, which a TokenDocument has:
+
+  ```js
+  async function removeTargets(workflow, tokens, userId = game.user.id) {
+      const targets = workflow.targets.difference(new Set(tokens));
+      await updateTargets(workflow, targets.documents, userId);
+  }
+  ```
+
 
 ### Fixed by the patch (5)
 
