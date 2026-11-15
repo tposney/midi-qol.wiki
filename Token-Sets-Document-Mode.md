@@ -141,37 +141,170 @@ The old names are not on a copy of an entry (`{...entry}`, `deepClone`, a serial
 
 ## What to do
 
-**Token sets**
-- **Saves, damage, effects, HP:** iterate `set.documents`; use `set.count` for how many. The TokenDocument's `actor` is all you need.
-- **The canvas** (distance, sight, cover, `center`, `w`/`h`, `bounds`, moving tokens, animations): iterate `set.tokens`, or use `doc.object` (null when the target has no canvas token).
-- **`member.document`:** use the member itself. For one value that may be either, `const doc = t instanceof TokenDocument ? t : t.document`.
-- **Uuids:** `set.uuids`, not `[...set].map(t => t.document.uuid)`.
-- **Comparisons:** compare a member with `workflow.tokenDocument`, not `workflow.token`, or use `set.has(workflow.token)`.
-- **Copies:** `new MidiQOL.TokenDocumentSet(set)`. A plain copy (`new Set(set)`, `[...set]`) holds TokenDocuments and has no views; adding a Token to it gives a set of mixed types.
-- **Set algebra:** call it on the token set: `workflow.targets.difference(plain)`, not `plain.difference(workflow.targets)`.
+There are four checks. Each one says what text to search your macros and modules for, what a match means, and what to change it to.
 
-**Hooks and target macros**
-- A hook's target is a TokenDocument: don't read `center` or other Token properties from it; use `target.object` and allow for null.
-- A target macro: use `tokenDocument` for the uuid, disposition and actor, and guard `token` (`if (!token) return`) where you need the canvas.
+A match only matters when the value came from midi: a member of a workflow token set, the target a midi hook passed, a target macro's `token`, or a midi damage entry. `args[0].targets`, `game.user.targets` and `canvas.tokens` are unchanged.
 
-**Damage**
-- Search for `damageDetails`, `healingAdjustedTotalDamage`, `damageSelector`, `damageMods`, then `damageDetail`, `rawDamageDetail`, `calcDamageOptions`, and move to `calculatedDamages` / `damages` / `options`.
-- Search for `active.all`, `calculateDamage`, `preCalculateDamage`: read `active.type` (and `active.special`), give added entries `potential`, and allow for `actor.calculateDamage` returning `false`.
-- Search for `undoDamage`: read `damageList` or the damage hooks.
-- Search effects for `traits.idi`, `traits.idr`, `traits.idv`: use dnd5e's ignore rules.
-- To change a target's damage, `MidiQOL.modifyDamageBy` does the bookkeeping.
+### 1. Token sets
+
+**Search for** the set names, to find every place a set is read: `targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `criticalSaves`, `fumbleSaves`, `superSavers`, `semiSuperSavers`. For each place, look at what the code does with the members:
+
+| The code does this with a member `t` | Change it to | If you leave it |
+|---|---|---|
+| `t.document.uuid`, `t.document.disposition`, `t.document.<anything>` | `t.uuid`, `t.disposition`: drop `.document` | works, with a warning, until `.document` is removed |
+| `t.actor`, `t.id`, `t.name` | nothing to change | |
+| `t.center`, `t.w`, `t.h`, `t.bounds`, `t.mesh`, `t.visible`, `t.control()`, or passes `t` to something that measures or animates | iterate `set.tokens` instead of the set | **breaks**: a TokenDocument has none of these |
+| `t === workflow.token`, `t !== workflow.token` | `t === workflow.tokenDocument` | **breaks**: never equal |
+| `new Set(workflow.targets)`, `[...workflow.targets]`, `Array.from(...)`, then adds or compares Tokens | `new MidiQOL.TokenDocumentSet(workflow.targets)` | **breaks**: the copy holds TokenDocuments ([below](#copying-a-token-set)) |
+| `[...set].map(t => t.document.uuid)` | `set.uuids` | works, with a warning |
+| `plainSet.difference(workflow.targets)` and other set algebra with the plain Set first | `workflow.targets.difference(plainSet)` | **breaks** |
+
+```js
+// before
+for (const t of workflow.failedSaves) {
+  if (t === workflow.token) continue;
+  await MidiQOL.socket().executeAsGM("createEffects", { actorUuid: t.actor.uuid, effects: [effectData] });
+  new Sequence().effect().file(file).atLocation(t.center).play();
+}
+
+// after
+for (const doc of workflow.failedSaves.documents) {      // every target
+  if (doc === workflow.tokenDocument) continue;
+  await MidiQOL.socket().executeAsGM("createEffects", { actorUuid: doc.actor.uuid, effects: [effectData] });
+}
+for (const token of workflow.failedSaves.tokens) {       // only those on the canvas
+  new Sequence().effect().file(file).atLocation(token.center).play();
+}
+```
+
+### 2. Hooks that pass a target
+
+**Search for** these hook names:
+
+| Search for | The target is |
+|---|---|
+| `midi-qol.preTargetSave` | the first argument: `(target, workflow, saveDetails)` |
+| `midi-qol.preTargetDamageApplication` | the first argument: `(target, { item, workflow, damageItem })` |
+| `midi-qol.isDamaged`, `midi-qol.isHealed` | the first argument: `(target, { item, workflow, damageItem })` |
+| `midi-qol.premades.checkHitTarget` | `hitCheck.target` |
+
+In 14.7.0 that target is a **TokenDocument**, and the hook also runs for a target on another scene or level. Many handlers name the argument `token`; it is still a TokenDocument. In each handler, find every use of it:
+
+| The handler does this with the target | Change it to | If you leave it |
+|---|---|---|
+| `target.document.uuid`, `target.document.<anything>` | `target.uuid`: drop `.document` | works, with a warning, until `.document` is removed |
+| `target.actor`, `target.id`, `target.name` | nothing to change | |
+| `target.center`, `target.w`, `target.bounds`, or measures or animates with it | `const token = target.object; if (!token) return;` then use `token` | **breaks** |
+| `target === workflow.token` | `target === workflow.tokenDocument` | **breaks**: never equal |
+
+```js
+// before
+Hooks.on("midi-qol.preTargetDamageApplication", (token, { workflow, damageItem }) => {
+  if (token.document.disposition === workflow.token.document.disposition) return;
+  if (canvas.grid.measurePath([workflow.token.center, token.center]).distance > 30) return;
+  // …
+});
+
+// after
+Hooks.on("midi-qol.preTargetDamageApplication", (target, { workflow, damageItem }) => {
+  if (target.disposition === workflow.tokenDocument.disposition) return;
+  const token = target.object;          // the canvas token: null on another scene or level
+  if (!token) return;
+  if (canvas.grid.measurePath([workflow.token.center, token.center]).distance > 30) return;
+  // …
+});
+```
+
+### 3. Target macros
+
+A target macro is an on-use macro that runs for the target's actor: the passes `isTargeted`, `isAttacked`, `isHit`, `isSave`, `isDamaged`, `isHealed`, `preTargetSave`, `preTargetDamageApplication` and the like.
+
+**Search for** `TargetOnUse` (macros test `args[0].tag === "TargetOnUse"`) and for those pass names in effects' `flags.midi-qol.onUseMacroName` changes. In each macro found, look at `token` and `options.token`:
+
+- `token` is still the target's Token, so the macro keeps working for a target on the canvas.
+- For a target on another scene or level, `token` is `undefined`. The macro now runs for those targets too, so an unguarded `token.something` throws.
+- `tokenDocument` (and `options.tokenDocument`) is new and always there.
+
+| The macro does this | Change it to |
+|---|---|
+| `token.document.uuid`, `token.document.disposition` | `tokenDocument.uuid`, `tokenDocument.disposition` |
+| `token.actor` | `actor` (already the target's actor) |
+| `token.center`, distance, sight, an animation | keep `token`, and put `if (!token) return;` before it |
+| `options.token.<anything>` | the same two rules, with `options.tokenDocument` |
+| `workflow.token` | unchanged: the attacker's Token. `workflow.tokenDocument` is its TokenDocument |
+
+```js
+// before
+if (args[0].tag !== "TargetOnUse" || args[0].macroPass !== "isDamaged") return;
+if (token.document.disposition === workflow.token.document.disposition) return;
+new Sequence().effect().file(file).atLocation(token).play();
+
+// after
+if (args[0].tag !== "TargetOnUse" || args[0].macroPass !== "isDamaged") return;
+if (tokenDocument.disposition === workflow.tokenDocument.disposition) return;
+if (token) new Sequence().effect().file(file).atLocation(token).play();
+```
+
+### 4. Damage
+
+There are three separate things to search for. What each change is about is explained in [Damage in 14.7.0](#damage-in-1470).
+
+**a. midi's damage entries.** These are the entries of `workflow.damageList`, `workflow.damageItem`, and the `damageItem` a damage hook or an `isDamaged` macro is given. Search for each name as a whole word (searching `damageDetail` also finds `damageDetails` and `rawDamageDetail`, which need different changes):
+
+| Search for | Change it to | If you leave it |
+|---|---|---|
+| `damageDetails` | `calculatedDamages` (what is applied) or `damages` (as rolled), filtered by `midiCategory` | reading works until 14.8.0; **writing into it is lost now** |
+| `healingAdjustedTotalDamage` | `hpDamage + tempDamage` | reading works until 14.8.0; **setting it does nothing now** |
+| `damageSelector`, `damageMods` | remove: they no longer exist | **`undefined` now** |
+| `damageDetail` | `calculatedDamages` | works, with a warning, until 14.9.0 |
+| `rawDamageDetail` | `damages` | works, with a warning, until 14.9.0 |
+| `calcDamageOptions` | `options` | works, with a warning, until 14.9.0 |
+| `{...damageItem}`, `deepClone(damageItem)`, an entry sent through a socket | read the new names from the copy | **the old names are missing on a copy** |
+| `undoDamage` (the damage card's flags) | `workflow.damageList`, or the `midi-qol.isDamaged` / `preTargetDamageApplication` hooks | **`totalDamage` and `rawTotalDamage` are no longer there** |
+
+If the code changes how much damage a target takes (sets `hpDamage`, or edits the list), use `MidiQOL.modifyDamageBy` in an `isDamaged` or `preTargetDamageApplication` macro or hook; it keeps the totals and dnd5e 6.1's `potential` right:
+
+```js
+// 5 less fire damage
+MidiQOL.modifyDamageBy({ damageItem: workflow.damageItem, value: -5, type: "fire", reason: "Ember Ward" });
+```
+
+**b. dnd5e's damage calculation.** Search for:
+
+| Search for | Change it to | If you leave it |
+|---|---|---|
+| `active.all` | for resistance, immunity and vulnerability read `active.type` (and `active.special` for falling) | **always false on 6.1** |
+| `dnd5e.calculateDamage`, `dnd5e.preCalculateDamage`, where the handler adds an entry (`damages.push(...)`) | give the entry `potential: { multiplier: 1 }` | **dnd5e's damage card throws when it renders** |
+| `.calculateDamage(` | check the result before using it: `if (result === false) return;` | throws when another module's `dnd5e.preCalculateDamage` cancelled the calculation |
+
+**c. Effects that ignore a target's resistances.** Search your effects (and the code or compendium JSON that creates them) for `traits.idi`, `traits.idr` and `traits.idv`:
+
+| Search for | Change it to |
+|---|---|
+| `system.traits.idi.value` | change type `dnd5e.damage.ignore.immunity`, key `damage`, value a damage type or `ALL` |
+| `system.traits.idr.value` | change type `dnd5e.damage.ignore.resistance`, same key and value |
+| `system.traits.idv.value` | change type `dnd5e.damage.ignore.vulnerability`, same key and value |
+
+DAE 14.6.10 migrates effects already stored in the world; effects that a macro or a compendium item creates have to be changed at the source.
 
 ## Assigning a set
 
-Assigning a set to a workflow's token set (`targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `superSavers`, `semiSuperSavers`, `fumbleSaves`, `criticalSaves`, `advantageSaves`, `otherDamageMatches`, `ammunitionDamageMatches`) turns it into a TokenDocumentSet. `effectTargets` and `preSelectedTargets` are TokenDocumentSets when midi sets them, but plain fields: a Set you assign to them stays as it is. Each member is mapped to its TokenDocument: a Token becomes its document, a TokenDocument is kept, a uuid is looked up, and anything else is dropped. So macros that assign plain Sets of Tokens keep working:
+Yes, you can still assign a plain Set of Tokens. midi converts whatever you assign into a TokenDocumentSet, so these all work and all give the same result:
 
 ```js
-workflow.targets = new Set(tokens);                 // Tokens
-workflow.failedSaves = new Set([tokenDocument]);    // TokenDocuments
+workflow.targets = new Set(tokens);                  // Tokens
+workflow.failedSaves = new Set([tokenDocument]);     // TokenDocuments
 workflow.hitTargets = new Set([tokenDocument.uuid]); // uuids
 ```
 
-The workflow stores a new set, not the one you assigned, so later changes to your Set don't reach the workflow. Change `workflow.targets` itself (`workflow.targets.delete(token)`), or assign again.
+After any of them, `workflow.targets` is a `MidiQOL.TokenDocumentSet` with the views (`documents`, `tokens`, `uuids`, `count`). Each member you assigned is turned into its TokenDocument: a Token becomes its document, a TokenDocument is kept, a uuid is looked up, and anything else is dropped.
+
+Two things to know:
+
+- **The workflow keeps its own set, not yours.** Adding to your Set after assigning it doesn't change the workflow. Change the workflow's set (`workflow.targets.add(token)`, `workflow.targets.delete(token)`), or assign again.
+- **Two fields don't convert.** `effectTargets` and `preSelectedTargets` are TokenDocumentSets when midi sets them, but a Set you assign to them is stored as it is. Assign `new MidiQOL.TokenDocumentSet(tokens)` to those.
+
+The sets that convert on assignment: `targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `superSavers`, `semiSuperSavers`, `fumbleSaves`, `criticalSaves`, `advantageSaves`, `otherDamageMatches`, `ammunitionDamageMatches`.
 
 ## Copying a token set
 
