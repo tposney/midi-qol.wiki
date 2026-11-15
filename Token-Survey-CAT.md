@@ -14,7 +14,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 - `scripts/applications/dice/roll-resolver.mjs:383`<br>`const targets = workflow?.targets ? [...workflow.targets] : (game.user?.targets ? [...game.user.targets] : []);`<br>**Why:** Line 385 shows `t.name` only when `t.visible`. A TokenDocument has no `visible`, so players see every target as Unknown.
 
-  **Fix:** Read the drawn Tokens explicitly with `workflow.targets.tokens`. It gives Tokens, so `t.visible` works as before, on 14.7.0 and on earlier versions:
+  **Fix:** Read the canvas tokens explicitly with `workflow.targets.tokens`. It gives Tokens, so `t.visible` works as before, on 14.7.0 and on earlier versions:
 
   ```js
   const targets = workflow?.targets ? workflow.targets.tokens : [...(game.user?.targets ?? [])];

@@ -27,7 +27,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 - `scripts/macros/all/spells/gustOfWind.mjs:18`<br>`const tokens = Array.from(workflow.failedSaves).filter(token => token !== workflow.token && token.actor);`<br>**Why:** `token !== workflow.token` is always true, so a caster who fails the save is pushed too.
 
-  **Fix:** The push moves tokens on the canvas, so read the drawn Tokens with `.tokens`, which compare with `workflow.token` on 14.7.0 and on earlier versions:
+  **Fix:** The push moves tokens on the canvas, so read the canvas tokens with `.tokens`, which compare with `workflow.token` on 14.7.0 and on earlier versions:
 
   ```js
   const tokens = workflow.failedSaves.tokens.filter(token => token !== workflow.token && token.actor);
@@ -35,7 +35,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 - `scripts/macros/animations/features/divineStrike.mjs:3`<br>`let target = workflow.targets.first();`<br>**Why:** Lines 6-11 read `target.center`, which a TokenDocument doesn't have, so the ranged animation's offsets are NaN.
 
-  **Fix:** The animation needs a Token on the canvas, so take it with `.tokens` and stop if the target isn't drawn:
+  **Fix:** The animation needs a Token on the canvas, so take it with `.tokens` and stop if the target has no canvas token:
 
   ```js
   const target = workflow.targets.tokens[0];

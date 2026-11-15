@@ -4,7 +4,7 @@
 
 midi-qol 14.7.0 makes two changes that macro and module authors need to act on:
 
-1. **TokenDocuments instead of Tokens.** A workflow's token sets and midi's target hooks now give TokenDocuments, so a target that isn't drawn on the canvas you're viewing (another scene, another level) is a target like any other.
+1. **TokenDocuments instead of Tokens.** A workflow's token sets and midi's target hooks now give TokenDocuments, so a target on another scene or another level (one with no [canvas token](#canvas-tokens-and-settokens)) is a target like any other.
 2. **dnd5e 6.1.** Damage records changed shape, midi's damage entries use dnd5e's names, and the attacker's damage rules (ignore, downgrade) replace DAE's `idi`/`idr`/`idv` keys. See [Damage in 14.7.0](#damage-in-1470).
 
 The first part of this page is general advice. [What each module needs to change](#what-each-module-needs-to-change) links to a page per module.
@@ -13,22 +13,45 @@ The first part of this page is general advice. [What each module needs to change
 
 ### Token sets read as TokenDocuments
 
-A workflow's token sets (`targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `criticalSaves`, `fumbleSaves`, `superSavers`, `semiSuperSavers`, `otherDamageMatches`, `ammunitionDamageMatches`) are `MidiQOL.TokenDocumentSet`s. Reading one (iteration, `size`, `first()`, `map`/`filter`/`some`) gives every member's TokenDocument, drawn or not. Before 14.7.0 reading gave the drawn Tokens.
+A workflow's token sets (`targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `criticalSaves`, `fumbleSaves`, `superSavers`, `semiSuperSavers`, `otherDamageMatches`, `ammunitionDamageMatches`) are `MidiQOL.TokenDocumentSet`s. Reading one (iteration, `size`, `first()`, `map`/`filter`/`some`) gives every member's TokenDocument, with a canvas token or not. Before 14.7.0 reading gave the canvas tokens.
 
 Four views say what you mean and don't depend on how the set reads:
 
 | View | Gives |
 |---|---|
 | `set.documents` | every member's TokenDocument |
-| `set.tokens` | the members' Tokens: only those drawn (plus the Token midi makes for an actor with no token on the scene) |
+| `set.tokens` | the members' canvas tokens (see [below](#canvas-tokens-and-settokens)) |
 | `set.uuids` | every member's uuid |
 | `set.count` | how many members |
 
 `has`, `add` and `delete`, assignments such as `workflow.targets = new Set([...])`, and set algebra all accept a Token, a TokenDocument or a uuid.
 
+### Canvas tokens and `set.tokens`
+
+A token's **canvas token** is its Token object (`tokenDocument.object`, a placeable). Foundry creates one, on each client separately, only for tokens on the scene and level that client is viewing; a target anywhere else has a TokenDocument and no canvas token.
+
+`set.tokens` gives, on the client reading it:
+
+| Member | In `set.tokens` |
+|---|---|
+| a token on the scene and level being viewed | its canvas token |
+| a token on another scene, or on a level not being viewed | left out |
+| a token deleted since it was targeted | left out |
+| an actor with no token (below) | the Token midi made for it |
+
+So `set.tokens` can be shorter than `set.documents`, and differs between clients viewing different scenes or levels.
+
+midi makes a Token of its own when a use needs a token for an actor that has no canvas token: the actor using the item (an item used from a sheet or the sidebar with no token on the viewed scene), or an actor a use targets as itself (a self-target activity, self effects, an over-time effect's use). That Token is built from the actor's prototype token and is never added to the scene or the canvas:
+
+- it has no id and no uuid, so it is in `set.tokens`, `set.documents` and `set.count` but not in `set.uuids`;
+- its position is the prototype's (0, 0), so distances, sight and cover measured to it mean nothing;
+- `token.actor` and `token.document.actor` are the actor, which is all it is for.
+
+midi never makes one for a target that has a TokenDocument: a target on another scene or level stays a TokenDocument with no Token.
+
 ### Target hooks get TokenDocuments
 
-Hooks that pass a target pass its TokenDocument: `midi-qol.preTargetSave`, `midi-qol.preTargetDamageApplication`, `midi-qol.isDamaged` / `isHealed`, and the `target` in hook payloads such as `midi-qol.premades.checkHitTarget`. They also run for a target that isn't drawn.
+Hooks that pass a target pass its TokenDocument: `midi-qol.preTargetSave`, `midi-qol.preTargetDamageApplication`, `midi-qol.isDamaged` / `isHealed`, and the `target` in hook payloads such as `midi-qol.premades.checkHitTarget`. They also run for a target with no canvas token.
 
 ### A Token and a TokenDocument, side by side
 
@@ -41,7 +64,7 @@ Where midi gives you a single token, the Token stays where it was and its TokenD
 | `token` in a macro | `tokenDocument` in a macro |
 | `options.token` in a macro | `options.tokenDocument` |
 
-In a target macro (`isDamaged`, `isHit`, `isSave`… run for the target's actor), `token` is the target's Token and `tokenDocument` its TokenDocument. For a target that isn't drawn there is no Token: `token` is `undefined`, and `tokenDocument` is still there. Prefer `tokenDocument` unless you need the canvas.
+In a target macro (`isDamaged`, `isHit`, `isSave`… run for the target's actor), `token` is the target's Token and `tokenDocument` its TokenDocument. For a target with no canvas token, `token` is `undefined` and `tokenDocument` is still there. Prefer `tokenDocument` unless you need the canvas.
 
 `args[0].targets`, `args[0].hitTargets` and the other lists in macro data were always TokenDocuments and are unchanged.
 
@@ -120,7 +143,7 @@ The old names are not on a copy of an entry (`{...entry}`, `deepClone`, a serial
 
 **Token sets**
 - **Saves, damage, effects, HP:** iterate `set.documents`; use `set.count` for how many. The TokenDocument's `actor` is all you need.
-- **The canvas** (distance, sight, cover, `center`, `w`/`h`, `bounds`, moving tokens, animations): iterate `set.tokens`, or use `doc.object` (null when the target isn't drawn).
+- **The canvas** (distance, sight, cover, `center`, `w`/`h`, `bounds`, moving tokens, animations): iterate `set.tokens`, or use `doc.object` (null when the target has no canvas token).
 - **`member.document`:** use the member itself. For one value that may be either, `const doc = t instanceof TokenDocument ? t : t.document`.
 - **Uuids:** `set.uuids`, not `[...set].map(t => t.document.uuid)`.
 - **Comparisons:** compare a member with `workflow.tokenDocument`, not `workflow.token`, or use `set.has(workflow.token)`.
@@ -152,7 +175,7 @@ The workflow stores a new set, not the one you assigned, so later changes to you
 
 ## Copying a token set
 
-A token set can hold members that aren't drawn on the canvas you're viewing: a target on another scene or another level, or a token deleted after it was targeted (only while the workflow is in memory: a workflow rebuilt from its card has the tokens that still exist).
+A token set can hold members with no canvas token: a target on another scene or another level, or a token deleted after it was targeted (only while the workflow is in memory: a workflow rebuilt from its card has the tokens that still exist).
 
 | Copy made with | Holds |
 |---|---|

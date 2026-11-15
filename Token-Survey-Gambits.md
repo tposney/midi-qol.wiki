@@ -26,7 +26,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 - `scripts/automations/spells/dimensionDoor.js:4`<br>`let target = workflow.targets.first() ?? null;`<br>**Why:** Lines 25-26 read `target.center`, which a TokenDocument doesn't have, so the portal is placed at NaN.
 
-  **Fix:** The portal is drawn at the target's `center`, so take the drawn Token with `.tokens`:
+  **Fix:** The portal is drawn at the target's `center`, so take the canvas token with `.tokens`:
 
   ```js
   let target = workflow.targets.tokens[0] ?? null;
@@ -52,7 +52,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 - `scripts/automations2024/spells/dimensionDoor2024.js:4`<br>`let target = workflow.targets.first() ?? null;`<br>**Why:** Lines 13-14 read `target.center`, which a TokenDocument doesn't have, so the portal is placed at NaN.
 
-  **Fix:** The portal is drawn at the target's `center`, so take the drawn Token with `.tokens`:
+  **Fix:** The portal is drawn at the target's `center`, so take the canvas token with `.tokens`:
 
   ```js
   let target = workflow.targets.tokens[0] ?? null;
@@ -195,7 +195,7 @@ Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[
   - `:111, 113, 116` write into `damageItem.damageDetails`: it is rebuilt on each read, so the writes are lost. `:112` replaces `damages` with the default and bonus parts only, dropping other-damage parts.
   - `:114` the added entry needs `potential: { multiplier: 1 }` on dnd5e 6.1.
   - Use `MidiQOL.modifyDamageBy`, or edit `calculatedDamages` / `damages` directly.
-- **Target macros read `token` without a guard.** In a target macro `token` is the target's Token, and `undefined` for a target that isn't drawn; `tokenDocument` is always there. Use `tokenDocument` for the uuid and actor, and guard `token` where the canvas is needed: `classFeatures/warlock/greatOldOne/thoughtShield.js:4`, `spells/hellishRebuke.js:10`, `genericFeatures/giftOfTheGemDragon.js:4-7`, `flamesEmbrace.js:7`, `entropicWard.js:8`, `enemiesAbound.js:67`, `hideousLaughter.js:27`, `contagiousHealing.js:3`, `scornfulRebuke.js:6`, `stormsThunder2024.js:13`.
+- **Target macros read `token` without a guard.** In a target macro `token` is the target's Token, and `undefined` for a target with no canvas token; `tokenDocument` is always there. Use `tokenDocument` for the uuid and actor, and guard `token` where the canvas is needed: `classFeatures/warlock/greatOldOne/thoughtShield.js:4`, `spells/hellishRebuke.js:10`, `genericFeatures/giftOfTheGemDragon.js:4-7`, `flamesEmbrace.js:7`, `entropicWard.js:8`, `enemiesAbound.js:67`, `hideousLaughter.js:27`, `contagiousHealing.js:3`, `scornfulRebuke.js:6`, `stormsThunder2024.js:13`.
 - **`MidiQOL.checkRange` does not exist** (older; midi exports `checkActivityRange`): `classFeatures/wizard/schoolOfEnchantment/instinctiveCharm.js:20`, `spells/confusion.js:69`, `automations2024/spells/confusion2024.js:69`, `classFeatures/fighter/battleMaster/riposte.js:38`, `3rdPartyClassFeatures/savant/calculatedFlourish.js:38`.
 
 ### Deprecated (works, warns)
