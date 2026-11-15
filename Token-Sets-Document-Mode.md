@@ -5,7 +5,7 @@
 midi-qol 14.7.0 makes two changes that macro and module authors need to act on:
 
 1. **TokenDocuments instead of Tokens.** A workflow's token sets and midi's target hooks now give TokenDocuments, so a target that isn't drawn on the canvas you're viewing (another scene, another level) is a target like any other.
-2. **dnd5e 6.1.** Damage records changed shape, and midi's damage entries use dnd5e's names.
+2. **dnd5e 6.1.** Damage records changed shape, midi's damage entries use dnd5e's names, and the attacker's damage rules (ignore, downgrade) replace DAE's `idi`/`idr`/`idv` keys. See [Damage in 14.7.0](#damage-in-1470).
 
 The first part of this page is general advice. [What each module needs to change](#what-each-module-needs-to-change) links to a page per module.
 
@@ -51,10 +51,32 @@ Code written for sets of Tokens reads `member.document`. midi gives TokenDocumen
 
 A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can be ignored: once the property is gone `x.document` is undefined for a TokenDocument and the line falls back to `x`. dnd5e (`TargetsField.getDescriptors`), Simple Cover 5e and Sequencer do this.
 
-### dnd5e 6.1 damage records
+### Damage in 14.7.0
 
-- **`calculateDamage` records have `potential`.** Each damage description has `active` (what applied) and `potential` (what would apply with nothing ignored or downgraded). A resistance to all damage is `d.active.type.resistance`, no longer `d.active.all.resistance`. An entry you add in `dnd5e.calculateDamage` must have `potential` (at least `{ multiplier: 1 }`), or dnd5e's damage card throws.
-- **midi's damage entries use dnd5e's names.** Each entry of `workflow.damageList` (and `workflow.damageItem`, the hooks' `damageItem`) has `damages` (as rolled), `options` and `calculatedDamages` (what is applied).
+**Damage records from `calculateDamage` (dnd5e 6.1).** This applies if you read or add entries in `dnd5e.calculateDamage` / `dnd5e.preCalculateDamage`, or read the result of `actor.calculateDamage`.
+
+| | dnd5e 6.0 | dnd5e 6.1 |
+|---|---|---|
+| What applied | `d.active` | `d.active` (unchanged) |
+| What would apply with nothing ignored or downgraded | | `d.potential` (same shape as `active`) |
+| A resistance to all damage | `d.active.all.resistance` | `d.active.type.resistance` (only modifications still use `all`) |
+| Special resistances (falling) | | `d.active.special.falling.resistance` |
+
+```js
+const resisted = d.active?.type?.resistance
+  || Object.values(d.active?.special ?? {}).some(s => s.resistance);
+```
+
+- An entry you add in `dnd5e.calculateDamage` must have `potential` (at least `{ multiplier: 1 }`), or dnd5e's damage card throws when it renders. The entries midi adds (damage reduction, `MidiQOL.modifyDamageBy`) have it.
+- Special resistances are listed in `CONFIG.DND5E.damageResistanceTypes` (6.1 has `falling`); a falling damage roll carries the `falling` property. midi applies them to the damage it applies.
+- `actor.calculateDamage` returns `false` when a `dnd5e.preCalculateDamage` hook cancels it: check for that before reading the result.
+- midi's damage card element (`DamageApplicationElementMidi#calculateDamage`) returns `{ active, potential, temp, tempMax, total }`, as dnd5e's does.
+
+**midi's damage entries use dnd5e's names.** Each entry of `workflow.damageList` (and `workflow.damageItem`, the hooks' `damageItem`) has:
+
+- `damages`: the damage as rolled.
+- `options`: the damage application options (saves, ignores, downgrades, the attacker's rules).
+- `calculatedDamages`: `actor.calculateDamage(damages, options)`, what is applied. Each entry has `value`, `type`, `active`, `potential` and `midiCategory` (`defaultDamage`, `otherDamage` or `bonusDamage`). Changing it in place (setting `value`, pushing an entry) changes the damage, as before.
 
 | Old name | Use | Still works until |
 |---|---|---|
@@ -65,7 +87,27 @@ A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can b
 | `healingAdjustedTotalDamage` | `hpDamage + tempDamage` | 14.8.0, read only: setting it does nothing |
 | `damageSelector`, `damageMods` | | gone |
 
-The old names are not on a copy of an entry (`{...entry}`, a serialized entry sent to another client).
+The old names are not on a copy of an entry (`{...entry}`, `deepClone`, a serialized entry sent to another client).
+
+**The attacker's damage rules (dnd5e 6.1).** Four effect change types, set on the attacker, each with key `damage` and a damage type or `ALL` as its value:
+
+| Change type | Does |
+|---|---|
+| `dnd5e.damage.ignore.immunity` | ignores the target's immunity |
+| `dnd5e.damage.ignore.resistance` | ignores the target's resistance |
+| `dnd5e.damage.ignore.vulnerability` | ignores the target's vulnerability |
+| `dnd5e.damage.downgrade` | immunity becomes resistance; resistance with no immunity becomes normal damage |
+
+- dnd5e collects them for each damage roll into `rollConfig.applicationOptions` (visible in `dnd5e.preRollDamage`). `workflow.damageRules` holds a use's rules.
+- midi applies them to the damage it applies, merged with the activity's *Ignore Damage Traits*, and keeps them through the damage card's undo and redo. As on dnd5e's damage card, the GM can't switch a rule off for one target.
+- Damage with no dnd5e damage roll (`MidiQOL.applyTokenDamage`, `applyTokenDamageMany`, `DamageOnlyWorkflow`) gets the rules too, collected for the source actor and item.
+- midi's own *Downgrade Immunity* option is one step only: immunity becomes resistance.
+- **DAE's attacker keys `system.traits.idi.value`, `idr.value` and `idv.value` are deprecated** for these rules. DAE 14.6.10 migrates stored effects, one rule per damage type; a removal (`-fire`) is left as it is. Ignoring immunity now gives full damage to a target that is only immune (it was half).
+
+**The damage card.**
+
+- `flags.midi-qol.undoDamage` holds each target's calculated damage and the raw damage once; `totalDamage` and `rawTotalDamage` are no longer there. Read damage from `damageList` or the `midi-qol.isDamaged` / `midi-qol.preTargetDamageApplication` hooks, not the card's flags.
+- One resistance button per damage type (no *All Damage Resistance* button); downgrades show on the target's buttons.
 
 ### Other dnd5e 6.1 changes
 
@@ -91,7 +133,9 @@ The old names are not on a copy of an entry (`{...entry}`, a serialized entry se
 
 **Damage**
 - Search for `damageDetails`, `healingAdjustedTotalDamage`, `damageSelector`, `damageMods`, then `damageDetail`, `rawDamageDetail`, `calcDamageOptions`, and move to `calculatedDamages` / `damages` / `options`.
-- Search for `active.all`, `calculateDamage`, `preCalculateDamage`: read `active.type`, and give added entries `potential`.
+- Search for `active.all`, `calculateDamage`, `preCalculateDamage`: read `active.type` (and `active.special`), give added entries `potential`, and allow for `actor.calculateDamage` returning `false`.
+- Search for `undoDamage`: read `damageList` or the damage hooks.
+- Search effects for `traits.idi`, `traits.idr`, `traits.idv`: use dnd5e's ignore rules.
 - To change a target's damage, `MidiQOL.modifyDamageBy` does the bookkeeping.
 
 ## Assigning a set
