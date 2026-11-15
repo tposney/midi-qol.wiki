@@ -64,7 +64,7 @@ Where midi gives you a single token, the Token stays where it was and its TokenD
 | `token` in a macro | `tokenDocument` in a macro |
 | `options.token` in a macro | `options.tokenDocument` |
 
-In a target macro (`isDamaged`, `isHit`, `isSave`… run for the target's actor), `token` is the target's Token and `tokenDocument` its TokenDocument. For a target with no canvas token, `token` is `undefined` and `tokenDocument` is still there. Prefer `tokenDocument` unless you need the canvas.
+In a target macro (`isDamaged`, `isHit`, `isSave`… run for the target's actor), `token` is the target's Token and `tokenDocument` its TokenDocument. For a target with no canvas token, `token` is `null` and `tokenDocument` is still there. Prefer `tokenDocument` unless you need the canvas.
 
 `args[0].targets`, `args[0].hitTargets` and the other lists in macro data were always TokenDocuments and are unchanged.
 
@@ -222,7 +222,7 @@ A target macro is an on-use macro that runs for the target's actor: the passes `
 **Search for** `TargetOnUse` (macros test `args[0].tag === "TargetOnUse"`) and for those pass names in effects' `flags.midi-qol.onUseMacroName` changes. In each macro found, look at `token` and `options.token`:
 
 - `token` is still the target's Token, so the macro keeps working for a target on the canvas.
-- For a target on another scene or level, `token` is `undefined`. The macro now runs for those targets too, so an unguarded `token.something` throws.
+- For a target on another scene or level, `token` is `null`. The macro now runs for those targets too, so an unguarded `token.something` throws.
 - `tokenDocument` (and `options.tokenDocument`) is new and always there.
 
 | The macro does this | Change it to |
@@ -302,9 +302,9 @@ After any of them, `workflow.targets` is a `MidiQOL.TokenDocumentSet` with the v
 Two things to know:
 
 - **The workflow keeps its own set, not yours.** Adding to your Set after assigning it doesn't change the workflow. Change the workflow's set (`workflow.targets.add(token)`, `workflow.targets.delete(token)`), or assign again.
-- **Two fields don't convert.** `effectTargets` and `preSelectedTargets` are TokenDocumentSets when midi sets them, but a Set you assign to them is stored as it is. Assign `new MidiQOL.TokenDocumentSet(tokens)` to those.
+- **A TokenDocumentSet you assign to an effect-target field is kept as it is**, not copied: `workflow.effectTargets = workflow.failedSaves` makes the two the same set.
 
-The sets that convert on assignment: `targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `superSavers`, `semiSuperSavers`, `fumbleSaves`, `criticalSaves`, `advantageSaves`, `otherDamageMatches`, `ammunitionDamageMatches`.
+The sets that convert on assignment: `targets`, `hitTargets`, `hitTargetsEC`, `saves`, `failedSaves`, `superSavers`, `semiSuperSavers`, `fumbleSaves`, `criticalSaves`, `advantageSaves`, `disadvantageSaves`, `otherDamageMatches`, `ammunitionDamageMatches`, `effectTargets`, `otherEffectTargets`, `effectTargetsOnSave`, `otherEffectTargetsOnSave` and `preSelectedTargets`.
 
 ## Copying a token set
 
