@@ -9,6 +9,16 @@ midi-qol 14.7.0 makes two changes that macro and module authors need to act on:
 
 The first part of this page is general advice. [What each module needs to change](#what-each-module-needs-to-change) links to a page per module.
 
+## Timeline
+
+| Version | What happens | What an author must have done |
+|---|---|---|
+| **14.7.0** | Token sets and target hooks give TokenDocuments. A GM can turn the old reading back on with the [`tokenDocumentSets` setting](#the-tokendocumentsets-setting-a-fallback-until-1480). `member.document` works and warns. | The changes that are not about tokens (damage names, dnd5e 6.1): nothing defers those. |
+| **14.8.0** | The setting is removed: sets and hooks always give TokenDocuments. | Every use of a set member or hook target as a Token (`center`, `bounds`, `w`, `=== workflow.token`...): the *Must change: needs a Token* lines. |
+| **14.9.0** | The `member.document` property is removed. | Every `member.document` read: the *Works only with `.document`* lines. |
+
+Code written with `set.documents`, `set.tokens`, `set.uuids` and `set.count` is right at every step, on 14.6.9 and later.
+
 ## What changed
 
 ### Token sets read as TokenDocuments
@@ -70,7 +80,7 @@ In a target macro (`isDamaged`, `isHit`, `isSave`… run for the target's actor)
 
 ### `member.document` still works, for now
 
-Code written for sets of Tokens reads `member.document`. midi gives TokenDocuments a `document` property that returns the document itself, so that code keeps working, and logs a deprecation warning naming the line (once per line). The property will be removed in a later release; the warning names the version.
+Code written for sets of Tokens reads `member.document`. midi gives TokenDocuments a `document` property that returns the document itself, so that code keeps working, and logs a deprecation warning naming the line (once per line). The property is removed in midi-qol 14.9.0.
 
 A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can be ignored: once the property is gone `x.document` is undefined for a TokenDocument and the line falls back to `x`. dnd5e (`TargetsField.getDescriptors`), Simple Cover 5e and Sequencer do this.
 
@@ -195,7 +205,7 @@ A match only matters when the value came from midi: a member of a workflow token
 
 | The code does this with a member `t` | Change it to | If you leave it |
 |---|---|---|
-| `t.document.uuid`, `t.document.disposition`, `t.document.<anything>` | `t.uuid`, `t.disposition`: drop `.document` | works, with a warning, until `.document` is removed |
+| `t.document.uuid`, `t.document.disposition`, `t.document.<anything>` | `t.uuid`, `t.disposition`: drop `.document` | works, with a warning, until 14.9.0 |
 | `t.actor`, `t.id`, `t.name` | nothing to change | |
 | `t.center`, `t.w`, `t.h`, `t.bounds`, `t.mesh`, `t.visible`, `t.control()`, or passes `t` to something that measures or animates | iterate `set.tokens` instead of the set | **breaks**: a TokenDocument has none of these |
 | `t === workflow.token`, `t !== workflow.token` | `t === workflow.tokenDocument` | **breaks**: never equal |
@@ -236,7 +246,7 @@ In 14.7.0 that target is a **TokenDocument**, and the hook also runs for a targe
 
 | The handler does this with the target | Change it to | If you leave it |
 |---|---|---|
-| `target.document.uuid`, `target.document.<anything>` | `target.uuid`: drop `.document` | works, with a warning, until `.document` is removed |
+| `target.document.uuid`, `target.document.<anything>` | `target.uuid`: drop `.document` | works, with a warning, until 14.9.0 |
 | `target.actor`, `target.id`, `target.name` | nothing to change | |
 | `target.center`, `target.w`, `target.bounds`, or measures or animates with it | `const token = target.object; if (!token) return;` then use `token` | **breaks** |
 | `target === workflow.token` | `target === workflow.tokenDocument` | **breaks**: never equal |
