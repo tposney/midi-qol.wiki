@@ -9,27 +9,124 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 ## Token Cover (tokencover 0.10.2)
 
 **Must change for 14.7.0: needs a Token**
-- `scripts/Midiqol.js:38, 44` (hook `midi-qol.prePreambleComplete`)<br>`coverAttackWorkflow(template, targets, …)` / `coverAttackWorkflow(token, targets, …)` with `targets = workflow.targets`<br>**Why:** the cover dialog copies the members and uses them as Tokens (`defender.tokencover`, `CoverDialog.js:703`). Pass `workflow.targets.tokens`.
+- `scripts/Midiqol.js:36, 42` (hook `midi-qol.prePreambleComplete`; `targets` is `workflow.targets`, line 21)
+
+  **Before:**
+
+  ```js
+  // line 36
+  const out = await coverAttackWorkflow(template, targets, { actionType, attacker });
+  // line 42
+  const out = await coverAttackWorkflow(token, targets, { actionType, attacker });
+  ```
+
+  **After:**
+
+  ```js
+  // line 36
+  const out = await coverAttackWorkflow(template, targets.tokens, { actionType, attacker });
+  // line 42
+  const out = await coverAttackWorkflow(token, targets.tokens, { actionType, attacker });
+  ```
+
+  **Why:** the cover dialog copies the members and uses them as Tokens (`defender.tokencover`, `CoverDialog.js:703`). `targets.tokens` is an array of the canvas tokens, which the dialog's constructor accepts (`targets.forEach`, `CoverDialog.js:56`).
 
 **Must change: other (since dnd5e 4)**
-- `scripts/Midiqol.js:25-27, 43` compare `item?.system?.actionType` with `"rsak"` / `"rwak"`. `actionType` is on activities, so this is always undefined and the handler returns before the cover dialog for every non-template attack. Use `workflow.activity?.actionType`.
+- `scripts/Midiqol.js:25`
+
+  **Before:**
+
+  ```js
+  const actionType = item?.system?.actionType;
+  ```
+
+  **After:**
+
+  ```js
+  const actionType = workflow.activity?.actionType;
+  ```
+
+  **Why:** lines 27 and 41 compare it with `"rsak"` / `"rwak"`. `actionType` is on activities, so this is always undefined and the handler returns before the cover dialog for every non-template attack.
 
 Optional: `scripts/IgnoresCover.js:178` reads `flags.midi-qol.sharpShooter`; also read `flags.dnd5e.sharpShooter`.
 
 ## Flash Rolls 5e (flash-rolls-5e 1.30.8)
 
-`MidiQOL.Workflow.getWorkflowByActivityUuid` has returned `undefined` with a warning since midi 14.6.9, and goes in 14.8.0.
+`MidiQOL.Workflow.getWorkflowByActivityUuid` has returned `undefined` with a warning since midi 14.6.9, and goes in 14.8.0. Paths under `src/` are from the bundle's source map.
 
 **Must change: other (since 14.6.9)**
-- `MidiActivityManager.triggerMissingRolls`: with no workflow found it treats every use as having no targets and calls `rollDamage` for save, heal and damage activities even when midi rolls damage itself. Use `MidiQOL.Workflow.workflowFor(activity)` during the use, or `getWorkflow(cardUuid)`.
-- `MidiActivityManager.executeDamageActivity`: the roll isn't attached to the workflow and a separate message is created. Same replacement.
+- `src/components/managers/MidiActivityManager.mjs:260` (`triggerMissingRolls`)
+
+  **Before:**
+
+  ```js
+  const workflow = MidiQOL.Workflow?.getWorkflowByActivityUuid?.(activity.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  const workflow = MidiQOL.Workflow?.workflowFor?.(activity);
+  ```
+
+  **Why:** with no workflow found it treats every use as having no targets and calls `rollDamage` for save, heal and damage activities even when midi rolls damage itself. `workflowFor` finds a use's workflow from the activity object that use's hooks are given (midi's or dnd5e's copy for the use), on the client running it; whether `activity` here is that object was not checked. Once the use's card exists, `MidiQOL.Workflow.getWorkflow(cardUuid)` finds it from the card.
+
+- `src/components/managers/MidiActivityManager.mjs:396` (`executeDamageActivity`)
+
+  **Before:**
+
+  ```js
+  const workflow = MidiQOL?.Workflow?.getWorkflowByActivityUuid?.(activity.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  const workflow = MidiQOL?.Workflow?.workflowFor?.(activity);
+  ```
+
+  **Why:** with no workflow the roll isn't attached to it and a separate message is created. The same caveat applies.
 
 **Deprecated (works, warns until 14.8.0)**
-- `DnDBIntegration.executeDamageWithMidi` and `RollInterceptor._findMidiWorkflow` call it too, but their fallbacks (a scan of `Workflow.workflows`) still work. Drop the call.
+
+Both call it too, but their fallbacks (a scan of `Workflow.workflows`) still work. Drop the call.
+
+- `src/components/integrations/dnd-beyond/DnDBIntegration.mjs:386, 388` (`executeDamageWithMidi`)
+
+  **Before:**
+
+  ```js
+  const workflowByActivity = MidiQOL.Workflow.getWorkflowByActivityUuid?.(activity.uuid);
+  const workflowWaiting = this._findWorkflowWaitingForDamage(MidiQOL, activity);
+  const recentWorkflow = workflowWaiting || workflowByActivity || this._findRecentWorkflowForItem(MidiQOL, activity);
+  ```
+
+  **After:** (the log line at 393 that prints `workflowByActivity` goes too)
+
+  ```js
+  const workflowWaiting = this._findWorkflowWaitingForDamage(MidiQOL, activity);
+  const recentWorkflow = workflowWaiting || this._findRecentWorkflowForItem(MidiQOL, activity);
+  ```
+
+- `src/components/handlers/RollInterceptor.mjs:693-694` (`_findMidiWorkflow`)
+
+  **Before:**
+
+  ```js
+  const direct = MidiQOL.Workflow.getWorkflowByActivityUuid?.(activity.uuid);
+  if (direct) return direct;
+  const workflows = MidiQOL.Workflow.workflows;
+  ```
+
+  **After:**
+
+  ```js
+  const workflows = MidiQOL.Workflow.workflows;
+  ```
 
 ## Carolingian UI (crlngn-ui 4.6.1)
 
-**Deprecated (works, warns until 14.8.0):** three old usage-card flags.
+**Deprecated (works, warns until 14.8.0):** three old usage-card flags. The functions are `#midiAttackContext` (`Bd` in the bundle) and `#midiAttackTargets` (`Ud`) in `shared/dnd5e-compact-cards/src/adapters/SystemV5Adapter.mjs` (path from the bundle's source map).
 
 | Function | Reads | Use |
 |---|---|---|
@@ -37,11 +134,78 @@ Optional: `scripts/IgnoresCover.js:178` reads `flags.midi-qol.sharpShooter`; als
 | `Ud` | `flags["midi-qol"].targets` | `getWorkflow(card.uuid).targets.documents` |
 | `Ud` | `flags["midi-qol"].hitTargetUuids` | `getWorkflow(card.uuid).hitTargets.uuids` |
 
+- `SystemV5Adapter.mjs:424-426` (`#midiAttackTargets`, `Ud`)
+
+  **Before:**
+
+  ```js
+  const recorded = Array.isArray(flags.targets) ? flags.targets : [];
+  if (!recorded.length || !Array.isArray(flags.hitTargetUuids) || !this.#midiChecksHits()) return this.getTargets(origin);
+  const hits = new Set(flags.hitTargetUuids);
+  ```
+
+  **After:**
+
+  ```js
+  const workflow = MidiQOL.Workflow.getWorkflow(origin.uuid);
+  const recorded = workflow?.targets.documents ?? [];
+  if (!recorded.length || !this.#midiChecksHits()) return this.getTargets(origin);
+  const hits = new Set(workflow.hitTargets.uuids);
+  ```
+
+  **Why:** the lines that follow read only `target.uuid` and `target.name`, which a TokenDocument has. The old code used a missing `hitTargetUuids` to tell that hits were not recorded yet; the After has no such test, so before the hits are checked every target shows as not hit. Not tested.
+
+- `SystemV5Adapter.mjs:411` (`#midiAttackContext`, `Bd`)
+
+  **Before:**
+
+  ```js
+  const visible = origin.isContentVisible && (game.user.isGM || !flags.GMOnlyAttackRoll);
+  ```
+
+  **After:** not written. The flag means "the attack is rolled and the hits are not checked yet"; midi 14.7.0 has no single workflow property for that, so what to read from `MidiQOL.Workflow.getWorkflow(origin.uuid)` here is not settled.
+
 After 14.8.0 `Ud` falls back to its own target list and the per-target hit marks disappear.
 
 ## Custom D&D 5e (custom-dnd5e 5.6.0)
 
-**Deprecated (works, warns until dnd5e 6.3):** `scripts/patches/prepare-movement.js:57` `convertLength(reduction, from, units)` and `scripts/patches/prepare-encumbrance.js:55` `convertWeight(n, from, to)`. Use the options form: `convertLength(v, from, { to: units, legacy: false }).value`.
+**Deprecated (works, warns until dnd5e 6.3):** the `to` unit goes into the options, and `legacy: false` returns `{ value, unit }`.
+
+- `scripts/patches/prepare-movement.js:57`
+
+  **Before:**
+
+  ```js
+  reduction = convertLength(reduction, CONFIG.DND5E.defaultUnits.length.imperial, units);
+  ```
+
+  **After:**
+
+  ```js
+  reduction = convertLength(reduction, CONFIG.DND5E.defaultUnits.length.imperial, { to: units, legacy: false }).value;
+  ```
+
+- `scripts/patches/prepare-encumbrance.js:55-59`
+
+  **Before:**
+
+  ```js
+  weight += convertWeight(
+    numCoins / currencyPerWeight,
+    config.baseUnits.default[unitSystem],
+    baseUnits[unitSystem]
+  );
+  ```
+
+  **After:**
+
+  ```js
+  weight += convertWeight(
+    numCoins / currencyPerWeight,
+    config.baseUnits.default[unitSystem],
+    { to: baseUnits[unitSystem], legacy: false }
+  ).value;
+  ```
 
 Not checked: those two files replace dnd5e's movement and encumbrance preparation with copies, which were not compared with dnd5e 6.1's.
 

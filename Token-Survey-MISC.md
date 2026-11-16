@@ -8,115 +8,774 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 | Token-set lines | Need a change | Work only with `.document` | Must change for 14.7.0 | No change needed |
 |---|---|---|---|---|
-| 140 | 25 | 18 | 7 | 115 |
+| 140 | 25 | 19 | 6 | 115 |
 
-### Must change for 14.7.0: needs a Token (7)
 
-- `dist/midi-item-showcase-community.mjs:12607`<br>`const targetToken = workflow.hitTargets.first();`<br>**Why:** Line 12674 passes the target to `swapPlaces`, and line 12677 passes it to `elwinHelpers.getTargetDivs`. Both expect a Token; `getTargetDivs` names anything that isn't a Token `<unknown>`.
+### Must change for 14.7.0: needs a Token (6)
 
-  **Fix:** `swapPlaces` and `getTargetDivs` need a Token, so take it with `.tokens`. The set's `delete` calls that follow accept a Token:
+- `dist/midi-item-showcase-community.mjs:12607`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first();
+  ```
+
+  **After:**
 
   ```js
   const targetToken = workflow.hitTargets.tokens[0];
   ```
 
-- `dist/midi-item-showcase-community.mjs:13054`<br>`const target = workflow.targets?.first();`<br>**Why:** Line 13139 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
+  `swapPlaces` and `getTargetDivs` need a Token, so take it with `.tokens`. The set's `delete` calls that follow accept a Token.
 
-  **Fix:** `getTargetDivs` names only a Token, so take it with `.tokens`:
+  **Why:** Line 12674 passes the target to `swapPlaces`, and line 12677 passes it to `elwinHelpers.getTargetDivs`. Both expect a Token; `getTargetDivs` names anything that isn't a Token `<unknown>`.
+
+- `dist/midi-item-showcase-community.mjs:13054`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets?.first();
+  ```
+
+  **After:**
 
   ```js
   const target = workflow.targets?.tokens[0];
   ```
 
-- `dist/midi-item-showcase-community.mjs:3524`<br>`const target = workflow.hitTargets.first();`<br>**Why:** Line 3589 looks the target up with `saveDisplayData.find(sdd => sdd.target === target)`, which compares a Token with a TokenDocument, so the save total is missing.
+  `getTargetDivs` names only a Token, so take it with `.tokens`.
 
-  **Fix:** `saveDisplayData` holds Tokens, so take the target with `.tokens`:
+  **Why:** Line 13139 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
 
-  ```js
-  const target = workflow.hitTargets.tokens[0];
-  ```
+- `dist/midi-item-showcase-community.mjs:4798`
 
-- `dist/midi-item-showcase-community.mjs:4798`<br>`const targetToken = workflow.targets.first();`<br>**Why:** Line 4811 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
-
-  **Fix:** `getTargetDivs` names only a Token, so take it with `.tokens`:
+  **Before:**
 
   ```js
-  const targetToken = workflow.targets.tokens[0];
+  const targetToken = workflow.targets.first();
   ```
 
-- `dist/midi-item-showcase-community.mjs:6077`<br>`const targetToken = workflow.targets.first();`<br>**Why:** Line 6090 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
-
-  **Fix:** `getTargetDivs` names only a Token, so take it with `.tokens`:
+  **After:**
 
   ```js
   const targetToken = workflow.targets.tokens[0];
   ```
 
-- `dist/midi-item-showcase-community.mjs:6524`<br>`const targetToken = currentWorkflow.targets.first();`<br>**Why:** Line 6537 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
+  `getTargetDivs` names only a Token, so take it with `.tokens`.
 
-  **Fix:** `getTargetDivs` names only a Token, so take it with `.tokens`:
+  **Why:** Line 4811 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
+
+- `dist/midi-item-showcase-community.mjs:6077`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.tokens[0];
+  ```
+
+  `getTargetDivs` names only a Token, so take it with `.tokens`.
+
+  **Why:** Line 6090 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
+
+- `dist/midi-item-showcase-community.mjs:6524`
+
+  **Before:**
+
+  ```js
+  const targetToken = currentWorkflow.targets.first();
+  ```
+
+  **After:**
 
   ```js
   const targetToken = currentWorkflow.targets.tokens[0];
   ```
 
-- `dist/midi-item-showcase-community.mjs:8012`<br>`const targetToken = workflow.targets.first();`<br>**Why:** Line 8026 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
+  `getTargetDivs` names only a Token, so take it with `.tokens`.
 
-  **Fix:** `getTargetDivs` names only a Token, so take it with `.tokens`:
+  **Why:** Line 6537 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
+
+- `dist/midi-item-showcase-community.mjs:8012`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  ```
+
+  **After:**
 
   ```js
   const targetToken = workflow.targets.tokens[0];
   ```
 
+  `getTargetDivs` names only a Token, so take it with `.tokens`.
 
-### Work only with `.document` (18)
+  **Why:** Line 8026 passes the target to `elwinHelpers.getTargetDivs`, which names anything that isn't a Token `<unknown>` on the GM's card.
 
-- `dist/midi-item-showcase-community.mjs:10069`<br>`const target = workflow.hitTargets.first();`
-- `dist/midi-item-showcase-community.mjs:12006`<br>`const tokenTarget = currentWorkflow.effectTargets.first();`
-- `dist/midi-item-showcase-community.mjs:12212`<br>`for (let targetToken of workflow.effectTargets ?? []) {`
-- `dist/midi-item-showcase-community.mjs:667`<br>`targets = [...workflow.targets];`
-- `dist/midi-item-showcase-community.mjs:1413`<br>`if (!workflow.hitTargets.some((t) => t.document.uuid === tokenUuid) && !workflow.hitTargetsEC.some((t) => t.document.uuid === tokenUuid)) {`
-- `dist/midi-item-showcase-community.mjs:1431`<br>`const targets = workflow.targets;`
-- `dist/midi-item-showcase-community.mjs:4555`<br>`const targetToken = workflow.hitTargets.first();`
-- `dist/midi-item-showcase-community.mjs:5508`<br>`const nonMarkerTargetExists = workflow.targets.some((t) => t?.document.uuid !== markerTokenUuid);`
-- `dist/midi-item-showcase-community.mjs:5583`<br>`const targetToken = workflow.hitTargets.first();`
-- `dist/midi-item-showcase-community.mjs:5712`<br>`const currentTarget = workflow.targets.first();`
-- `dist/midi-item-showcase-community.mjs:6118`<br>`targetUuids: [workflow.hitTargets.first().document.uuid]`
-- `dist/midi-item-showcase-community.mjs:6229`<br>`targetUuids: [workflow.hitTargets.first().document.uuid]`
-- `dist/midi-item-showcase-community.mjs:6450`<br>`targetUuids: workflow.targets.size ? [workflow.targets.first().document.uuid] : void 0,`
-- `dist/midi-item-showcase-community.mjs:8198`<br>`const target = workflow.effectTargets.first();`
-- `dist/midi-item-showcase-community.mjs:8238`<br>`const targetUuid = workflow.hitTargets.first().document.uuid;`
-- `dist/midi-item-showcase-community.mjs:8458`<br>`huntersPreyTurn.targets = [...new Set(huntersPreyTurn.targets).union(workflow.targets.map((t) => t.document.uuid))];`
-- `dist/midi-item-showcase-community.mjs:8633`<br>`const markedTarget = workflow.hitTargets.find(`
-- `dist/midi-item-showcase-community.mjs:9897`<br>`targetUuids: currentWorkflow.targets.size ? [currentWorkflow.targets.first().document.uuid] : void 0,`
+The six `getTargetDivs` entries above are not needed if `elwinHelpers.getTokenName` accepts a TokenDocument (line 3039, below).
+
+### Work only with `.document` (19)
+
+- `dist/midi-item-showcase-community.mjs:3524`
+
+  **Before:**
+
+  ```js
+  const target = workflow.hitTargets.first();
+  // line 3545
+  targetUuids: [target.document?.uuid],
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.hitTargets.first();
+  // line 3545
+  targetUuids: [target.uuid],
+  ```
+
+  **Why:** Corrected on 2026-11-16. This entry said line 3589 (`saveDisplayData?.find((sdd) => sdd.target === target)`) compares a Token with a TokenDocument. In midi 14.7.0 `saveDisplayData` entries hold the target's TokenDocument, so that comparison matches with line 3524 unchanged, and taking the target from `.tokens` would break it. What needs changing is line 3545: when `.document` is removed, `target.document?.uuid` is `undefined` and the use gets no target.
+
+Where the listed line has no `.document` itself, the block also shows the later line that reads it.
+
+- `dist/midi-item-showcase-community.mjs:10069`
+
+  **Before:**
+
+  ```js
+  const target = workflow.hitTargets.first();
+  // line 10079
+  targetUuids: [target.document.uuid],
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.hitTargets.first();
+  // line 10079
+  targetUuids: [target.uuid],
+  ```
+
+- `dist/midi-item-showcase-community.mjs:12006`
+
+  **Before:**
+
+  ```js
+  const tokenTarget = currentWorkflow.effectTargets.first();
+  // line 12025
+  value: tokenTarget.document.uuid
+  ```
+
+  **After:**
+
+  ```js
+  const tokenTarget = currentWorkflow.effectTargets.first();
+  // line 12025
+  value: tokenTarget.uuid
+  ```
+
+- `dist/midi-item-showcase-community.mjs:12212` (the `.document` read is in the loop at line 12178, through `failedSavedBy5`, line 12265)
+
+  **Before:**
+
+  ```js
+  // line 12178
+  for (let targetToken of workflow.effectTargets ?? []) {
+  // line 12265
+  const total = currentWorkflow.tokenSaves[targetToken.document?.uuid]?.total ?? -1;
+  ```
+
+  **After:**
+
+  ```js
+  // line 12178
+  for (let targetToken of workflow.effectTargets ?? []) {
+  // line 12265
+  const total = currentWorkflow.tokenSaves[targetToken.uuid]?.total ?? -1;
+  ```
+
+  **Why:** When `.document` is removed, `targetToken.document?.uuid` is `undefined` with no error, the total reads as -1 and every target counts as having failed by 5. The loop at line 12212 itself reads only `targetToken.actor` and needs no change.
+
+- `dist/midi-item-showcase-community.mjs:667`
+
+  **Before:**
+
+  ```js
+  targets = [...workflow.targets];
+  // line 682
+  roll = workflow.tokenSaves?.[target.document.uuid];
+  ```
+
+  **After:**
+
+  ```js
+  targets = [...workflow.targets];
+  // line 682
+  roll = workflow.tokenSaves?.[target.uuid];
+  ```
+
+  **Why:** The same `target` goes on to lines 744, 763, 769, 1027 and 1031, listed below.
+
+- `dist/midi-item-showcase-community.mjs:1413`
+
+  **Before:**
+
+  ```js
+  if (!workflow.hitTargets.some((t) => t.document.uuid === tokenUuid) && !workflow.hitTargetsEC.some((t) => t.document.uuid === tokenUuid)) {
+  ```
+
+  **After:**
+
+  ```js
+  if (!workflow.hitTargets.some((t) => t.uuid === tokenUuid) && !workflow.hitTargetsEC.some((t) => t.uuid === tokenUuid)) {
+  ```
+
+- `dist/midi-item-showcase-community.mjs:1431`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.targets;
+  // line 1433
+  const targetAC = targets.size === 1 ? workflow.hitDisplayData[targets.first().document.uuid].ac : null;
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets;
+  // line 1433
+  const targetAC = targets.size === 1 ? workflow.hitDisplayData[targets.documents[0].uuid].ac : null;
+  ```
+
+- `dist/midi-item-showcase-community.mjs:4555`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first();
+  const targetUuid = targetToken.document.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first();
+  const targetUuid = targetToken.uuid;
+  ```
+
+- `dist/midi-item-showcase-community.mjs:5508`
+
+  **Before:**
+
+  ```js
+  const nonMarkerTargetExists = workflow.targets.some((t) => t?.document.uuid !== markerTokenUuid);
+  ```
+
+  **After:**
+
+  ```js
+  const nonMarkerTargetExists = workflow.targets.some((t) => t?.uuid !== markerTokenUuid);
+  ```
+
+- `dist/midi-item-showcase-community.mjs:5583`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first();
+  // line 5597
+  const targetUuid = targetToken.document.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first();
+  // line 5597
+  const targetUuid = targetToken.uuid;
+  ```
+
+  **Why:** Line 5590 passes `targetToken` to `elwinHelpers.isMeleeWeaponAttack`, which only measures with `MidiQOL.computeDistance`; that accepts a TokenDocument.
+
+- `dist/midi-item-showcase-community.mjs:5712`
+
+  **Before:**
+
+  ```js
+  const currentTarget = workflow.targets.first();
+  let selectedTarget = (currentTarget ? specialAttackTargetTokens.find((t) => t.document.uuid === currentTarget.document.uuid) : void 0) ?? specialAttackTargetTokens[0];
+  ```
+
+  **After:**
+
+  ```js
+  const currentTarget = workflow.targets.first();
+  let selectedTarget = (currentTarget ? specialAttackTargetTokens.find((t) => t.document.uuid === currentTarget.uuid) : void 0) ?? specialAttackTargetTokens[0];
+  ```
+
+  **Why:** `specialAttackTargetTokens` holds Tokens (from `getTargetTokens`), so `t.document.uuid` stays.
+
+- `dist/midi-item-showcase-community.mjs:6118`
+
+  **Before:**
+
+  ```js
+  targetUuids: [workflow.hitTargets.first().document.uuid]
+  ```
+
+  **After:**
+
+  ```js
+  targetUuids: [workflow.hitTargets.documents[0].uuid]
+  ```
+
+- `dist/midi-item-showcase-community.mjs:6229`
+
+  **Before:**
+
+  ```js
+  targetUuids: [workflow.hitTargets.first().document.uuid]
+  ```
+
+  **After:**
+
+  ```js
+  targetUuids: [workflow.hitTargets.documents[0].uuid]
+  ```
+
+- `dist/midi-item-showcase-community.mjs:6450`
+
+  **Before:**
+
+  ```js
+  targetUuids: workflow.targets.size ? [workflow.targets.first().document.uuid] : void 0,
+  ```
+
+  **After:**
+
+  ```js
+  targetUuids: workflow.targets.size ? [workflow.targets.documents[0].uuid] : void 0,
+  ```
+
+- `dist/midi-item-showcase-community.mjs:8198`
+
+  **Before:**
+
+  ```js
+  const target = workflow.effectTargets.first();
+  // line 8207
+  change.value = target.document.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.effectTargets.first();
+  // line 8207
+  change.value = target.uuid;
+  ```
+
+- `dist/midi-item-showcase-community.mjs:8238`
+
+  **Before:**
+
+  ```js
+  const targetUuid = workflow.hitTargets.first().document.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  const targetUuid = workflow.hitTargets.documents[0].uuid;
+  ```
+
+- `dist/midi-item-showcase-community.mjs:8458`
+
+  **Before:**
+
+  ```js
+  huntersPreyTurn.targets = [...new Set(huntersPreyTurn.targets).union(workflow.targets.map((t) => t.document.uuid))];
+  ```
+
+  **After:**
+
+  ```js
+  huntersPreyTurn.targets = [...new Set(huntersPreyTurn.targets).union(new Set(workflow.targets.uuids))];
+  ```
+
+  **Why:** `map` on a Set gives an array, and the browser's `Set#union` throws for an array argument (no `size`), so the After wraps the uuids in a Set. Not tried in a running world.
+
+- `dist/midi-item-showcase-community.mjs:8633`
+
+  **Before:**
+
+  ```js
+  const markedTarget = workflow.hitTargets.find(
+  // line 8644
+  if (!workflow.damageList.some((d) => d.targetUuid === markedTarget.document.uuid && d.totalDamage > 0)) {
+  ```
+
+  **After:**
+
+  ```js
+  const markedTarget = workflow.hitTargets.find(
+  // line 8644
+  if (!workflow.damageList.some((d) => d.targetUuid === markedTarget.uuid && d.totalDamage > 0)) {
+  ```
+
+  **Why:** Line 8668 passes `markedTarget` to `MidiQOL.findNearby`, which accepts a TokenDocument. The `t.document.uuid` on line 8670 is on the Tokens `findNearby` returns and stays.
+
+- `dist/midi-item-showcase-community.mjs:9897`
+
+  **Before:**
+
+  ```js
+  targetUuids: currentWorkflow.targets.size ? [currentWorkflow.targets.first().document.uuid] : void 0,
+  ```
+
+  **After:**
+
+  ```js
+  targetUuids: currentWorkflow.targets.size ? [currentWorkflow.targets.documents[0].uuid] : void 0,
+  ```
 
 ### Must change for 14.7.0: needs a Token (added 2026-11-15)
 
-- `dist/midi-item-showcase-community.mjs:3039` `elwinHelpers.getTokenName`<br>`if (!(entity instanceof foundry.canvas.placeables.Token)) return "<unknown>"`<br>**Why:** this is the one place behind the `getTargetDivs` lines above (l.4811, 6090, 6537, 8026, 12046, 12677, 13139). Accepting a TokenDocument here fixes all of them.
-- `dist/midi-item-showcase-community.mjs:6176-6180` Telekinetic Adept<br>`Sequencer.Crosshair.show({ location: { obj: workflow.effectTargets.first() } })`<br>**Why:** the crosshair needs a Token. Pass `workflow.effectTargets.tokens[0]`.
+- `dist/midi-item-showcase-community.mjs:3039` `elwinHelpers.getTokenName`
+
+  **Before:**
+
+  ```js
+  if (!(entity instanceof foundry.canvas.placeables.Token)) {
+    return "<unknown>";
+  }
+  ```
+
+  **After:**
+
+  ```js
+  if (!(entity instanceof foundry.canvas.placeables.Token) && !(entity instanceof TokenDocument)) {
+    return "<unknown>";
+  }
+  ```
+
+  **Why:** this is the one place behind the `getTargetDivs` lines above (l.4811, 6090, 6537, 8026, 12046, 12677, 13139). Accepting a TokenDocument here fixes all of them. The lines after it read `entity.name` and `entity.actor`, which a TokenDocument has, and `getTargetDivs` passes the same value to `MidiQOL.getTokenPlayerName`, which accepts a TokenDocument.
+
+- `dist/midi-item-showcase-community.mjs:6176-6180` Telekinetic Adept
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.effectTargets.first();
+  const maxRange = dnd5e.utils.convertLength(10, "ft", canvas.grid.units);
+  const location = await Sequencer.Crosshair.show(
+    {
+      location: {
+        obj: targetToken,
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.effectTargets.tokens[0];
+  const maxRange = dnd5e.utils.convertLength(10, "ft", canvas.grid.units);
+  const location = await Sequencer.Crosshair.show(
+    {
+      location: {
+        obj: targetToken,
+  ```
+
+  **Why:** the crosshair needs a Token. `.tokens[0]` is `undefined` for a target with no canvas token; the guard on line 6173 checks only that the set has a member.
+
+- `dist/midi-item-showcase-community.mjs:4459` Flash of Genius (added 2026-11-16)
+
+  **Before:**
+
+  ```js
+  const saveDisplayDatum = workflow.saveDisplayData.find((sdd) => sdd.target === target);
+  ```
+
+  **After:**
+
+  ```js
+  const saveDisplayDatum = workflow.saveDisplayData.find((sdd) => sdd.target === target.document);
+  ```
+
+  **Why:** `target` is the target macro's `token`, a Token. midi 14.7.0 stores the target's TokenDocument in `saveDisplayData`, so the comparison finds nothing and the function returns early.
 
 ### Work only with `.document` (added 2026-11-15)
 
-Targets of `midi-qol.preTargetDamageApplication` in elwinHelpers' third-party reactions (`handlePreTargetDamageApplication`, l.213):
+Targets of `midi-qol.preTargetDamageApplication` in elwinHelpers' third-party reactions (`handlePreTargetDamageApplication`, l.213), and set members that take the same path (line 667 above). `reactionToken` and `workflow.token` are Tokens, so their `.document` stays.
 
-- l.495, 763, 769, 1027, 1031<br>`triggerToken.document.disposition`, `target.document.uuid`
-- l.687, 744, 1433
+- `dist/midi-item-showcase-community.mjs:495`
 
-Copies of `attackWorkflow.targets` (l.6934, 7078) then `.map(t => t.document.uuid)`: l.6983, 7127.
+  **Before:**
 
+  ```js
+  const reactionOnSelf = triggerToken.document.uuid === reactionToken.document.uuid;
+  ```
 
-Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[0]`, or for one member `const doc = t instanceof TokenDocument ? t : t.document`.
+  **After:**
+
+  ```js
+  const triggerDocument = triggerToken instanceof TokenDocument ? triggerToken : triggerToken.document;
+  const reactionOnSelf = triggerDocument.uuid === reactionToken.document.uuid;
+  ```
+
+  **Why:** `triggerToken` is the hook target (a TokenDocument) from line 1040; the caller at line 7592 was not traced, so the After accepts either.
+
+- `dist/midi-item-showcase-community.mjs:682` (listed as l.687 before; that line has no token code)
+
+  See line 667 above.
+
+- `dist/midi-item-showcase-community.mjs:744`
+
+  **Before:**
+
+  ```js
+  const self = reactionToken.document?.uuid === target.document?.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  const self = reactionToken.document?.uuid === target.uuid;
+  ```
+
+  **Why:** When `.document` is removed, `target.document?.uuid` is `undefined` with no error, so `self` is always false.
+
+- `dist/midi-item-showcase-community.mjs:763, 769`
+
+  **Before:**
+
+  ```js
+  // line 757
+  const triggerToken = reactionData.triggerSource === "attacker" ? workflow.token : target;
+  // line 763
+  if (disposition && allowedDisposition !== triggerToken.document.disposition) {
+  // line 769
+  triggerTokenDisp: triggerToken.document.disposition
+  ```
+
+  **After:**
+
+  ```js
+  // line 757
+  const triggerToken = reactionData.triggerSource === "attacker" ? workflow.token : target;
+  const triggerDocument = triggerToken instanceof TokenDocument ? triggerToken : triggerToken.document;
+  // line 763
+  if (disposition && allowedDisposition !== triggerDocument.disposition) {
+  // line 769
+  triggerTokenDisp: triggerDocument.disposition
+  ```
+
+  **Why:** `triggerToken` is the attacker's Token or the target's TokenDocument. Line 777 measures with `MidiQOL.computeDistance`, which accepts either, so `triggerToken` itself stays.
+
+- `dist/midi-item-showcase-community.mjs:1027, 1031`
+
+  **Before:**
+
+  ```js
+  // line 1027
+  foundry.utils.setProperty(reactionOptions.thirdPartyReaction, "targetUuid", target.document.uuid);
+  // line 1031
+  reactionTargetUuid = target.document.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  // line 1027
+  foundry.utils.setProperty(reactionOptions.thirdPartyReaction, "targetUuid", target.uuid);
+  // line 1031
+  reactionTargetUuid = target.uuid;
+  ```
+
+- `dist/midi-item-showcase-community.mjs:1433`
+
+  See line 1431 above.
+
+Copies of `attackWorkflow.targets` (l.6934, 7078), read in `itemUse`:
+
+- `dist/midi-item-showcase-community.mjs:6983, 7127`
+
+  **Before:**
+
+  ```js
+  // lines 6934, 7078
+  attackedTargets.push(...attackWorkflow.targets);
+  // lines 6983, 7127
+  excludeTargets: (excludeTargets ?? []).map((t) => t.document.uuid)
+  ```
+
+  **After:**
+
+  ```js
+  // lines 6934, 7078
+  attackedTargets.push(...attackWorkflow.targets.documents);
+  // lines 6983, 7127
+  excludeTargets: (excludeTargets ?? []).map((t) => t.uuid)
+  ```
+
+  **Why:** `.documents` makes the copy hold TokenDocuments on any midi version, so `t.uuid` is always right.
 
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
 ### Must change
 
-- l.277-282, 295-300 `handleMidiDnd5eCalculateDamage`: `damages.push({ type: "none", value: -…, active: { DP: true, multiplier: 1 }, properties })`. Add `potential: { multiplier: 1 }` to both entries (dnd5e 6.1).
-- l.13792 Negative Energy Flood: `damageItem.healingAdjustedTotalDamage - damageItem.hpDamage - damageItem.tempDamage` is now always 0, so the massive-damage test never passes. Work from `damageItem.calculatedDamages`.
-- l.8020 Divine Allegiance: `workflowOptions?.damageItem?.healingAdjustedTotalDamage ?? 0`. The old name isn't on a serialized entry, so a reaction run on another client reads 0. Use `(d.hpDamage ?? 0) + (d.tempDamage ?? 0)`.
-- l.5290 Dampen Elements, and its reaction condition in the pack: `d.active?.resistance !== true`. dnd5e 6 records `d.active.type.resistance`, so damage already resisted still offers the reaction.
-- l.4474 Flash of Genius (older): `workflow.tokenSaves[uuid] = saveRoll`. `tokenSaves` builds a new object on each read, so the write is lost; set `workflow.targetSaveDetails[uuid].saveRoll`.
-- Packs (older): the item macros of Bloodwell Vial +1 and Rod of the Pact Keeper +1 read `rolledItem.system.sourceClass`, gone since dnd5e 6.0; use `system.classIdentifier`.
+- `dist/midi-item-showcase-community.mjs:277-282, 295-300` `handleMidiDnd5eCalculateDamage`
+
+  **Before:**
+
+  ```js
+  // lines 277-282
+  damages.push({
+    type: "none",
+    value: -healingAdjustedTotalDamage,
+    active: { DP: true, multiplier: 1 },
+    properties: /* @__PURE__ */ new Set()
+  });
+  // lines 295-300
+  damages.push({
+    type: "none",
+    value: -damagePrevention,
+    active: { DP: true, multiplier: 1 },
+    properties: /* @__PURE__ */ new Set()
+  });
+  ```
+
+  **After:**
+
+  ```js
+  // lines 277-282
+  damages.push({
+    type: "none",
+    value: -healingAdjustedTotalDamage,
+    active: { DP: true, multiplier: 1 },
+    potential: { multiplier: 1 },
+    properties: /* @__PURE__ */ new Set()
+  });
+  // lines 295-300
+  damages.push({
+    type: "none",
+    value: -damagePrevention,
+    active: { DP: true, multiplier: 1 },
+    potential: { multiplier: 1 },
+    properties: /* @__PURE__ */ new Set()
+  });
+  ```
+
+  **Why:** on dnd5e 6.1 an entry added in `dnd5e.calculateDamage` must have `potential`, or dnd5e's damage card throws when it renders.
+
+- `dist/midi-item-showcase-community.mjs:13792` Negative Energy Flood
+
+  **Before:**
+
+  ```js
+  const remainingDamage = damageItem.healingAdjustedTotalDamage - damageItem.hpDamage - damageItem.tempDamage;
+  ```
+
+  **After:**
+
+  ```js
+  const remainingDamage = damageItem.totalDamage - damageItem.hpDamage - damageItem.tempDamage;
+  ```
+
+  **Why:** `healingAdjustedTotalDamage` is now `hpDamage + tempDamage`, so the Before is always 0 and the massive-damage test never passes. `totalDamage` is the sum of `calculatedDamages` (leaving out temp HP, vitality and maximum entries). Not checked: whether it matches the old value when the damage includes healing or absorbed parts.
+
+- `dist/midi-item-showcase-community.mjs:8020` Divine Allegiance
+
+  **Before:**
+
+  ```js
+  const appliedDmg = workflow.workflowOptions?.damageItem?.healingAdjustedTotalDamage ?? 0;
+  ```
+
+  **After:**
+
+  ```js
+  const damageItem = workflow.workflowOptions?.damageItem;
+  const appliedDmg = (damageItem?.hpDamage ?? 0) + (damageItem?.tempDamage ?? 0);
+  ```
+
+  **Why:** The old name isn't on a serialized entry, so a reaction run on another client reads 0.
+
+- `dist/midi-item-showcase-community.mjs:5289-5290` Dampen Elements, and its reaction condition in the pack
+
+  **Before:**
+
+  ```js
+  const damages = workflow.damageItem?.damageDetail.filter(
+    (d) => ["acid", "cold", "fire", "lightning", "thunder"].includes(d.type) && d.value > 0 && d.active?.resistance !== true
+  );
+  ```
+
+  ```js
+  // packs/misc-class-features, Dampen Elements (!items!r2FFI62erOWzKGjv), activity "Reaction", useConditionText
+  reaction === "tpr.isDamaged" && workflow.damageItem?.damageDetail.some(d => ["acid", "cold", "fire", "lightning", "thunder"].includes(d.type) && d.value > 0 && d.active?.resistance !== true)
+  ```
+
+  **After:**
+
+  ```js
+  const damages = workflow.damageItem?.calculatedDamages.filter(
+    (d) => ["acid", "cold", "fire", "lightning", "thunder"].includes(d.type) && d.value > 0 && d.active?.type?.resistance !== true
+  );
+  ```
+
+  ```js
+  reaction === "tpr.isDamaged" && workflow.damageItem?.calculatedDamages.some(d => ["acid", "cold", "fire", "lightning", "thunder"].includes(d.type) && d.value > 0 && d.active?.type?.resistance !== true)
+  ```
+
+  **Why:** dnd5e 6 records `d.active.type.resistance`, so damage already resisted still offers the reaction. `damageDetail` to `calculatedDamages` is the deprecated name, changed in the same lines.
+
+- `dist/midi-item-showcase-community.mjs:4474` Flash of Genius (older)
+
+  **Before:**
+
+  ```js
+  workflow.tokenSaves[target.document.uuid] = saveRoll;
+  ```
+
+  **After:**
+
+  ```js
+  workflow.targetSaveDetails[target.document.uuid].saveRoll = saveRoll;
+  ```
+
+  **Why:** `tokenSaves` builds a new object on each read, so the write is lost. `target` here is the target macro's `token` (a Token), so `.document` stays.
+
+- Packs (older): item macros of Bloodwell Vial, +1 (`packs/misc-items`, `!items!DCsxOEm7NOdQzBAN`) and Rod of the Pact Keeper, +1 (`packs/misc-items-2024`, `!items!HvMSDNGC1UM5e4Yp`), line 4 of each macro
+
+  **Before:**
+
+  ```js
+  // Bloodwell Vial, +1
+  if (rolledItem.type !== "spell" || rolledItem.system.sourceClass !== "sorcerer") {
+  // Rod of the Pact Keeper, +1
+  if (rolledItem.type !== "spell" || rolledItem.system.sourceClass !== "warlock") {
+  ```
+
+  **After:**
+
+  ```js
+  // Bloodwell Vial, +1
+  if (rolledItem.type !== "spell" || rolledItem.system.classIdentifier !== "sorcerer") {
+  // Rod of the Pact Keeper, +1
+  if (rolledItem.type !== "spell" || rolledItem.system.classIdentifier !== "warlock") {
+  ```
+
+  **Why:** `system.sourceClass` is gone since dnd5e 6.0. Each item's effect also has a `flags.midi-qol.optional.<name>.force` change whose value reads `item.sourceClass === "sorcerer"` / `"warlock"`; that needs the same rename (`item.classIdentifier`), not tried.
 
 ### Deprecated (works, warns)
 
@@ -130,6 +789,121 @@ Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[
 
 At l.217 `healingAdjustedTotalDamage` now means the damage applied, so a hit on a target already at 0 HP offers no `tpr.isDamaged` reaction.
 
+One pair per pattern:
+
+- `damageItem.damageDetail` (l.12071; the same rename at the other sites)
+
+  **Before:**
+
+  ```js
+  for (let damageEntry of damageItem.damageDetail) {
+  ```
+
+  **After:**
+
+  ```js
+  for (let damageEntry of damageItem.calculatedDamages) {
+  ```
+
+  l.1179 and 1185 (`calculateAppliedDamage`) are also called from l.288 with an object elwinHelpers builds itself, `{ damageDetail: damages, actorUuid: actor?.uuid }` (l.287); rename the property there in the same change.
+
+- `rawDamageDetail` / `calcDamageOptions` (l.1172; l.5318-5320 has the same shape)
+
+  **Before:**
+
+  ```js
+  damageItem.damageDetail = actor?.calculateDamage(damageItem.rawDamageDetail, damageItem.calcDamageOptions);
+  ```
+
+  **After:**
+
+  ```js
+  damageItem.calculatedDamages = actor?.calculateDamage(damageItem.damages, damageItem.options);
+  ```
+
+  and, reading (l.14092):
+
+  **Before:**
+
+  ```js
+  spinyShieldDR.damageItem.rawDamageDetail[0].value,
+  ```
+
+  **After:**
+
+  ```js
+  spinyShieldDR.damageItem.damages[0].value,
+  ```
+
+- `healingAdjustedTotalDamage` (l.217, 220, 1208)
+
+  **Before:**
+
+  ```js
+  // line 217
+  let healingAdjustedTotalDamage = options?.damageItem?.healingAdjustedTotalDamage ?? 0;
+  // line 220
+  const conditionAttr = "workflow.damageItem?.healingAdjustedTotalDamage";
+  // line 1208
+  damageItem.healingAdjustedTotalDamage = healingAdjustedTotalDamage;
+  ```
+
+  **After:**
+
+  ```js
+  // line 217
+  let healingAdjustedTotalDamage = options?.damageItem?.totalDamage ?? 0;
+  // line 220
+  const conditionAttr = "workflow.damageItem?.totalDamage";
+  // line 1208: removed
+  ```
+
+  **Why:** `totalDamage` is the calculated damage whatever HP the target has left, so a hit on a target at 0 HP still offers the reaction. To keep today's 14.7.0 behaviour (damage applied) use `(d.hpDamage ?? 0) + (d.tempDamage ?? 0)`. Not checked: the sign of `totalDamage` for healing, which the `isHealed` branch (`< 0`) relies on.
+
+- `dnd5e.utils.convertLength(v, from, to)` (l.8483; l.8669 is the same line with 30)
+
+  **Before:**
+
+  ```js
+  dnd5e.utils.convertLength(5, "ft", dnd5e.utils.defaultUnits("length") ?? "ft")
+  ```
+
+  **After:**
+
+  ```js
+  dnd5e.utils.convertLength(5, "ft", { to: dnd5e.utils.defaultUnits("length") ?? "ft", legacy: false }).value
+  ```
+
+  and (l.6177, l.12564):
+
+  **Before:**
+
+  ```js
+  const maxRange = dnd5e.utils.convertLength(10, "ft", canvas.grid.units);
+  const distance = dnd5e.utils.convertLength(range.value, range.units, dnd5e.utils.defaultUnits("length"));
+  ```
+
+  **After:**
+
+  ```js
+  const maxRange = dnd5e.utils.convertLength(10, "ft", { to: canvas.grid.units, legacy: false }).value;
+  const distance = dnd5e.utils.convertLength(range.value, range.units, { to: dnd5e.utils.defaultUnits("length"), legacy: false }).value;
+  ```
+
+- Poisoner effect change (`packs/misc-feats` `!items.effects!D62ih0YBNoMniP3q.Xqi4aPelledv8vUX`, `packs/misc-feats-2024` `!items.effects!JQkKtoe2iWzU5DPy.Xqi4aPelledv8vUX`)
+
+  **Before:**
+
+  ```js
+  { "key": "system.traits.idr.value", "value": "poison", "priority": 20, "type": "add" }
+  ```
+
+  **After:**
+
+  ```js
+  { "key": "damage", "value": "poison", "priority": 20, "type": "dnd5e.damage.ignore.resistance" }
+  ```
+
 ### Optional
 
 12 `activity.type ===` tests (e.g. l.812, 1278, 9948).
@@ -137,5 +911,59 @@ At l.217 `healingAdjustedTotalDamage` now means the damage applied, so a hit on 
 ### Older mismatches seen in passing
 
 - `noTargetOnuseMacro` (l.595, 5853, 9550, 11952): midi's option is `noTargetOnUseMacro`.
+
+  **Before:**
+
+  ```js
+  // line 595
+  if (!workflow || !(MidiQOL.configSettings().allowUseMacro && !workflow.workflowOptions?.noTargetOnuseMacro)) {
+  // lines 5853, 9550, 11952
+  noTargetOnuseMacro: true
+  ```
+
+  **After:**
+
+  ```js
+  // line 595
+  if (!workflow || !(MidiQOL.configSettings().allowUseMacro && !workflow.workflowOptions?.noTargetOnUseMacro)) {
+  // lines 5853, 9550, 11952
+  noTargetOnUseMacro: true
+  ```
+
 - `workflow.isCombat` (l.4546, 7510): the field is `inCombat`.
+
+  **Before:**
+
+  ```js
+  // line 4546
+  if (workflow.isCombat && !workflow.isTurn) {
+  // line 7510
+  duration: game.release.generation >= 14 ? { expiry: "turnEnd" } : workflow.isCombat ? { turns: 1 } : { seconds: CONFIG.time.roundTime ?? 1 },
+  ```
+
+  **After:**
+
+  ```js
+  // line 4546
+  if (workflow.inCombat && !workflow.isTurn) {
+  // line 7510
+  duration: game.release.generation >= 14 ? { expiry: "turnEnd" } : workflow.inCombat ? { turns: 1 } : { seconds: CONFIG.time.roundTime ?? 1 },
+  ```
+
 - l.4630: `.length` on a Set.
+
+  **Before:**
+
+  ```js
+  const notSourceTargets = workflow.hitTargets.filter((target) => target.uuid !== sourceTokenUuid);
+  if (notSourceTargets.length === 0) {
+  ```
+
+  **After:**
+
+  ```js
+  const notSourceTargets = workflow.hitTargets.filter((target) => target.uuid !== sourceTokenUuid);
+  if (notSourceTargets.size === 0) {
+  ```
+
+  **Why:** `filter` on a token set gives a token set, which has `size`, not `length`.

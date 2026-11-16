@@ -12,9 +12,21 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 ### Must change for 14.7.0: needs a Token (10)
 
-- `scripts/macros/all/spells/gustOfWind.mjs:9`<br>`const self = Array.from(workflow.targets).filter(token => token === workflow.token);`<br>**Why:** `token === workflow.token` compares a TokenDocument with the caster's Token, so it is never true and the caster is never removed from the targets.
+- `scripts/macros/all/spells/gustOfWind.mjs:9`
 
-  **Fix:** Ask the set whether the caster is a member, since `has` accepts a Token, and count every member with `count`. This relies on CAT's `removeTargets` fix (see the [CAT page](Token-Survey-CAT)).
+  **Before:**
+
+  ```js
+  const self = Array.from(workflow.targets).filter(token => token === workflow.token);
+  if (!self.length) return;
+  if (self.length === workflow.targets.size) {
+      Logging.addMacroWarning('CPR', 'gust-of-wind', 'CHRISPREMADES.Macros.All.GustOfWind.SkipCaster');
+      return true;
+  }
+  await workflowUtils.removeTargets(workflow, self);
+  ```
+
+  **After:**
 
   ```js
   if (!workflow.targets.has(workflow.token)) return;
@@ -25,62 +37,122 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   await workflowUtils.removeTargets(workflow, [workflow.token]);
   ```
 
-- `scripts/macros/all/spells/gustOfWind.mjs:18`<br>`const tokens = Array.from(workflow.failedSaves).filter(token => token !== workflow.token && token.actor);`<br>**Why:** `token !== workflow.token` is always true, so a caster who fails the save is pushed too.
+  Ask the set whether the caster is a member, since `has` accepts a Token, and count every member with `count`. This relies on CAT's `removeTargets` fix (see the [CAT page](Token-Survey-CAT)).
 
-  **Fix:** The push moves tokens on the canvas, so read the canvas tokens with `.tokens`, which compare with `workflow.token` on 14.7.0 and on earlier versions:
+  **Why:** `token === workflow.token` compares a TokenDocument with the caster's Token, so it is never true and the caster is never removed from the targets.
+
+- `scripts/macros/all/spells/gustOfWind.mjs:18`
+
+  **Before:**
+
+  ```js
+  const tokens = Array.from(workflow.failedSaves).filter(token => token !== workflow.token && token.actor);
+  ```
+
+  **After:**
 
   ```js
   const tokens = workflow.failedSaves.tokens.filter(token => token !== workflow.token && token.actor);
   ```
 
-- `scripts/macros/animations/features/divineStrike.mjs:3`<br>`let target = workflow.targets.first();`<br>**Why:** Lines 6-11 read `target.center`, which a TokenDocument doesn't have, so the ranged animation's offsets are NaN.
+  The push moves tokens on the canvas, so read the canvas tokens with `.tokens`, which compare with `workflow.token` on 14.7.0 and on earlier versions. Line 25 (`token.document`) then reads a Token, as before.
 
-  **Fix:** The animation needs a Token on the canvas, so take it with `.tokens` and stop if the target has no canvas token:
+  **Why:** `token !== workflow.token` is always true, so a caster who fails the save is pushed too.
+
+- `scripts/macros/animations/features/divineStrike.mjs:3`
+
+  **Before:**
 
   ```js
-  const target = workflow.targets.tokens[0];
+  let target = workflow.targets.first();
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.tokens[0];
   if (!target) return;
   ```
 
-- `scripts/macros/generic/targetCreatureTypes.mjs:8`<br>`const invalid = Array.from(workflow.targets).filter(target => {`<br>**Why:** Line 10, `target === workflow.token`, is never true, so with Choose Targets the user is not removed.
+  The animation needs a Token on the canvas, so take it with `.tokens` and stop if the target has no canvas token.
 
-  **Fix:** Check every member as a document with `.documents`, and compare it with `workflow.tokenDocument`. This relies on CAT's `removeTargets` fix (see the [CAT page](Token-Survey-CAT)).
+  **Why:** Lines 6-11 read `target.center`, which a TokenDocument doesn't have, so the ranged animation's offsets are NaN.
+
+- `scripts/macros/generic/targetCreatureTypes.mjs:8`
+
+  **Before:**
+
+  ```js
+  const invalid = Array.from(workflow.targets).filter(target => {
+      if (!target.actor) return true;
+      if (chooseTargets && target === workflow.token) return true;
+  ```
+
+  **After:**
 
   ```js
   const invalid = workflow.targets.documents.filter(target => {
       if (!target.actor) return true;
       if (chooseTargets && target === workflow.tokenDocument) return true;
-      // ...the remaining checks read target.actor, unchanged
-  });
   ```
 
-- `scripts/macros/generic/teleport.mjs:6`<br>`if (config.excludeUser && workflow.targets.has(workflow.token)) await workflowUtils.removeTargets(workflow, [workflow.token]);`<br>**Why:** `removeTargets(workflow, [workflow.token])` passes a Token, which CAT's `removeTargets` (workflowUtils.mjs:697) never matches, so the user is not removed.
+  Check every member as a document with `.documents`, and compare it with `workflow.tokenDocument`. The remaining checks in the filter (lines 11-17) read only `target.actor` and stay as they are. `invalid` holds TokenDocuments, the set's own members, so CAT's `removeTargets` (line 19) removes them as it is.
 
-  **Fix:** No change needed in this macro: `workflow.targets.has(workflow.token)` accepts a Token. This relies on CAT's `removeTargets` fix (see the [CAT page](Token-Survey-CAT)).
+  **Why:** Line 10, `target === workflow.token`, is never true, so with Choose Targets the user is not removed.
+
+- `scripts/macros/generic/teleport.mjs:6`
+
+  **Before:**
 
   ```js
   if (config.excludeUser && workflow.targets.has(workflow.token)) await workflowUtils.removeTargets(workflow, [workflow.token]);
   ```
 
-- `scripts/macros/legacy/classFeatures/cleric/divineStrike.mjs:3`<br>`if (workflow.hitTargets.size !== 1 || workflow.isFumble || !workflowUtils.isAttackType(workflow, 'weaponAttack')) return;`<br>**Why:** The line itself works. Line 23 plays the Divine Strike animation, which breaks on `target.center` (animations/features/divineStrike.mjs:3).
+  **After:** the same line. No change needed in this macro: `workflow.targets.has(workflow.token)` accepts a Token. This relies on CAT's `removeTargets` fix (see the [CAT page](Token-Survey-CAT)).
 
-  **Fix:** No change needed here; fix the animation macro it plays (`animations/features/divineStrike.mjs:3` above).
+  **Why:** `removeTargets(workflow, [workflow.token])` passes a Token, which CAT's `removeTargets` (workflowUtils.mjs:697) never matches, so the user is not removed.
+
+- `scripts/macros/legacy/classFeatures/cleric/divineStrike.mjs:3`
+
+  **Before:**
 
   ```js
   if (workflow.hitTargets.size !== 1 || workflow.isFumble || !workflowUtils.isAttackType(workflow, 'weaponAttack')) return;
   ```
 
-- `scripts/macros/modern/classFeatures/artificer/cartographer/mappingMagic.mjs:18`<br>`const invalid = Array.from(workflow.targets).filter(target => target === workflow.token || !getMap(target.actor, atlas));`<br>**Why:** `target === workflow.token` is never true, so the caster is not removed as a target.
+  **After:** the same line. No change needed here; fix the animation macro it plays (`animations/features/divineStrike.mjs:3` above).
 
-  **Fix:** Compare documents with documents. This relies on CAT's `removeTargets` fix (see the [CAT page](Token-Survey-CAT)).
+  **Why:** The line itself works. Line 23 plays the Divine Strike animation, which breaks on `target.center` (animations/features/divineStrike.mjs:3).
+
+- `scripts/macros/modern/classFeatures/artificer/cartographer/mappingMagic.mjs:18`
+
+  **Before:**
+
+  ```js
+  const invalid = Array.from(workflow.targets).filter(target => target === workflow.token || !getMap(target.actor, atlas));
+  ```
+
+  **After:**
 
   ```js
   const invalid = workflow.targets.documents.filter(target => target === workflow.tokenDocument || !getMap(target.actor, atlas));
   ```
 
-- `scripts/macros/modern/classFeatures/rogue/soulknife/psionicPower.mjs:11`<br>`const targets = new Set(workflow.targets);`<br>**Why:** The copy holds TokenDocuments, and line 12 adds the caster's Token. A caster who is also a target is in the set twice and gets the effect twice.
+  Compare documents with documents. `invalid` holds TokenDocuments, the set's own members, so CAT's `removeTargets` (line 19) removes them as it is.
 
-  **Fix:** Copy with `TokenDocumentSet`, which matches the caster's Token to its document, so the caster is in the copy once:
+  **Why:** `target === workflow.token` is never true, so the caster is not removed as a target.
+
+- `scripts/macros/modern/classFeatures/rogue/soulknife/psionicPower.mjs:11`
+
+  **Before:**
+
+  ```js
+  const targets = new Set(workflow.targets);
+  targets.add(workflow.token);
+  await Promise.all(Array.from(targets).filter(token => token.actor).map(token => effectUtils.createEffects(token.actor, [effectData])));
+  ```
+
+  **After:**
 
   ```js
   const targets = new MidiQOL.TokenDocumentSet(workflow.targets);
@@ -88,186 +160,2567 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   await Promise.all(targets.documents.filter(token => token.actor).map(token => effectUtils.createEffects(token.actor, [effectData])));
   ```
 
-- `scripts/macros/modern/spells/sanctumOfTheShepherd.mjs:19`<br>`const candidates = Array.from(workflow.targets).filter(token => token.actor && token !== workflow.token).map(token => token.document);`<br>**Why:** `token !== workflow.token` is always true, so the caster is offered as a candidate.
+  Copy with `TokenDocumentSet`, which matches the caster's Token to its document, so the caster is in the copy once.
 
-  **Fix:** `.documents` already gives the TokenDocuments the dialog was given, so the `.map(token => token.document)` goes too:
+  **Why:** The copy holds TokenDocuments, and line 12 adds the caster's Token. A caster who is also a target is in the set twice and gets the effect twice.
+
+- `scripts/macros/modern/spells/sanctumOfTheShepherd.mjs:19`
+
+  **Before:**
+
+  ```js
+  const candidates = Array.from(workflow.targets).filter(token => token.actor && token !== workflow.token).map(token => token.document);
+  ```
+
+  **After:**
 
   ```js
   const candidates = workflow.targets.documents.filter(token => token.actor && token !== workflow.tokenDocument);
   ```
 
-- `scripts/macros/modern/spells/timeStop.mjs:28`<br>`if (!workflow.targets.size || !Array.from(workflow.targets).some(token => token !== workflow.token)) return;`<br>**Why:** `token !== workflow.token` is always true, so a use targeting only the caster still counts as affecting another creature.
+  `.documents` already gives the TokenDocuments the dialog was given, so the `.map(token => token.document)` goes too.
 
-  **Fix:** Compare documents with documents; an empty set gives an empty array, so the `size` check goes too:
+  **Why:** `token !== workflow.token` is always true, so the caster is offered as a candidate.
+
+- `scripts/macros/modern/spells/timeStop.mjs:28`
+
+  **Before:**
+
+  ```js
+  if (!workflow.targets.size || !Array.from(workflow.targets).some(token => token !== workflow.token)) return;
+  ```
+
+  **After:**
 
   ```js
   if (!workflow.targets.documents.some(token => token !== workflow.tokenDocument)) return;
   ```
 
+  Compare documents with documents; an empty set gives an empty array, so the `size` check goes too.
+
+  **Why:** `token !== workflow.token` is always true, so a use targeting only the caster still counts as affecting another creature.
+
 
 ### Work only with `.document` (153)
 
-- `scripts/macros/all/actions/help.mjs:4`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/all/classFeatures/artificer/useOrSwapPlan.mjs:114`<br>`const itemHolder = await fromUuid(workflowUtils.getWorkflowProperty(workflow, keys.itemHolder)) ?? workflow.targets.first()?.document ?? wor`
-- `scripts/macros/all/classFeatures/artificer/useOrSwapPlan.mjs:159`<br>`rollFeature(workflow.actor, keys.createActivity, workflow.item, workflow.targets.map(t => t.document));`
-- `scripts/macros/all/classFeatures/barbarian/zealot/zealousPresence.mjs:5`<br>`const oldTargets = Array.from(workflow.targets).map(t => t.document);`
-- `scripts/macros/all/classFeatures/bard/bardicInspiration.mjs:6`<br>`const target = workflow.targets.first().document;`
-- `scripts/macros/all/classFeatures/bard/glamour/mantleOfInspiration.mjs:6`<br>`const oldTargets = Array.from(workflow.targets).map(t => t.document);`
-- `scripts/macros/all/classFeatures/bard/valor/battleMagic.mjs:18`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/all/classFeatures/ranger/gloomStalker/umbralSight.mjs:9`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/all/classFeatures/ranger/gloomStalker/umbralSight.mjs:15`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/all/classFeatures/rogue/sneakAttack.mjs:13`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/all/classFeatures/rogue/sneakAttack.mjs:69`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/all/classFeatures/rogue/soulknife/psychicBlades.mjs:9`<br>`if (tokenUtils.getDistance(token, workflow.targets.first().document) <= 60) return;`
-- `scripts/macros/all/classFeatures/rogue/soulknife/psychicBlades.mjs:27`<br>`await workflowUtils.syntheticActivityRoll(vexActivity, [workflow.hitTargets.first().document]);`
-- `scripts/macros/all/equipment/dancingSword.mjs:22`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/all/equipment/dancingSword.mjs:36`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/all/equipment/javelinOfLightning.mjs:20`<br>`const target = workflow.targets.first().document;`
-- `scripts/macros/all/equipment/meatHookshot.mjs:32`<br>`const target = workflow.hitTargets.first();`
-- `scripts/macros/all/fightingStyles/protection.mjs:5`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/all/spells/acidArrow.mjs:21`<br>`let missedTargets = workflow.targets.filter(i => !workflow.hitTargets.has(i)).map(i => i.document);`
-- `scripts/macros/all/spells/banishment.mjs:7`<br>`natives = Array.from(workflow.failedSaves).filter(token => types.includes(actorUtils.typeOrRace(token.actor)));`
-- `scripts/macros/all/spells/banishment.mjs:9`<br>`const selection = await dialogUtils.selectTargetDialog(workflow.item.name, 'CHRISPREMADES.Macros.All.Banishment.Native', Array.from(workflow`
-- `scripts/macros/all/spells/chainLightning.mjs:4`<br>`const primary = workflow.targets.first();`
-- `scripts/macros/all/spells/chainLightning.mjs:9`<br>`const excluded = new Set([workflow.token?.document.id, ...Array.from(workflow.targets, token => token.document.id)]);`
-- `scripts/macros/all/spells/charmPerson.mjs:3`<br>`for (const target of workflow.targets) {`
-- `scripts/macros/all/spells/compelledDuel.mjs:25`<br>`genericUtils.setProperty(sourceEffectData, 'flags.chris-premades.compelledDuel.targets', Array.from(workflow.failedSaves, token => token.doc`
-- `scripts/macros/all/spells/compelledDuel.mjs:37`<br>`const others = Array.from(workflow.targets).filter(token => !targetUuids.includes(token.document.uuid));`
-- `scripts/macros/all/spells/compelledDuel.mjs:53`<br>`if (!sourceUuid || workflow.targets.first().document.uuid === sourceUuid) return;`
-- `scripts/macros/all/spells/findFamiliar.mjs:98`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/all/spells/globeOfInvulnerability.mjs:9`<br>`const warded = Array.from(workflow.targets).filter(token => regionUtils.isSpellWarded(token.document, workflow.item, castLevel, workflow.tok`
-- `scripts/macros/all/spells/gustOfWind.mjs:42`<br>`await push(document, workflow, getRegion(document, workflow.targets.first()?.document.parent));`
-- `scripts/macros/all/spells/hailOfThorns.mjs:5`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/all/spells/heatMetal.mjs:42`<br>`const target = workflow.targets.first();`
-- `scripts/macros/all/spells/hex.mjs:50`<br>`targets: Array.from(workflow.targets, token => token.document.uuid),`
-- `scripts/macros/all/spells/hex.mjs:57`<br>`for (const target of workflow.targets) {`
-- `scripts/macros/all/spells/hex.mjs:78`<br>`const newTarget = workflow.targets.first().document;`
-- `scripts/macros/all/spells/hex.mjs:90`<br>`const targets = Array.from(workflow.hitTargets, token => token.document).filter(token => hexData.targets.includes(token.uuid));`
-- `scripts/macros/all/spells/iceKnife.mjs:4`<br>`const target = workflow.targets.first();`
-- `scripts/macros/all/spells/lightningArrow.mjs:16`<br>`const target = workflow.targets.first();`
-- `scripts/macros/all/spells/moonbeam.mjs:23`<br>`workflow.targets.forEach(token => animation.macros.pulse(token.document, options));`
-- `scripts/macros/all/spells/prismaticWall.mjs:54`<br>`const target = workflow.targets.first();`
-- `scripts/macros/all/spells/sanctuary.mjs:26`<br>`if (originActivity && workflow.activity?.uuid === originActivity.uuid && workflow.targets.some(token => token.actor === workflow.actor)) ret`
-- `scripts/macros/all/spells/sanctuary.mjs:27`<br>`if (documentUtils.getRules(originActivity?.item ?? workflow.item) === '2014' && !workflow.targets.some(token => token.document.disposition !`
-- `scripts/macros/all/spells/spiritualWeapon.mjs:62`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/all/spells/spiritualWeapon.mjs:71`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/all/spells/wardingBond.mjs:12`<br>`const targets = Array.from(workflow.targets).filter(token => token.actor && token.document.uuid !== workflow.token.document.uuid);`
-- `scripts/macros/generic/additionalTargets.mjs:24`<br>`for (const token of workflow.targets) {`
-- `scripts/macros/generic/bladeSpell.mjs:13`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/generic/bladeSpell.mjs:50`<br>`const hitTarget = attackWorkflow.hitTargets.first()?.document;`
-- `scripts/macros/generic/contestedCheck.mjs:6`<br>`for (const target of workflow.targets) {`
-- `scripts/macros/generic/damageBonusToOneRoll.mjs:69`<br>`const targets = narrowed ? workflow.hitTargets.filter(token => token.actor && hasEffect(token.actor) && hasType(token.actor) && inRange(toke`
-- `scripts/macros/generic/extraAttack.mjs:17`<br>`const preselected = workflow.targets.map(t => t.document).filter(t => t.disposition !== workflow.token.document.disposition);`
-- `scripts/macros/generic/firearm.mjs:35`<br>`if (!workflow.targets.some(target => tokenUtils.getDistance(token, target.document) > range)) return;`
-- `scripts/macros/generic/firearm.mjs:61`<br>`const targets = new Set(Array.from(workflow.hitTargets).flatMap(token => tokenUtils.findNearby(token.document, 5, {disposition: 'all', inclu`
-- `scripts/macros/generic/ignoreCover.mjs:8`<br>`const cover = tokenUtils.checkCover(workflow.token.document, workflow.targets.first().document, {activity: workflow.activity});`
-- `scripts/macros/generic/multiSingleTarget.mjs:23`<br>`let validTargets = workflow.targets.map(token => token.document);`
-- `scripts/macros/generic/packTactics.mjs:3`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/generic/reflectOnHit.mjs:13`<br>`if (!workflow.hitTargets.some(token => token.document === sourceToken)) return;`
-- `scripts/macros/generic/spellAnimation.mjs:14`<br>`return Array.from(workflow.targets, token => ({token: token.document, ...getTargetResult(workflow, token)}));`
-- `scripts/macros/generic/spellAnimation.mjs:19`<br>`for (const token of workflow.targets) {`
-- `scripts/macros/generic/teleport.mjs:42`<br>`const targets = Array.from(workflow.targets, token => token.document).filter(token => token !== workflow.token.document);`
-- `scripts/macros/generic/teleport.mjs:49`<br>`const target = workflow.failedSaves.first()?.document;`
-- `scripts/macros/generic/teleport.mjs:61`<br>`for (const target of workflow.failedSaves) {`
-- `scripts/macros/generic/wallSpell.mjs:276`<br>`const scene = workflow.targets.first()?.document.parent ?? canvas.scene;`
-- `scripts/macros/generic/weaponAnimation.mjs:10`<br>`await animation.macros.attack(workflow.token.document, workflow.targets.map(token => token.document), {...options, switchDistance: workflow.`
-- `scripts/macros/legacy/classFeatures/artificer/infusions.mjs:268`<br>`const target = workflow.targets.first().document ?? workflow.token.document;`
-- `scripts/macros/legacy/classFeatures/barbarian/ancestral/ancestralProtectors.mjs:11`<br>`const target = workflow.hitTargets.first()?.document;`
-- `scripts/macros/legacy/classFeatures/barbarian/ancestral/vengefulAncestors.mjs:7`<br>`await workflowUtils.syntheticActivityRoll(activity, workflow.targets.map(t => t.document), {config: {scaling: damage - 1}});`
-- `scripts/macros/legacy/classFeatures/barbarian/beast/callTheHunt.mjs:27`<br>`const oldTargets = Array.from(workflow.targets).map(t => t.document).filter(t => tokenUtils.canSee(workflow.token.document, t));`
-- `scripts/macros/legacy/classFeatures/barbarian/beast/infectiousFury.mjs:10`<br>`const bonus = new DamageBonus(item, {targets: workflow.targets.map(t => t.document)})`
-- `scripts/macros/legacy/classFeatures/barbarian/beast/infectiousFury.mjs:40`<br>`const cursedAttacker = workflow.failedSaves.first()?.document;`
-- `scripts/macros/legacy/classFeatures/barbarian/giant/mightyImpel.mjs:19`<br>`if (workflow.targets.every(t => isSmallEnough(t) && tokenUtils.getDistance(t.document, workflow.token.document) <= reach)) return;`
-- `scripts/macros/legacy/classFeatures/barbarian/giant/mightyImpel.mjs:29`<br>`for (const target of workflow.failedSaves)`
-- `scripts/macros/legacy/classFeatures/barbarian/rage.mjs:13`<br>`if (!workflow.targets.some(t => t.document.disposition !== workflow.token.document.disposition)) return;`
-- `scripts/macros/legacy/classFeatures/barbarian/totem/totemicAttunement.mjs:12`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/legacy/classFeatures/bard/creation/moteOfPotential.mjs:44`<br>`const target = data.workflow?.targets.first()?.document;`
-- `scripts/macros/legacy/classFeatures/bard/glamour/enthrallingPerformance.mjs:6`<br>`const oldTargets = Array.from(workflow.targets).map(t => t.document);`
-- `scripts/macros/legacy/classFeatures/bard/swords/bladeFlourish.mjs:65`<br>`const target = workflow.hitTargets.first().document;`
-- `scripts/macros/legacy/classFeatures/cleric/channelDivinity.mjs:13`<br>`await workflowUtils.syntheticActivityRoll(choice, workflow.targets.map(t => t.document));`
-- `scripts/macros/legacy/classFeatures/cleric/channelDivinity.mjs:32`<br>`if (destroyUndead) await workflowUtils.syntheticItemRoll(destroyUndead, workflow.failedSaves.map(t => t.document));`
-- `scripts/macros/legacy/classFeatures/cleric/destroyUndead.mjs:11`<br>`for (const t of workflow.targets) {`
-- `scripts/macros/legacy/classFeatures/druid/circleOfTheShepherd/spiritTotem.mjs:13`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/legacy/classFeatures/monk/stunningStrike.mjs:5`<br>`const valid = workflow.hitTargets.filter(t => {`
-- `scripts/macros/legacy/classFeatures/ranger/drakewarden/drakeCompanion.mjs:131`<br>`bonus.targets = Array.from(workflow.hitTargets, token => token.document);`
-- `scripts/macros/legacy/classFeatures/ranger/favoredFoe.mjs:4`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/legacy/classFeatures/ranger/favoredFoe.mjs:30`<br>`const targetToken = workflow.hitTargets.first().document;`
-- `scripts/macros/legacy/classFeatures/rogue/swashbuckler/rakishAudacity.mjs:4`<br>`const targetToken = workflow.targets.first()?.document;`
-- `scripts/macros/legacy/classFeatures/warlock/hexblade/hexbladesCurse.mjs:5`<br>`return workflow.targets.find(token => token.document.id === targetId)?.document;`
-- `scripts/macros/legacy/classFeatures/warlock/hexblade/hexbladesCurse.mjs:10`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/legacy/classFeatures/warlock/hexblade/hexbladesCurse.mjs:59`<br>`const targetToken = workflow.hitTargets.find(token => token.document.id === targetId)?.document;`
-- `scripts/macros/legacy/classFeatures/warlock/invocations/graspOfHadar.mjs:5`<br>`const validTargets = Array.from(workflow.hitTargets, token => token.document).filter(token => tokenUtils.getDistance(workflow.token.document`
-- `scripts/macros/legacy/classFeatures/warlock/invocations/lanceOfLethargy.mjs:6`<br>`const targetToken = workflow.hitTargets.first().document;`
-- `scripts/macros/legacy/classFeatures/warlock/invocations/maddeningHex.mjs:5`<br>`const targets = tokenUtils.findNearby(workflow.targets.first().document, range, {disposition: 'ally'});`
-- `scripts/macros/legacy/classFeatures/warlock/invocations/repellingBlast.mjs:5`<br>`const targetToken = workflow.hitTargets.first().document;`
-- `scripts/macros/legacy/classFeatures/wizard/graviturgyMagic/gravityWell.mjs:15`<br>`validTargets.push(...workflow.targets.filter(token => token.document.disposition === workflow.token.document.disposition));`
-- `scripts/macros/legacy/classFeatures/wizard/schoolOfEvocation/sculptSpells.mjs:9`<br>`const targets = Array.from(workflow.targets).map(i => i.document);`
-- `scripts/macros/legacy/equipment/guardianEmblem.mjs:6`<br>`const target = workflow.targets.first().document;`
-- `scripts/macros/legacy/equipment/magicWeapons.mjs:29`<br>`const nearby = tokenUtils.findNearby(workflow.hitTargets.first().document, 5, {disposition: 'ally'}).filter(token => token.actor);`
-- `scripts/macros/legacy/equipment/unarmedItems.mjs:35`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/legacy/homebrew/bg3WeaponActions.mjs:97`<br>`if (save && workflow.hitTargets.size) await workflowUtils.syntheticActivityRoll(save, Array.from(workflow.hitTargets, token => token.documen`
-- `scripts/macros/legacy/homebrew/dmgCleave.mjs:26`<br>`const target = workflow.hitTargets.first();`
-- `scripts/macros/legacy/spells/antagonize.mjs:3`<br>`for (const token of workflow.failedSaves) {`
-- `scripts/macros/legacy/spells/bigbysHand.mjs:6`<br>`const target = workflow.targets.first();`
-- `scripts/macros/legacy/spells/bigbysHand.mjs:17`<br>`const target = workflow.targets.first();`
-- `scripts/macros/legacy/spells/huntersMark.mjs:35`<br>`targets: Array.from(workflow.targets, token => token.document.uuid),`
-- `scripts/macros/legacy/spells/huntersMark.mjs:69`<br>`let newTarget = workflow.targets.size === 1 ? workflow.targets.first().document : undefined;`
-- `scripts/macros/legacy/spells/huntersMark.mjs:97`<br>`const targets = Array.from(workflow.hitTargets, token => token.document).filter(token => markData.targets.includes(token.uuid));`
-- `scripts/macros/legacy/spells/maximiliansEarthenGrasp.mjs:18`<br>`const outOfReach = Array.from(workflow.targets).filter(token => tokenUtils.getDistance(hand, token.document) > range);`
-- `scripts/macros/legacy/spells/maximiliansEarthenGrasp.mjs:32`<br>`const target = workflow.failedSaves.first();`
-- `scripts/macros/legacy/spells/maximiliansEarthenGrasp.mjs:57`<br>`const target = workflow.targets.first();`
-- `scripts/macros/legacy/spells/stormSphere.mjs:13`<br>`const target = workflow.targets.first();`
-- `scripts/macros/legacy/spells/witherAndBloom.mjs:12`<br>`const allies = Array.from(workflow.targets).filter(token => token.document.disposition === workflow.token.document.disposition && token.acto`
-- `scripts/macros/modern/classFeatures/artificer/cartographer/guidedPrecision.mjs:9`<br>`? workflow.hitTargets.filter(token => token.actor && config.targetEffects.some(identifier => documentUtils.getEffectByIdentifier(token.actor`
-- `scripts/macros/modern/classFeatures/barbarian/brutalStrike.mjs:41`<br>`const targets = Array.from(workflow.hitTargets.map(i => i.document));`
-- `scripts/macros/modern/classFeatures/barbarian/brutalStrike.mjs:47`<br>`for (const token of workflow.targets)`
-- `scripts/macros/modern/classFeatures/barbarian/rage.mjs:14`<br>`if (!workflow.targets.some(t => t.document.disposition !== workflow.token.document.disposition)) return;`
-- `scripts/macros/modern/classFeatures/barbarian/wildHeart/powerOfTheWilds.mjs:5`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/modern/classFeatures/cleric/channelDivinity.mjs:11`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/modern/classFeatures/cleric/channelDivinity.mjs:31`<br>`if (searUndead) await workflowUtils.syntheticItemRoll(searUndead, workflow.failedSaves.map(t => t.document));`
-- `scripts/macros/modern/classFeatures/druid/wicker/bewitchedEffigy.mjs:69`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/modern/classFeatures/fighter/studiedAttacks.mjs:4`<br>`await workflowUtils.syntheticActivityRoll(activity, [workflow.targets.first().document]);`
-- `scripts/macros/modern/classFeatures/monk/stunningStrike.mjs:7`<br>`const valid = workflow.hitTargets.filter(t => {`
-- `scripts/macros/modern/classFeatures/monk/warriorOfTheStreet/combo.mjs:15`<br>`const targetToken = workflow.hitTargets.first()?.document;`
-- `scripts/macros/modern/classFeatures/ranger/beastMaster/primalCompanion.mjs:87`<br>`const target = workflow.hitTargets.first().document;`
-- `scripts/macros/modern/classFeatures/ranger/beastMaster/shareSpells.mjs:4`<br>`if (!workflow.targets.some(target => target.document.uuid === token.uuid)) return;`
-- `scripts/macros/modern/classFeatures/ranger/beastMaster/shareSpells.mjs:9`<br>`await workflowUtils.updateTargets(workflow, [...Array.from(workflow.targets, target => target.document), companionToken]);`
-- `scripts/macros/modern/classFeatures/ranger/gloomStalker/dreadAmbusher.mjs:20`<br>`bonus.targets = [workflow.hitTargets.first().document];`
-- `scripts/macros/modern/classFeatures/ranger/gloomStalker/dreadAmbusher.mjs:41`<br>`const targetToken = workflow.hitTargets.first().document;`
-- `scripts/macros/modern/classFeatures/ranger/gloomStalker/dreadAmbusher.mjs:55`<br>`const targets = tokenUtils.findNearby(workflow.hitTargets.first().document, range, {includeToken: true})`
-- `scripts/macros/modern/classFeatures/rogue/assassin/assassinate.mjs:13`<br>`const targetToken = workflow.targets.first().document;`
-- `scripts/macros/modern/classFeatures/warlock/greatOldOne/awakenedMind.mjs:3`<br>`const target = workflow.targets.first();`
-- `scripts/macros/modern/classFeatures/warlock/greatOldOne/createThrall.mjs:68`<br>`const targets = Array.from(workflow.hitTargets, target => target.document).filter(target => hexData.targets.includes(target.uuid));`
-- `scripts/macros/modern/classFeatures/warlock/invocations/pactOfTheChain.mjs:11`<br>`await workflowUtils.completeItemUse(selection, Array.from(workflow.targets, token => token.document), {autoDamage: true, fast: true, options`
-- `scripts/macros/modern/equipment/forceGauntlet.mjs:6`<br>`for (const target of workflow.targets) {`
-- `scripts/macros/modern/misc/unarmedStrike.mjs:6`<br>`if (await tokenUtils.grappleShoveSizeCheck(workflow.token.document, workflow.targets.first()?.document, identifier)) return;`
-- `scripts/macros/modern/speciesFeatures/dhampir/vampiricBite.mjs:5`<br>`const target = workflow.hitTargets.first();`
-- `scripts/macros/modern/speciesFeatures/grimHollowHeritageTraits/firstStrike.mjs:6`<br>`const targetCombatant = workflow.hitTargets.first().document.combatant;`
-- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:23`<br>`const target = workflow.targets.first()?.document;`
-- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:32`<br>`const first = workflow.targets.first();`
-- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:46`<br>`const targets = Array.from(workflow.targets).map(token => token.document).filter(token => token.actor);`
-- `scripts/macros/modern/spells/forestGuard.mjs:26`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/modern/spells/forestGuard.mjs:33`<br>`const shrubCount = getNearbyShrubs(document, workflow.hitTargets.first().document).length;`
-- `scripts/macros/modern/spells/forestGuard.mjs:39`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/modern/spells/huntersMark.mjs:40`<br>`targets: Array.from(workflow.targets, token => token.document.uuid),`
-- `scripts/macros/modern/spells/huntersMark.mjs:74`<br>`let newTarget = workflow.targets.size === 1 ? workflow.targets.first().document : undefined;`
-- `scripts/macros/modern/spells/huntersMark.mjs:102`<br>`const targets = Array.from(workflow.hitTargets, token => token.document).filter(token => markData.targets.includes(token.uuid));`
-- `scripts/macros/modern/spells/spellfireFlare.mjs:3`<br>`const targetToken = workflow.targets.first();`
-- `scripts/macros/modern/spells/summerWinds.mjs:5`<br>`const allies = Array.from(workflow.targets).filter(token => token.document.disposition === disposition);`
-- `scripts/macros/modern/spells/summerWinds.mjs:7`<br>`const undead = Array.from(workflow.targets).filter(token => token.document.disposition !== disposition && token.actor && creatureTypes.inclu`
-- `scripts/macros/modern/spells/summerWinds.mjs:18`<br>`allies: Array.from(workflow.targets, token => token.document),`
-- `scripts/macros/modern/spells/wish.mjs:98`<br>`const target = Array.from(workflow.targets).find(token => token.document === sourceToken);`
-- `scripts/macros/weaponMasteries/automatic.mjs:15`<br>`await workflowUtils.syntheticActivityRoll(workflow.activity, Array.from(workflow.targets, token => token.document), {options, consumeUsage: `
-- `scripts/macros/weaponMasteries/entangling.mjs:18`<br>`if (Array.from(workflow.targets).every(token => token.document.id === grappled)) return;`
-- `scripts/macros/weaponMasteries/swift.mjs:3`<br>`const targets = Array.from(workflow.targets, token => token.document.uuid);`
+- `scripts/macros/all/actions/help.mjs:4`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/artificer/useOrSwapPlan.mjs:114`
+
+  **Before:**
+
+  ```js
+  const itemHolder = await fromUuid(workflowUtils.getWorkflowProperty(workflow, keys.itemHolder)) ?? workflow.targets.first()?.document ?? workflow.token?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const itemHolder = await fromUuid(workflowUtils.getWorkflowProperty(workflow, keys.itemHolder)) ?? workflow.targets.documents[0] ?? workflow.token?.document;
+  ```
+
+- `scripts/macros/all/classFeatures/artificer/useOrSwapPlan.mjs:159`
+
+  **Before:**
+
+  ```js
+  rollFeature(workflow.actor, keys.createActivity, workflow.item, workflow.targets.map(t => t.document));
+  ```
+
+  **After:**
+
+  ```js
+  rollFeature(workflow.actor, keys.createActivity, workflow.item, workflow.targets.documents);
+  ```
+
+- `scripts/macros/all/classFeatures/barbarian/zealot/zealousPresence.mjs:5`
+
+  **Before:**
+
+  ```js
+  const oldTargets = Array.from(workflow.targets).map(t => t.document);
+  ```
+
+  **After:**
+
+  ```js
+  const oldTargets = workflow.targets.documents;
+  ```
+
+- `scripts/macros/all/classFeatures/bard/bardicInspiration.mjs:6`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/bard/glamour/mantleOfInspiration.mjs:6`
+
+  **Before:**
+
+  ```js
+  const oldTargets = Array.from(workflow.targets).map(t => t.document);
+  ```
+
+  **After:**
+
+  ```js
+  const oldTargets = workflow.targets.documents;
+  ```
+
+- `scripts/macros/all/classFeatures/bard/valor/battleMagic.mjs:18`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/ranger/gloomStalker/umbralSight.mjs:9`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/ranger/gloomStalker/umbralSight.mjs:15`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/rogue/sneakAttack.mjs:13`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/rogue/sneakAttack.mjs:69`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/classFeatures/rogue/soulknife/psychicBlades.mjs:9`
+
+  **Before:**
+
+  ```js
+  if (tokenUtils.getDistance(token, workflow.targets.first().document) <= 60) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (tokenUtils.getDistance(token, workflow.targets.documents[0]) <= 60) return;
+  ```
+
+- `scripts/macros/all/classFeatures/rogue/soulknife/psychicBlades.mjs:27`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(vexActivity, [workflow.hitTargets.first().document]);
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(vexActivity, [workflow.hitTargets.documents[0]]);
+  ```
+
+- `scripts/macros/all/equipment/dancingSword.mjs:22`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/equipment/dancingSword.mjs:36`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  // line 40
+  await animation.macros.play(sword, targetToken.document, {...options, damageType: getDamageType(workflow), ...getTargetResult(workflow, targetToken)});
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  // line 40
+  await animation.macros.play(sword, targetToken, {...options, damageType: getDamageType(workflow), ...getTargetResult(workflow, targetToken)});
+  ```
+
+  `getTargetResult` only calls the sets' `has` and reads `actor`, so a TokenDocument is enough.
+
+- `scripts/macros/all/equipment/javelinOfLightning.mjs:20`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/equipment/meatHookshot.mjs:32`
+
+  **Before:**
+
+  ```js
+  const target = workflow.hitTargets.first();
+  // line 35
+  const distance = tokenUtils.getDistance(token, target.document) - token.parent.grid.distance;
+  // line 38
+  await tokenUtils.slideToken(token, {sourceToken: target.document, distance: -distance});
+  // line 43
+  await tokenUtils.slideToken(target.document, {sourceToken: token, distance: -distance});
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.hitTargets.documents[0];
+  // line 35
+  const distance = tokenUtils.getDistance(token, target) - token.parent.grid.distance;
+  // line 38
+  await tokenUtils.slideToken(token, {sourceToken: target, distance: -distance});
+  // line 43
+  await tokenUtils.slideToken(target, {sourceToken: token, distance: -distance});
+  ```
+
+- `scripts/macros/all/fightingStyles/protection.mjs:5`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/spells/acidArrow.mjs:21`
+
+  **Before:**
+
+  ```js
+  let missedTargets = workflow.targets.filter(i => !workflow.hitTargets.has(i)).map(i => i.document);
+  ```
+
+  **After:**
+
+  ```js
+  let missedTargets = workflow.targets.documents.filter(i => !workflow.hitTargets.has(i));
+  ```
+
+- `scripts/macros/all/spells/banishment.mjs:7`
+
+  **Before:**
+
+  ```js
+  natives = Array.from(workflow.failedSaves).filter(token => types.includes(actorUtils.typeOrRace(token.actor)));
+  // line 10
+  natives = (selection?.result ?? []).map(token => token.object);
+  ```
+
+  **After:**
+
+  ```js
+  natives = workflow.failedSaves.documents.filter(token => types.includes(actorUtils.typeOrRace(token.actor)));
+  // line 10
+  natives = selection?.result ?? [];
+  ```
+
+  Line 7 reads only `token.actor` and runs unchanged. Line 10 turns the dialog's TokenDocuments back into Tokens to match it, and `token.object` is null for a target with no canvas token, so line 12 would throw. Keeping both branches as TokenDocuments avoids that.
+
+- `scripts/macros/all/spells/banishment.mjs:9`
+
+  **Before:**
+
+  ```js
+  const selection = await dialogUtils.selectTargetDialog(workflow.item.name, 'CHRISPREMADES.Macros.All.Banishment.Native', Array.from(workflow.failedSaves, token => token.document), {type: 'multiple', maxAmount: workflow.failedSaves.size, skipDeadAndUnconscious: false, userId: queryUtils.gmID()});
+  ```
+
+  **After:**
+
+  ```js
+  const selection = await dialogUtils.selectTargetDialog(workflow.item.name, 'CHRISPREMADES.Macros.All.Banishment.Native', workflow.failedSaves.documents, {type: 'multiple', maxAmount: workflow.failedSaves.size, skipDeadAndUnconscious: false, userId: queryUtils.gmID()});
+  ```
+
+- `scripts/macros/all/spells/chainLightning.mjs:4`
+
+  **Before:**
+
+  ```js
+  const primary = workflow.targets.first();
+  // line 11
+  let leaps = tokenUtils.findNearby(primary.document, automationUtils.getConfigValue(item, 'leapRange')).filter(token => !excluded.has(token.id) && (anyCreature || token.disposition === primary.document.disposition));
+  // line 17
+  if (workflow.token && animation?.macros?.play) animation.macros.play(workflow.token.document, primary.document, {...options, leaps, damageType: activity.damage.parts[0]?.types.first()});
+  ```
+
+  **After:**
+
+  ```js
+  const primary = workflow.targets.documents[0];
+  // line 11
+  let leaps = tokenUtils.findNearby(primary, automationUtils.getConfigValue(item, 'leapRange')).filter(token => !excluded.has(token.id) && (anyCreature || token.disposition === primary.disposition));
+  // line 17
+  if (workflow.token && animation?.macros?.play) animation.macros.play(workflow.token.document, primary, {...options, leaps, damageType: activity.damage.parts[0]?.types.first()});
+  ```
+
+- `scripts/macros/all/spells/chainLightning.mjs:9`
+
+  **Before:**
+
+  ```js
+  const excluded = new Set([workflow.token?.document.id, ...Array.from(workflow.targets, token => token.document.id)]);
+  ```
+
+  **After:**
+
+  ```js
+  const excluded = new Set([workflow.token?.document.id, ...workflow.targets.documents.map(token => token.id)]);
+  ```
+
+- `scripts/macros/all/spells/charmPerson.mjs:3`
+
+  **Before:**
+
+  ```js
+  for (const target of workflow.targets) {
+  // line 4
+  if (tokenUtils.getCombatData(target.document).inCombat) workflowUtils.grantRollModifier(workflow, 'adv', target.id, 'charm-person', document.name);
+  ```
+
+  **After:**
+
+  ```js
+  for (const target of workflow.targets.documents) {
+  // line 4
+  if (tokenUtils.getCombatData(target).inCombat) workflowUtils.grantRollModifier(workflow, 'adv', target.id, 'charm-person', document.name);
+  ```
+
+- `scripts/macros/all/spells/compelledDuel.mjs:25`
+
+  **Before:**
+
+  ```js
+  genericUtils.setProperty(sourceEffectData, 'flags.chris-premades.compelledDuel.targets', Array.from(workflow.failedSaves, token => token.document.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  genericUtils.setProperty(sourceEffectData, 'flags.chris-premades.compelledDuel.targets', workflow.failedSaves.uuids);
+  ```
+
+- `scripts/macros/all/spells/compelledDuel.mjs:37`
+
+  **Before:**
+
+  ```js
+  const others = Array.from(workflow.targets).filter(token => !targetUuids.includes(token.document.uuid));
+  // line 38
+  const broken = isAttack ? others.length : others.some(token => tokenUtils.isEnemy(workflow.token.document, token.document));
+  ```
+
+  **After:**
+
+  ```js
+  const others = workflow.targets.documents.filter(token => !targetUuids.includes(token.uuid));
+  // line 38
+  const broken = isAttack ? others.length : others.some(token => tokenUtils.isEnemy(workflow.token.document, token));
+  ```
+
+- `scripts/macros/all/spells/compelledDuel.mjs:53`
+
+  **Before:**
+
+  ```js
+  if (!sourceUuid || workflow.targets.first().document.uuid === sourceUuid) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (!sourceUuid || workflow.targets.documents[0].uuid === sourceUuid) return;
+  ```
+
+- `scripts/macros/all/spells/findFamiliar.mjs:98`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/spells/globeOfInvulnerability.mjs:9`
+
+  **Before:**
+
+  ```js
+  const warded = Array.from(workflow.targets).filter(token => regionUtils.isSpellWarded(token.document, workflow.item, castLevel, workflow.token?.document));
+  ```
+
+  **After:**
+
+  ```js
+  const warded = workflow.targets.documents.filter(token => regionUtils.isSpellWarded(token, workflow.item, castLevel, workflow.token?.document));
+  ```
+
+  Line 10 passes `warded` to CAT's `removeTargets`, which matches these members as they are.
+
+- `scripts/macros/all/spells/gustOfWind.mjs:42`
+
+  **Before:**
+
+  ```js
+  await push(document, workflow, getRegion(document, workflow.targets.first()?.document.parent));
+  ```
+
+  **After:**
+
+  ```js
+  await push(document, workflow, getRegion(document, workflow.targets.documents[0]?.parent));
+  ```
+
+- `scripts/macros/all/spells/hailOfThorns.mjs:5`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  // line 8
+  animation.macros.play(workflow.token.document, targetToken.document, {...options, targets});
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  // line 8
+  animation.macros.play(workflow.token.document, targetToken, {...options, targets});
+  ```
+
+- `scripts/macros/all/spells/heatMetal.mjs:42`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first();
+  // line 65
+  genericUtils.setProperty(casterEffectData, 'flags.chris-premades.heatMetal', {targetUuid: target.document.uuid, unable: false});
+  // line 68
+  playAnimation(document, workflow, target.document, true);
+  // line 69
+  await workflowUtils.syntheticActivityRoll(damage, [target.document], {spellSlot: false, atLevel: workflowUtils.getCastLevel(workflow)});
+  // line 70
+  await heldCheck(document, target.document, casterEffect, held);
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  // line 65
+  genericUtils.setProperty(casterEffectData, 'flags.chris-premades.heatMetal', {targetUuid: target.uuid, unable: false});
+  // line 68
+  playAnimation(document, workflow, target, true);
+  // line 69
+  await workflowUtils.syntheticActivityRoll(damage, [target], {spellSlot: false, atLevel: workflowUtils.getCastLevel(workflow)});
+  // line 70
+  await heldCheck(document, target, casterEffect, held);
+  ```
+
+- `scripts/macros/all/spells/hex.mjs:50`
+
+  **Before:**
+
+  ```js
+  targets: Array.from(workflow.targets, token => token.document.uuid),
+  ```
+
+  **After:**
+
+  ```js
+  targets: workflow.targets.uuids,
+  ```
+
+- `scripts/macros/all/spells/hex.mjs:57`
+
+  **Before:**
+
+  ```js
+  for (const target of workflow.targets) {
+  // line 58
+  playHex(document, workflow.token?.document, target.document);
+  ```
+
+  **After:**
+
+  ```js
+  for (const target of workflow.targets.documents) {
+  // line 58
+  playHex(document, workflow.token?.document, target);
+  ```
+
+- `scripts/macros/all/spells/hex.mjs:78`
+
+  **Before:**
+
+  ```js
+  const newTarget = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const newTarget = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/all/spells/hex.mjs:90`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.hitTargets, token => token.document).filter(token => hexData.targets.includes(token.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents.filter(token => hexData.targets.includes(token.uuid));
+  ```
+
+- `scripts/macros/all/spells/iceKnife.mjs:4`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first();
+  // line 10
+  await animation.macros.play(workflow.token.document, target.document, {
+  // line 16
+  const targets = tokenUtils.findNearby(target.document, automationUtils.getConfigValue(document, 'explosionRadius'), {includeToken: true});
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  // line 10
+  await animation.macros.play(workflow.token.document, target, {
+  // line 16
+  const targets = tokenUtils.findNearby(target, automationUtils.getConfigValue(document, 'explosionRadius'), {includeToken: true});
+  ```
+
+- `scripts/macros/all/spells/lightningArrow.mjs:16`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first();
+  // line 17
+  if (!workflow.hitTargets.size) await workflowUtils.applyDamage([target.document], Math.floor((workflow.damageRolls?.[0]?.total ?? 0) / 2), 'lightning');
+  // line 20
+  const nearby = tokenUtils.findNearby(target.document, 10);
+  // line 23
+  animation?.macros?.play?.(workflow.token?.document, target.document, options);
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  // line 17
+  if (!workflow.hitTargets.size) await workflowUtils.applyDamage([target], Math.floor((workflow.damageRolls?.[0]?.total ?? 0) / 2), 'lightning');
+  // line 20
+  const nearby = tokenUtils.findNearby(target, 10);
+  // line 23
+  animation?.macros?.play?.(workflow.token?.document, target, options);
+  ```
+
+- `scripts/macros/all/spells/moonbeam.mjs:23`
+
+  **Before:**
+
+  ```js
+  workflow.targets.forEach(token => animation.macros.pulse(token.document, options));
+  ```
+
+  **After:**
+
+  ```js
+  workflow.targets.documents.forEach(token => animation.macros.pulse(token, options));
+  ```
+
+- `scripts/macros/all/spells/prismaticWall.mjs:54`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first();
+  // line 55
+  const wall = getWall(item, target?.document.parent);
+  // line 59
+  if (activity) await workflowUtils.syntheticActivityRoll(activity, [target.document], {atLevel: wall.flags.dnd5e?.spellLevel, consumeUsage: false, consumeResources: false, spellSlot: false});
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  // line 55
+  const wall = getWall(item, target?.parent);
+  // line 59
+  if (activity) await workflowUtils.syntheticActivityRoll(activity, [target], {atLevel: wall.flags.dnd5e?.spellLevel, consumeUsage: false, consumeResources: false, spellSlot: false});
+  ```
+
+- `scripts/macros/all/spells/sanctuary.mjs:26`
+
+  **Before:**
+
+  ```js
+  if (originActivity && workflow.activity?.uuid === originActivity.uuid && workflow.targets.some(token => token.actor === workflow.actor)) return;
+  ```
+
+  **After:** the same line. It reads only `token.actor`; the `.document` read is on line 27, the next entry.
+
+- `scripts/macros/all/spells/sanctuary.mjs:27`
+
+  **Before:**
+
+  ```js
+  if (documentUtils.getRules(originActivity?.item ?? workflow.item) === '2014' && !workflow.targets.some(token => token.document.disposition !== workflow.token?.document.disposition)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (documentUtils.getRules(originActivity?.item ?? workflow.item) === '2014' && !workflow.targets.some(token => token.disposition !== workflow.token?.document.disposition)) return;
+  ```
+
+- `scripts/macros/all/spells/spiritualWeapon.mjs:62`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  // line 65
+  if (getWeaponTokens(document).some(token => tokenUtils.getDistance(token, targetToken.document) <= reach)) return;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  // line 65
+  if (getWeaponTokens(document).some(token => tokenUtils.getDistance(token, targetToken) <= reach)) return;
+  ```
+
+- `scripts/macros/all/spells/spiritualWeapon.mjs:71`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  // line 75
+  const [weaponToken] = getWeaponTokens(document).sort((a, b) => tokenUtils.getDistance(a, targetToken.document) - tokenUtils.getDistance(b, targetToken.document));
+  // line 77
+  await animation.macros.play(weaponToken, targetToken.document, {...options, damageType: getDamageType(workflow), hit: workflow.hitTargets.has(targetToken)});
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  // line 75
+  const [weaponToken] = getWeaponTokens(document).sort((a, b) => tokenUtils.getDistance(a, targetToken) - tokenUtils.getDistance(b, targetToken));
+  // line 77
+  await animation.macros.play(weaponToken, targetToken, {...options, damageType: getDamageType(workflow), hit: workflow.hitTargets.has(targetToken)});
+  ```
+
+- `scripts/macros/all/spells/wardingBond.mjs:12`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets).filter(token => token.actor && token.document.uuid !== workflow.token.document.uuid);
+  // line 20
+  genericUtils.setProperty(sourceEffectData, 'flags.chris-premades.wardingBond', {tokens: targets.map(token => token.document.uuid), maxDistance});
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents.filter(token => token.actor && token.uuid !== workflow.token.uuid);
+  // line 20
+  genericUtils.setProperty(sourceEffectData, 'flags.chris-premades.wardingBond', {tokens: targets.map(token => token.uuid), maxDistance});
+  ```
+
+- `scripts/macros/generic/additionalTargets.mjs:24`
+
+  **Before:**
+
+  ```js
+  for (const token of workflow.targets) {
+  // line 25
+  tokenUtils.findNearby(token.document, config.range, options).forEach(t => nearby.add(t));
+  ```
+
+  **After:**
+
+  ```js
+  for (const token of workflow.targets.documents) {
+  // line 25
+  tokenUtils.findNearby(token, config.range, options).forEach(t => nearby.add(t));
+  ```
+
+- `scripts/macros/generic/bladeSpell.mjs:13`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/generic/bladeSpell.mjs:50`
+
+  **Before:**
+
+  ```js
+  const hitTarget = attackWorkflow.hitTargets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const hitTarget = attackWorkflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/generic/contestedCheck.mjs:6`
+
+  **Before:**
+
+  ```js
+  for (const target of workflow.targets) {
+  // line 7
+  if (target.actor && !await tokenUtils.grappleShoveSizeCheck(token, target.document, sizeCheck, false)) invalid.push(target);
+  ```
+
+  **After:**
+
+  ```js
+  for (const target of workflow.targets.documents) {
+  // line 7
+  if (target.actor && !await tokenUtils.grappleShoveSizeCheck(token, target, sizeCheck, false)) invalid.push(target);
+  ```
+
+  Line 9 passes `invalid` to CAT's `removeTargets`, which matches these members as they are.
+
+- `scripts/macros/generic/damageBonusToOneRoll.mjs:69`
+
+  **Before:**
+
+  ```js
+  const targets = narrowed ? workflow.hitTargets.filter(token => token.actor && hasEffect(token.actor) && hasType(token.actor) && inRange(token)) : undefined;
+  // line 67
+  const inRange = token => !config.attackerRange || (workflow.token && tokenUtils.getDistance(workflow.token.document, token.document) <= config.attackerRange);
+  // line 77
+  if (targets) bonus.targets = targets.map(token => token.document);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = narrowed ? workflow.hitTargets.filter(token => token.actor && hasEffect(token.actor) && hasType(token.actor) && inRange(token)) : undefined;
+  // line 67
+  const inRange = token => !config.attackerRange || (workflow.token && tokenUtils.getDistance(workflow.token.document, token) <= config.attackerRange);
+  // line 77
+  if (targets) bonus.targets = Array.from(targets);
+  ```
+
+  Line 69 itself stays: its `inRange(token)` (line 67) and line 77 read `.document` on the members.
+
+- `scripts/macros/generic/extraAttack.mjs:17`
+
+  **Before:**
+
+  ```js
+  const preselected = workflow.targets.map(t => t.document).filter(t => t.disposition !== workflow.token.document.disposition);
+  ```
+
+  **After:**
+
+  ```js
+  const preselected = workflow.targets.documents.filter(t => t.disposition !== workflow.token.document.disposition);
+  ```
+
+- `scripts/macros/generic/firearm.mjs:35`
+
+  **Before:**
+
+  ```js
+  if (!workflow.targets.some(target => tokenUtils.getDistance(token, target.document) > range)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (!workflow.targets.some(target => tokenUtils.getDistance(token, target) > range)) return;
+  ```
+
+- `scripts/macros/generic/firearm.mjs:61`
+
+  **Before:**
+
+  ```js
+  const targets = new Set(Array.from(workflow.hitTargets).flatMap(token => tokenUtils.findNearby(token.document, 5, {disposition: 'all', includeIncapacitated: true})).filter(nearby => nearby.actor && !workflow.hitTargets.has(nearby.object)));
+  ```
+
+  **After:**
+
+  ```js
+  const targets = new Set(workflow.hitTargets.documents.flatMap(token => tokenUtils.findNearby(token, 5, {disposition: 'all', includeIncapacitated: true})).filter(nearby => nearby.actor && !workflow.hitTargets.has(nearby)));
+  ```
+
+  `has` accepts a TokenDocument, so `nearby.object` (null with no canvas token) is not needed.
+
+- `scripts/macros/generic/ignoreCover.mjs:8`
+
+  **Before:**
+
+  ```js
+  const cover = tokenUtils.checkCover(workflow.token.document, workflow.targets.first().document, {activity: workflow.activity});
+  ```
+
+  **After:**
+
+  ```js
+  const cover = tokenUtils.checkCover(workflow.token.document, workflow.targets.documents[0], {activity: workflow.activity});
+  ```
+
+- `scripts/macros/generic/multiSingleTarget.mjs:23`
+
+  **Before:**
+
+  ```js
+  let validTargets = workflow.targets.map(token => token.document);
+  ```
+
+  **After:**
+
+  ```js
+  let validTargets = workflow.targets.documents;
+  ```
+
+- `scripts/macros/generic/packTactics.mjs:3`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/generic/reflectOnHit.mjs:13`
+
+  **Before:**
+
+  ```js
+  if (!workflow.hitTargets.some(token => token.document === sourceToken)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (!workflow.hitTargets.has(sourceToken)) return;
+  ```
+
+  `sourceToken` is a TokenDocument (line 12 compares it with `workflow.token.document`), and `has` accepts one.
+
+- `scripts/macros/generic/spellAnimation.mjs:14`
+
+  **Before:**
+
+  ```js
+  return Array.from(workflow.targets, token => ({token: token.document, ...getTargetResult(workflow, token)}));
+  ```
+
+  **After:**
+
+  ```js
+  return Array.from(workflow.targets.documents, token => ({token, ...getTargetResult(workflow, token)}));
+  ```
+
+- `scripts/macros/generic/spellAnimation.mjs:19`
+
+  **Before:**
+
+  ```js
+  for (const token of workflow.targets) {
+  // line 20
+  const self = token.document === workflow.token.document;
+  // line 22
+  animation.macros.play(self ? undefined : workflow.token.document, token.document, {...options, damageType, ...getTargetResult(workflow, token)});
+  ```
+
+  **After:**
+
+  ```js
+  for (const token of workflow.targets.documents) {
+  // line 20
+  const self = token === workflow.token.document;
+  // line 22
+  animation.macros.play(self ? undefined : workflow.token.document, token, {...options, damageType, ...getTargetResult(workflow, token)});
+  ```
+
+- `scripts/macros/generic/teleport.mjs:42`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets, token => token.document).filter(token => token !== workflow.token.document);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents.filter(token => token !== workflow.token.document);
+  ```
+
+  Line 45 reads `target.object.center` on the chosen TokenDocument, which needs its canvas token; that line is the same before and after 14.7.0.
+
+- `scripts/macros/generic/teleport.mjs:49`
+
+  **Before:**
+
+  ```js
+  const target = workflow.failedSaves.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.failedSaves.documents[0];
+  ```
+
+- `scripts/macros/generic/teleport.mjs:61`
+
+  **Before:**
+
+  ```js
+  for (const target of workflow.failedSaves) {
+  // line 62
+  await tokenUtils.teleportToken(target.document, {animation, options, range, requireSight: config.requireSight, centerpoint: workflow.token.center});
+  ```
+
+  **After:**
+
+  ```js
+  for (const target of workflow.failedSaves.documents) {
+  // line 62
+  await tokenUtils.teleportToken(target, {animation, options, range, requireSight: config.requireSight, centerpoint: workflow.token.center});
+  ```
+
+- `scripts/macros/generic/wallSpell.mjs:276`
+
+  **Before:**
+
+  ```js
+  const scene = workflow.targets.first()?.document.parent ?? canvas.scene;
+  ```
+
+  **After:**
+
+  ```js
+  const scene = workflow.targets.documents[0]?.parent ?? canvas.scene;
+  ```
+
+- `scripts/macros/generic/weaponAnimation.mjs:10`
+
+  **Before:**
+
+  ```js
+  await animation.macros.attack(workflow.token.document, workflow.targets.map(token => token.document), {...options, switchDistance: workflow.rangeDetails.range});
+  ```
+
+  **After:**
+
+  ```js
+  await animation.macros.attack(workflow.token.document, workflow.targets.documents, {...options, switchDistance: workflow.rangeDetails.range});
+  ```
+
+- `scripts/macros/legacy/classFeatures/artificer/infusions.mjs:268`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first().document ?? workflow.token.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0] ?? workflow.token.document;
+  ```
+
+  **Why:** With no targets `first().document` throws before the `??`; `documents[0]` is undefined, so the fallback runs.
+
+- `scripts/macros/legacy/classFeatures/barbarian/ancestral/ancestralProtectors.mjs:11`
+
+  **Before:**
+
+  ```js
+  const target = workflow.hitTargets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/ancestral/vengefulAncestors.mjs:7`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(activity, workflow.targets.map(t => t.document), {config: {scaling: damage - 1}});
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(activity, workflow.targets.documents, {config: {scaling: damage - 1}});
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/beast/callTheHunt.mjs:27`
+
+  **Before:**
+
+  ```js
+  const oldTargets = Array.from(workflow.targets).map(t => t.document).filter(t => tokenUtils.canSee(workflow.token.document, t));
+  ```
+
+  **After:**
+
+  ```js
+  const oldTargets = workflow.targets.documents.filter(t => tokenUtils.canSee(workflow.token.document, t));
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/beast/infectiousFury.mjs:10`
+
+  **Before:**
+
+  ```js
+  const bonus = new DamageBonus(item, {targets: workflow.targets.map(t => t.document)})
+  ```
+
+  **After:**
+
+  ```js
+  const bonus = new DamageBonus(item, {targets: workflow.targets.documents})
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/beast/infectiousFury.mjs:40`
+
+  **Before:**
+
+  ```js
+  const cursedAttacker = workflow.failedSaves.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const cursedAttacker = workflow.failedSaves.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/giant/mightyImpel.mjs:19`
+
+  **Before:**
+
+  ```js
+  if (workflow.targets.every(t => isSmallEnough(t) && tokenUtils.getDistance(t.document, workflow.token.document) <= reach)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (workflow.targets.documents.every(t => isSmallEnough(t) && tokenUtils.getDistance(t, workflow.token.document) <= reach)) return;
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/giant/mightyImpel.mjs:29`
+
+  **Before:**
+
+  ```js
+  // line 29
+  for (const target of workflow.failedSaves)
+  // line 30
+  await tokenUtils.displaceToken(target.document, {range, sourceToken: workflow.token.document});
+  ```
+
+  **After:**
+
+  ```js
+  // line 29
+  for (const target of workflow.failedSaves.documents)
+  // line 30
+  await tokenUtils.displaceToken(target, {range, sourceToken: workflow.token.document});
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/rage.mjs:13`
+
+  **Before:**
+
+  ```js
+  if (!workflow.targets.some(t => t.document.disposition !== workflow.token.document.disposition)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (!workflow.targets.documents.some(t => t.disposition !== workflow.token.document.disposition)) return;
+  ```
+
+- `scripts/macros/legacy/classFeatures/barbarian/totem/totemicAttunement.mjs:12`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/bard/creation/moteOfPotential.mjs:44`
+
+  **Before:**
+
+  ```js
+  const target = data.workflow?.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = data.workflow?.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/bard/glamour/enthrallingPerformance.mjs:6`
+
+  **Before:**
+
+  ```js
+  const oldTargets = Array.from(workflow.targets).map(t => t.document);
+  ```
+
+  **After:**
+
+  ```js
+  const oldTargets = workflow.targets.documents;
+  ```
+
+- `scripts/macros/legacy/classFeatures/bard/swords/bladeFlourish.mjs:65`
+
+  **Before:**
+
+  ```js
+  const target = workflow.hitTargets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/cleric/channelDivinity.mjs:13`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(choice, workflow.targets.map(t => t.document));
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(choice, workflow.targets.documents);
+  ```
+
+- `scripts/macros/legacy/classFeatures/cleric/channelDivinity.mjs:32`
+
+  **Before:**
+
+  ```js
+  if (destroyUndead) await workflowUtils.syntheticItemRoll(destroyUndead, workflow.failedSaves.map(t => t.document));
+  ```
+
+  **After:**
+
+  ```js
+  if (destroyUndead) await workflowUtils.syntheticItemRoll(destroyUndead, workflow.failedSaves.documents);
+  ```
+
+- `scripts/macros/legacy/classFeatures/cleric/destroyUndead.mjs:11`
+
+  **Before:**
+
+  ```js
+  // line 11
+  for (const t of workflow.targets) {
+  // line 14
+  targets.push(t.document);
+  ```
+
+  **After:**
+
+  ```js
+  // line 11
+  for (const t of workflow.targets.documents) {
+  // line 14
+  targets.push(t);
+  ```
+
+- `scripts/macros/legacy/classFeatures/druid/circleOfTheShepherd/spiritTotem.mjs:13`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/monk/stunningStrike.mjs:5`
+
+  **Before:**
+
+  ```js
+  // line 5
+  const valid = workflow.hitTargets.filter(t => {
+  // line 14
+  await workflowUtils.syntheticActivityRoll(activity, valid.map(t => t.document));
+  ```
+
+  **After:**
+
+  ```js
+  // line 5
+  const valid = workflow.hitTargets.filter(t => {
+  // line 14
+  await workflowUtils.syntheticActivityRoll(activity, valid.documents);
+  ```
+
+  **Why:** `filter` on a token set gives a token set, so `valid` has the `documents` view.
+
+- `scripts/macros/legacy/classFeatures/ranger/drakewarden/drakeCompanion.mjs:131`
+
+  **Before:**
+
+  ```js
+  bonus.targets = Array.from(workflow.hitTargets, token => token.document);
+  ```
+
+  **After:**
+
+  ```js
+  bonus.targets = workflow.hitTargets.documents;
+  ```
+
+- `scripts/macros/legacy/classFeatures/ranger/favoredFoe.mjs:4`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/ranger/favoredFoe.mjs:30`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/rogue/swashbuckler/rakishAudacity.mjs:4`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/hexblade/hexbladesCurse.mjs:5`
+
+  **Before:**
+
+  ```js
+  return workflow.targets.find(token => token.document.id === targetId)?.document;
+  ```
+
+  **After:**
+
+  ```js
+  return workflow.targets.documents.find(token => token.id === targetId);
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/hexblade/hexbladesCurse.mjs:10`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/hexblade/hexbladesCurse.mjs:59`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.find(token => token.document.id === targetId)?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.documents.find(token => token.id === targetId);
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/invocations/graspOfHadar.mjs:5`
+
+  **Before:**
+
+  ```js
+  const validTargets = Array.from(workflow.hitTargets, token => token.document).filter(token => tokenUtils.getDistance(workflow.token.document, token) > 5);
+  ```
+
+  **After:**
+
+  ```js
+  const validTargets = workflow.hitTargets.documents.filter(token => tokenUtils.getDistance(workflow.token.document, token) > 5);
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/invocations/lanceOfLethargy.mjs:6`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/invocations/maddeningHex.mjs:5`
+
+  **Before:**
+
+  ```js
+  const targets = tokenUtils.findNearby(workflow.targets.first().document, range, {disposition: 'ally'});
+  ```
+
+  **After:**
+
+  ```js
+  const targets = tokenUtils.findNearby(workflow.targets.documents[0], range, {disposition: 'ally'});
+  ```
+
+- `scripts/macros/legacy/classFeatures/warlock/invocations/repellingBlast.mjs:5`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/legacy/classFeatures/wizard/graviturgyMagic/gravityWell.mjs:15`
+
+  **Before:**
+
+  ```js
+  // line 9
+  validTargets.push(...workflow.hitTargets);
+  // line 11
+  validTargets.push(...workflow.failedSaves);
+  // line 13
+  validTargets.push(...workflow.targets);
+  // line 15
+  validTargets.push(...workflow.targets.filter(token => token.document.disposition === workflow.token.document.disposition));
+  // line 20
+  const selection = await dialogUtils.confirm(item.name, _loc('CHRISPREMADES.Macros.Legacy.GravityWell.Move', {token: validTargets[0].document.name, item: item.name}));
+  // line 22
+  token = validTargets[0].document;
+  // line 24
+  const selection = await dialogUtils.selectTargetDialog(item.name, _loc('CHRISPREMADES.Macros.Legacy.GravityWell.Select', {item: item.name, distance: moveDistance}), validTargets.map(i => i.document), {type: 'one'});
+  ```
+
+  **After:**
+
+  ```js
+  // line 9
+  validTargets.push(...workflow.hitTargets.documents);
+  // line 11
+  validTargets.push(...workflow.failedSaves.documents);
+  // line 13
+  validTargets.push(...workflow.targets.documents);
+  // line 15
+  validTargets.push(...workflow.targets.documents.filter(token => token.disposition === workflow.token.document.disposition));
+  // line 20
+  const selection = await dialogUtils.confirm(item.name, _loc('CHRISPREMADES.Macros.Legacy.GravityWell.Move', {token: validTargets[0].name, item: item.name}));
+  // line 22
+  token = validTargets[0];
+  // line 24
+  const selection = await dialogUtils.selectTargetDialog(item.name, _loc('CHRISPREMADES.Macros.Legacy.GravityWell.Select', {item: item.name, distance: moveDistance}), validTargets, {type: 'one'});
+  ```
+
+  **Why:** Lines 9, 11 and 13 fill `validTargets` from the sets too, and lines 20, 22 and 24 read `.document` on whatever is in it. Line 35 then reads `token.object.center`, which needs a canvas token.
+
+- `scripts/macros/legacy/classFeatures/wizard/schoolOfEvocation/sculptSpells.mjs:9`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets).map(i => i.document);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents;
+  ```
+
+- `scripts/macros/legacy/equipment/guardianEmblem.mjs:6`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/equipment/magicWeapons.mjs:29`
+
+  **Before:**
+
+  ```js
+  const nearby = tokenUtils.findNearby(workflow.hitTargets.first().document, 5, {disposition: 'ally'}).filter(token => token.actor);
+  ```
+
+  **After:**
+
+  ```js
+  const nearby = tokenUtils.findNearby(workflow.hitTargets.documents[0], 5, {disposition: 'ally'}).filter(token => token.actor);
+  ```
+
+- `scripts/macros/legacy/equipment/unarmedItems.mjs:35`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/legacy/homebrew/bg3WeaponActions.mjs:97`
+
+  **Before:**
+
+  ```js
+  if (save && workflow.hitTargets.size) await workflowUtils.syntheticActivityRoll(save, Array.from(workflow.hitTargets, token => token.document), {consumeUsage: false, consumeResources: false});
+  ```
+
+  **After:**
+
+  ```js
+  if (save && workflow.hitTargets.size) await workflowUtils.syntheticActivityRoll(save, workflow.hitTargets.documents, {consumeUsage: false, consumeResources: false});
+  ```
+
+- `scripts/macros/legacy/homebrew/dmgCleave.mjs:26`
+
+  **Before:**
+
+  ```js
+  // line 26
+  const target = workflow.hitTargets.first();
+  // line 32
+  const nearby = tokenUtils.findNearby(target.document, 5, {disposition: 'ally'}).filter(token => token.actor && tokenUtils.getDistance(workflow.token.document, token) <= range);
+  ```
+
+  **After:**
+
+  ```js
+  // line 26
+  const target = workflow.hitTargets.documents[0];
+  // line 32
+  const nearby = tokenUtils.findNearby(target, 5, {disposition: 'ally'}).filter(token => token.actor && tokenUtils.getDistance(workflow.token.document, token) <= range);
+  ```
+
+- `scripts/macros/legacy/spells/antagonize.mjs:3`
+
+  **Before:**
+
+  ```js
+  // line 3
+  for (const token of workflow.failedSaves) {
+  // line 6
+  const victims = tokenUtils.findNearby(token.document, 5, {disposition: 'all'}).filter(other => other.disposition === token.document.disposition && other.actor !== actor);
+  ```
+
+  **After:**
+
+  ```js
+  // line 3
+  for (const token of workflow.failedSaves.documents) {
+  // line 6
+  const victims = tokenUtils.findNearby(token, 5, {disposition: 'all'}).filter(other => other.disposition === token.disposition && other.actor !== actor);
+  ```
+
+- `scripts/macros/legacy/spells/bigbysHand.mjs:6`
+
+  **Before:**
+
+  ```js
+  // line 3
+  return await rollUtils.contestedRoll({sourceToken: workflow.token.document, targetToken: target.document, sourceRollType: 'skill', targetRollType: 'skill', sourceAbilities: ['ath'], targetAbilities, message: true, flavor: workflow.item.name});
+  // line 6
+  const target = workflow.targets.first();
+  // line 10
+  const distance = genericUtils.convertDistance(target.document.parent, 5 + 5 * mod);
+  // line 12
+  const to = target.document.getCenterPoint();
+  // line 14
+  await Promise.all([target.document, workflow.token.document].map(token => tokenUtils.slideToken(token, {ray, distance})));
+  ```
+
+  **After:**
+
+  ```js
+  // line 3
+  return await rollUtils.contestedRoll({sourceToken: workflow.token.document, targetToken: target, sourceRollType: 'skill', targetRollType: 'skill', sourceAbilities: ['ath'], targetAbilities, message: true, flavor: workflow.item.name});
+  // line 6
+  const target = workflow.targets.documents[0];
+  // line 10
+  const distance = genericUtils.convertDistance(target.parent, 5 + 5 * mod);
+  // line 12
+  const to = target.getCenterPoint();
+  // line 14
+  await Promise.all([target, workflow.token.document].map(token => tokenUtils.slideToken(token, {ray, distance})));
+  ```
+
+  **Why:** Line 3 is the `contest` helper both this function and `grasp` (line 17) pass the target to.
+
+- `scripts/macros/legacy/spells/bigbysHand.mjs:17`
+
+  **Before:**
+
+  ```js
+  // line 17
+  const target = workflow.targets.first();
+  // line 21
+  await tokenUtils.grapple(workflow.token.document, target.document, {contest: false, checkSize: false});
+  ```
+
+  **After:**
+
+  ```js
+  // line 17
+  const target = workflow.targets.documents[0];
+  // line 21
+  await tokenUtils.grapple(workflow.token.document, target, {contest: false, checkSize: false});
+  ```
+
+  **Why:** Line 20 passes the target to `contest` (line 3), changed in the entry above.
+
+- `scripts/macros/legacy/spells/huntersMark.mjs:35`
+
+  **Before:**
+
+  ```js
+  targets: Array.from(workflow.targets, token => token.document.uuid),
+  ```
+
+  **After:**
+
+  ```js
+  targets: workflow.targets.uuids,
+  ```
+
+- `scripts/macros/legacy/spells/huntersMark.mjs:69`
+
+  **Before:**
+
+  ```js
+  let newTarget = workflow.targets.size === 1 ? workflow.targets.first().document : undefined;
+  ```
+
+  **After:**
+
+  ```js
+  let newTarget = workflow.targets.size === 1 ? workflow.targets.documents[0] : undefined;
+  ```
+
+- `scripts/macros/legacy/spells/huntersMark.mjs:97`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.hitTargets, token => token.document).filter(token => markData.targets.includes(token.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents.filter(token => markData.targets.includes(token.uuid));
+  ```
+
+- `scripts/macros/legacy/spells/maximiliansEarthenGrasp.mjs:18`
+
+  **Before:**
+
+  ```js
+  const outOfReach = Array.from(workflow.targets).filter(token => tokenUtils.getDistance(hand, token.document) > range);
+  ```
+
+  **After:**
+
+  ```js
+  const outOfReach = workflow.targets.documents.filter(token => tokenUtils.getDistance(hand, token) > range);
+  ```
+
+  **Why:** Line 20 passes `outOfReach` to CAT's `removeTargets`, which compares by identity. On 14.7.0 the set's members are these TokenDocuments, so they match.
+
+- `scripts/macros/legacy/spells/maximiliansEarthenGrasp.mjs:32`
+
+  **Before:**
+
+  ```js
+  // line 32
+  const target = workflow.failedSaves.first();
+  // line 46
+  genericUtils.setProperty(casterEffectData, 'flags.chris-premades.maximiliansEarthenGrasp.targetUuid', target.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  // line 32
+  const target = workflow.failedSaves.documents[0];
+  // line 46
+  genericUtils.setProperty(casterEffectData, 'flags.chris-premades.maximiliansEarthenGrasp.targetUuid', target.uuid);
+  ```
+
+- `scripts/macros/legacy/spells/maximiliansEarthenGrasp.mjs:57`
+
+  **Before:**
+
+  ```js
+  // line 57
+  const target = workflow.targets.first();
+  // line 60
+  await animation.macros.play(hand, target.document, {...options, crush, saved: !workflow.failedSaves.has(target)});
+  ```
+
+  **After:**
+
+  ```js
+  // line 57
+  const target = workflow.targets.documents[0];
+  // line 60
+  await animation.macros.play(hand, target, {...options, crush, saved: !workflow.failedSaves.has(target)});
+  ```
+
+- `scripts/macros/legacy/spells/stormSphere.mjs:13`
+
+  **Before:**
+
+  ```js
+  // line 13
+  const target = workflow.targets.first();
+  // line 14
+  if (sphere && target?.document.testInsideRegion(sphere)) workflow.tracker.advantage.add('storm-sphere', item.name);
+  ```
+
+  **After:**
+
+  ```js
+  // line 13
+  const target = workflow.targets.documents[0];
+  // line 14
+  if (sphere && target?.testInsideRegion(sphere)) workflow.tracker.advantage.add('storm-sphere', item.name);
+  ```
+
+- `scripts/macros/legacy/spells/witherAndBloom.mjs:12`
+
+  **Before:**
+
+  ```js
+  const allies = Array.from(workflow.targets).filter(token => token.document.disposition === workflow.token.document.disposition && token.actor?.type === 'character').map(token => token.document);
+  ```
+
+  **After:**
+
+  ```js
+  const allies = workflow.targets.documents.filter(token => token.disposition === workflow.token.document.disposition && token.actor?.type === 'character');
+  ```
+
+- `scripts/macros/modern/classFeatures/artificer/cartographer/guidedPrecision.mjs:9`
+
+  **Before:**
+
+  ```js
+  // line 9
+  ? workflow.hitTargets.filter(token => token.actor && config.targetEffects.some(identifier => documentUtils.getEffectByIdentifier(token.actor, identifier, {sourceActor: workflow.actor})))
+  // line 15
+  if (!listSpell) bonus.targets = marked.map(token => token.document);
+  ```
+
+  **After:**
+
+  ```js
+  // line 9
+  ? workflow.hitTargets.filter(token => token.actor && config.targetEffects.some(identifier => documentUtils.getEffectByIdentifier(token.actor, identifier, {sourceActor: workflow.actor})))
+  // line 15
+  if (!listSpell) bonus.targets = marked.documents;
+  ```
+
+  **Why:** `filter` on a token set gives a token set. Line 15 is reached with `!listSpell` only when `marked` is not empty, so it is never the plain `new Set()` of line 10.
+
+- `scripts/macros/modern/classFeatures/barbarian/brutalStrike.mjs:41`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.hitTargets.map(i => i.document));
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents;
+  ```
+
+- `scripts/macros/modern/classFeatures/barbarian/brutalStrike.mjs:47`
+
+  **Before:**
+
+  ```js
+  // line 47
+  for (const token of workflow.targets)
+  // line 48
+  await tokenUtils.slideToken(token.document, {sourceToken: workflow.token.document, distance});
+  ```
+
+  **After:**
+
+  ```js
+  // line 47
+  for (const token of workflow.targets.documents)
+  // line 48
+  await tokenUtils.slideToken(token, {sourceToken: workflow.token.document, distance});
+  ```
+
+- `scripts/macros/modern/classFeatures/barbarian/rage.mjs:14`
+
+  **Before:**
+
+  ```js
+  if (!workflow.targets.some(t => t.document.disposition !== workflow.token.document.disposition)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (!workflow.targets.documents.some(t => t.disposition !== workflow.token.document.disposition)) return;
+  ```
+
+- `scripts/macros/modern/classFeatures/barbarian/wildHeart/powerOfTheWilds.mjs:5`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/cleric/channelDivinity.mjs:11`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/cleric/channelDivinity.mjs:31`
+
+  **Before:**
+
+  ```js
+  if (searUndead) await workflowUtils.syntheticItemRoll(searUndead, workflow.failedSaves.map(t => t.document));
+  ```
+
+  **After:**
+
+  ```js
+  if (searUndead) await workflowUtils.syntheticItemRoll(searUndead, workflow.failedSaves.documents);
+  ```
+
+- `scripts/macros/modern/classFeatures/druid/wicker/bewitchedEffigy.mjs:69`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/fighter/studiedAttacks.mjs:4`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(activity, [workflow.targets.first().document]);
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(activity, [workflow.targets.documents[0]]);
+  ```
+
+- `scripts/macros/modern/classFeatures/monk/stunningStrike.mjs:7`
+
+  **Before:**
+
+  ```js
+  // line 7
+  const valid = workflow.hitTargets.filter(t => {
+  // line 22
+  const stunWorkflow = await workflowUtils.syntheticActivityRoll(activity, valid.map(t => t.document));
+  ```
+
+  **After:**
+
+  ```js
+  // line 7
+  const valid = workflow.hitTargets.filter(t => {
+  // line 22
+  const stunWorkflow = await workflowUtils.syntheticActivityRoll(activity, valid.documents);
+  ```
+
+  **Why:** `filter` on a token set gives a token set, so `valid` has the `documents` view.
+
+- `scripts/macros/modern/classFeatures/monk/warriorOfTheStreet/combo.mjs:15`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/ranger/beastMaster/primalCompanion.mjs:87`
+
+  **Before:**
+
+  ```js
+  const target = workflow.hitTargets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/ranger/beastMaster/shareSpells.mjs:4`
+
+  **Before:**
+
+  ```js
+  if (!workflow.targets.some(target => target.document.uuid === token.uuid)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (!workflow.targets.documents.some(target => target.uuid === token.uuid)) return;
+  ```
+
+- `scripts/macros/modern/classFeatures/ranger/beastMaster/shareSpells.mjs:9`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.updateTargets(workflow, [...Array.from(workflow.targets, target => target.document), companionToken]);
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.updateTargets(workflow, [...workflow.targets.documents, companionToken]);
+  ```
+
+- `scripts/macros/modern/classFeatures/ranger/gloomStalker/dreadAmbusher.mjs:20`
+
+  **Before:**
+
+  ```js
+  bonus.targets = [workflow.hitTargets.first().document];
+  ```
+
+  **After:**
+
+  ```js
+  bonus.targets = [workflow.hitTargets.documents[0]];
+  ```
+
+- `scripts/macros/modern/classFeatures/ranger/gloomStalker/dreadAmbusher.mjs:41`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.hitTargets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.hitTargets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/ranger/gloomStalker/dreadAmbusher.mjs:55`
+
+  **Before:**
+
+  ```js
+  const targets = tokenUtils.findNearby(workflow.hitTargets.first().document, range, {includeToken: true})
+  ```
+
+  **After:**
+
+  ```js
+  const targets = tokenUtils.findNearby(workflow.hitTargets.documents[0], range, {includeToken: true})
+  ```
+
+- `scripts/macros/modern/classFeatures/rogue/assassin/assassinate.mjs:13`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/modern/classFeatures/warlock/greatOldOne/awakenedMind.mjs:3`
+
+  **Before:**
+
+  ```js
+  // line 3
+  const target = workflow.targets.first();
+  // line 9
+  const featureWorkflow = await workflowUtils.completeActivityUse(clairvoyantActivity, [target.document]);
+  ```
+
+  **After:**
+
+  ```js
+  // line 3
+  const target = workflow.targets.documents[0];
+  // line 9
+  const featureWorkflow = await workflowUtils.completeActivityUse(clairvoyantActivity, [target]);
+  ```
+
+- `scripts/macros/modern/classFeatures/warlock/greatOldOne/createThrall.mjs:68`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.hitTargets, target => target.document).filter(target => hexData.targets.includes(target.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents.filter(target => hexData.targets.includes(target.uuid));
+  ```
+
+- `scripts/macros/modern/classFeatures/warlock/invocations/pactOfTheChain.mjs:11`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.completeItemUse(selection, Array.from(workflow.targets, token => token.document), {autoDamage: true, fast: true, options: {workflowOptions: {notReaction: true}}});
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.completeItemUse(selection, workflow.targets.documents, {autoDamage: true, fast: true, options: {workflowOptions: {notReaction: true}}});
+  ```
+
+- `scripts/macros/modern/equipment/forceGauntlet.mjs:6`
+
+  **Before:**
+
+  ```js
+  // line 6
+  for (const target of workflow.targets) {
+  // line 10
+  if (saved) await tokenUtils.slideToken(source, {sourceToken: target.document, distance});
+  // line 11
+  else await tokenUtils.slideToken(target.document, {sourceToken: source, distance});
+  ```
+
+  **After:**
+
+  ```js
+  // line 6
+  for (const target of workflow.targets.documents) {
+  // line 10
+  if (saved) await tokenUtils.slideToken(source, {sourceToken: target, distance});
+  // line 11
+  else await tokenUtils.slideToken(target, {sourceToken: source, distance});
+  ```
+
+- `scripts/macros/modern/misc/unarmedStrike.mjs:6`
+
+  **Before:**
+
+  ```js
+  if (await tokenUtils.grappleShoveSizeCheck(workflow.token.document, workflow.targets.first()?.document, identifier)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (await tokenUtils.grappleShoveSizeCheck(workflow.token.document, workflow.targets.documents[0], identifier)) return;
+  ```
+
+- `scripts/macros/modern/speciesFeatures/dhampir/vampiricBite.mjs:5`
+
+  **Before:**
+
+  ```js
+  // line 5
+  const target = workflow.hitTargets.first();
+  // line 9
+  const entry = workflow.damageList?.find(ditem => ditem.targetUuid === target.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  // line 5
+  const target = workflow.hitTargets.documents[0];
+  // line 9
+  const entry = workflow.damageList?.find(ditem => ditem.targetUuid === target.uuid);
+  ```
+
+- `scripts/macros/modern/speciesFeatures/grimHollowHeritageTraits/firstStrike.mjs:6`
+
+  **Before:**
+
+  ```js
+  const targetCombatant = workflow.hitTargets.first().document.combatant;
+  ```
+
+  **After:**
+
+  ```js
+  const targetCombatant = workflow.hitTargets.documents[0].combatant;
+  ```
+
+- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:23`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first()?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  ```
+
+- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:32`
+
+  **Before:**
+
+  ```js
+  // line 32
+  const first = workflow.targets.first();
+  // line 34
+  const range = genericUtils.convertDistance(first.document.parent, automationUtils.getConfigValue(item, 'autumnRange'));
+  // line 35
+  const limits = getLimits(item, first.document.parent);
+  // line 36
+  const nearby = tokenUtils.findNearby(first.document, range).filter(token => token.actor && token !== workflow.token.document && !canTarget(limits, token, 'autumn'));
+  ```
+
+  **After:**
+
+  ```js
+  // line 32
+  const first = workflow.targets.documents[0];
+  // line 34
+  const range = genericUtils.convertDistance(first.parent, automationUtils.getConfigValue(item, 'autumnRange'));
+  // line 35
+  const limits = getLimits(item, first.parent);
+  // line 36
+  const nearby = tokenUtils.findNearby(first, range).filter(token => token.actor && token !== workflow.token.document && !canTarget(limits, token, 'autumn'));
+  ```
+
+- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:46`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets).map(token => token.document).filter(token => token.actor);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents.filter(token => token.actor);
+  ```
+
+- `scripts/macros/modern/spells/forestGuard.mjs:26`
+
+  **Before:**
+
+  ```js
+  // line 26
+  const targetToken = workflow.targets.first();
+  // line 27
+  if (!targetToken || getNearbyShrubs(document, targetToken.document).length) return;
+  ```
+
+  **After:**
+
+  ```js
+  // line 26
+  const targetToken = workflow.targets.documents[0];
+  // line 27
+  if (!targetToken || getNearbyShrubs(document, targetToken).length) return;
+  ```
+
+- `scripts/macros/modern/spells/forestGuard.mjs:33`
+
+  **Before:**
+
+  ```js
+  const shrubCount = getNearbyShrubs(document, workflow.hitTargets.first().document).length;
+  ```
+
+  **After:**
+
+  ```js
+  const shrubCount = getNearbyShrubs(document, workflow.hitTargets.documents[0]).length;
+  ```
+
+- `scripts/macros/modern/spells/forestGuard.mjs:39`
+
+  **Before:**
+
+  ```js
+  // line 39
+  const targetToken = workflow.targets.first();
+  // line 43
+  const [shrubToken] = getNearbyShrubs(document, targetToken.document);
+  // line 46
+  animation.macros.play(sourceToken, targetToken.document, {...options, damageType: getDamageType(workflow), hit: workflow.hitTargets.has(targetToken)});
+  ```
+
+  **After:**
+
+  ```js
+  // line 39
+  const targetToken = workflow.targets.documents[0];
+  // line 43
+  const [shrubToken] = getNearbyShrubs(document, targetToken);
+  // line 46
+  animation.macros.play(sourceToken, targetToken, {...options, damageType: getDamageType(workflow), hit: workflow.hitTargets.has(targetToken)});
+  ```
+
+- `scripts/macros/modern/spells/huntersMark.mjs:40`
+
+  **Before:**
+
+  ```js
+  targets: Array.from(workflow.targets, token => token.document.uuid),
+  ```
+
+  **After:**
+
+  ```js
+  targets: workflow.targets.uuids,
+  ```
+
+- `scripts/macros/modern/spells/huntersMark.mjs:74`
+
+  **Before:**
+
+  ```js
+  let newTarget = workflow.targets.size === 1 ? workflow.targets.first().document : undefined;
+  ```
+
+  **After:**
+
+  ```js
+  let newTarget = workflow.targets.size === 1 ? workflow.targets.documents[0] : undefined;
+  ```
+
+- `scripts/macros/modern/spells/huntersMark.mjs:102`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.hitTargets, token => token.document).filter(token => markData.targets.includes(token.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents.filter(token => markData.targets.includes(token.uuid));
+  ```
+
+- `scripts/macros/modern/spells/spellfireFlare.mjs:3`
+
+  **Before:**
+
+  ```js
+  // line 3
+  const targetToken = workflow.targets.first();
+  // line 5
+  const cover = tokenUtils.checkCover(workflow.token.document, targetToken.document, {activity: workflow.activity});
+  ```
+
+  **After:**
+
+  ```js
+  // line 3
+  const targetToken = workflow.targets.documents[0];
+  // line 5
+  const cover = tokenUtils.checkCover(workflow.token.document, targetToken, {activity: workflow.activity});
+  ```
+
+- `scripts/macros/modern/spells/summerWinds.mjs:5`
+
+  **Before:**
+
+  ```js
+  const allies = Array.from(workflow.targets).filter(token => token.document.disposition === disposition);
+  ```
+
+  **After:**
+
+  ```js
+  const allies = workflow.targets.documents.filter(token => token.disposition === disposition);
+  ```
+
+- `scripts/macros/modern/spells/summerWinds.mjs:7`
+
+  **Before:**
+
+  ```js
+  // line 7
+  const undead = Array.from(workflow.targets).filter(token => token.document.disposition !== disposition && token.actor && creatureTypes.includes(actorUtils.typeOrRace(token.actor)));
+  // line 8
+  workflowUtils.setWorkflowProperty(workflow, 'summerWinds', undead.map(token => token.document.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  // line 7
+  const undead = workflow.targets.documents.filter(token => token.disposition !== disposition && token.actor && creatureTypes.includes(actorUtils.typeOrRace(token.actor)));
+  // line 8
+  workflowUtils.setWorkflowProperty(workflow, 'summerWinds', undead.map(token => token.uuid));
+  ```
+
+- `scripts/macros/modern/spells/summerWinds.mjs:18`
+
+  **Before:**
+
+  ```js
+  allies: Array.from(workflow.targets, token => token.document),
+  ```
+
+  **After:**
+
+  ```js
+  allies: workflow.targets.documents,
+  ```
+
+- `scripts/macros/modern/spells/wish.mjs:98`
+
+  **Before:**
+
+  ```js
+  const target = Array.from(workflow.targets).find(token => token.document === sourceToken);
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents.find(token => token === sourceToken);
+  ```
+
+  **Why:** `sourceToken` is a TokenDocument. Line 99 passes `target` to CAT's `removeTargets`, which matches it by identity against the set's TokenDocuments on 14.7.0.
+
+- `scripts/macros/weaponMasteries/automatic.mjs:15`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(workflow.activity, Array.from(workflow.targets, token => token.document), {options, consumeUsage: false});
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.syntheticActivityRoll(workflow.activity, workflow.targets.documents, {options, consumeUsage: false});
+  ```
+
+- `scripts/macros/weaponMasteries/entangling.mjs:18`
+
+  **Before:**
+
+  ```js
+  if (Array.from(workflow.targets).every(token => token.document.id === grappled)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (workflow.targets.documents.every(token => token.id === grappled)) return;
+  ```
+
+- `scripts/macros/weaponMasteries/swift.mjs:3`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets, token => token.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.uuids;
+  ```
 
 
 ### Must change for 14.7.0: needs a Token (added 2026-11-15)
 
-- `scripts/macros/generic/teleport.mjs:32`<br>`await workflowUtils.removeTargets(workflow, companions.map(token => token.object));`<br>**Why:** CAT's `removeTargets` compares by identity, and the set's members are TokenDocuments, so nothing is removed. Pass `companions`, or see the CAT change.
-- `scripts/macros/legacy/classFeatures/bard/glamour/unbreakableMajesty.mjs:11`<br>`removeTargets(workflow, [sourceToken.object])`<br>**Why:** the same. Pass `sourceToken`.
+- `scripts/macros/generic/teleport.mjs:32`
 
-Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[0]`, or for one member `const doc = t instanceof TokenDocument ? t : t.document`.
+  **Before:**
+
+  ```js
+  await workflowUtils.removeTargets(workflow, companions.map(token => token.object));
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.removeTargets(workflow, companions);
+  ```
+
+  **Why:** CAT's `removeTargets` compares by identity, and the set's members are TokenDocuments, so nothing is removed. `companions` holds TokenDocuments, which match the members on 14.7.0. With the CAT change (see the [CAT page](Token-Survey-CAT)) the line also works as it is.
+
+- `scripts/macros/legacy/classFeatures/bard/glamour/unbreakableMajesty.mjs:11`
+
+  **Before:**
+
+  ```js
+  await workflowUtils.removeTargets(workflow, [sourceToken.object]);
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.removeTargets(workflow, [sourceToken]);
+  ```
+
+  **Why:** the same. `sourceToken` is the target's TokenDocument, which matches the member on 14.7.0. With the CAT change the line also works as it is.
 
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
@@ -281,7 +2734,67 @@ Three of the *needs a Token* lines (`generic/teleport.mjs:6, 32` and `legacy/cla
 
 | Pattern | Lines | Until | Use |
 |---|---|---|---|
-| `damageDetail` on a damage entry | 15 lines in 7 files, e.g. `all/classFeatures/barbarian/relentlessRage.mjs:19`, `generic/reduceMaxHP.mjs:31`, `legacy/homebrew/dmgCleave.mjs:29`, `legacy/equipment/unarmedItems.mjs:52`, `legacy/equipment/magicWeapons.mjs:13, 43`, `legacy/classFeatures/wizard/schoolOfAbjuration/arcaneWard.mjs:5` | midi 14.9.0 | `calculatedDamages` |
+| `damageDetail` on a damage entry | 15 lines in 11 files: `all/classFeatures/barbarian/relentlessRage.mjs:19, 20`, `generic/reduceMaxHP.mjs:31, 33`, `legacy/homebrew/dmgCleave.mjs:29`, `legacy/equipment/unarmedItems.mjs:52`, `legacy/equipment/magicWeapons.mjs:13, 43`, `legacy/classFeatures/wizard/schoolOfAbjuration/arcaneWard.mjs:5`, `legacy/classFeatures/wizard/bladeSinging/songOfDefense.mjs:13, 15`, `legacy/classFeatures/druid/wildShape.mjs:5`, `modern/monsters/construct/shieldGuardian/bound.mjs:7`, `modern/speciesFeatures/dhampir/vampiricBite.mjs:10`, `modern/classFeatures/warlock/greatOldOne/thoughtShield.mjs:5` | midi 14.9.0 | `calculatedDamages` |
+
+Every line is the same rename. One pair per code shape:
+
+- Reading the entry a damage macro is given (`legacy/equipment/magicWeapons.mjs:43`; the same shape at `reduceMaxHP.mjs:31, 33`, `arcaneWard.mjs:5`, `songOfDefense.mjs:13`, `wildShape.mjs:5`, `bound.mjs:7`, `thoughtShield.mjs:5`)
+
+  **Before:**
+
+  ```js
+  const dealt = ditem.damageDetail.reduce((total, detail) => total + detail.value, 0);
+  ```
+
+  **After:**
+
+  ```js
+  const dealt = ditem.calculatedDamages.reduce((total, detail) => total + detail.value, 0);
+  ```
+
+- Reading entries of `workflow.damageList` (`legacy/equipment/unarmedItems.mjs:52`; the same shape at `magicWeapons.mjs:13`, `dmgCleave.mjs:29`, `vampiricBite.mjs:10`)
+
+  **Before:**
+
+  ```js
+  const necrotic = (workflow.damageList ?? []).flatMap(entry => entry.damageDetail ?? []).filter(detail => detail.type === 'necrotic').reduce((total, detail) => total + detail.value, 0);
+  ```
+
+  **After:**
+
+  ```js
+  const necrotic = (workflow.damageList ?? []).flatMap(entry => entry.calculatedDamages ?? []).filter(detail => detail.type === 'necrotic').reduce((total, detail) => total + detail.value, 0);
+  ```
+
+- Changing values in place (`all/classFeatures/barbarian/relentlessRage.mjs:19, 20`)
+
+  **Before:**
+
+  ```js
+  ditem.damageDetail.forEach(i => i.value = 0);
+  ditem.damageDetail[0].value = ditem.totalDamage;
+  ```
+
+  **After:**
+
+  ```js
+  ditem.calculatedDamages.forEach(i => i.value = 0);
+  ditem.calculatedDamages[0].value = ditem.totalDamage;
+  ```
+
+- Adding an entry (`legacy/classFeatures/wizard/bladeSinging/songOfDefense.mjs:15`)
+
+  **Before:**
+
+  ```js
+  ditem.damageDetail.push({value: -damageReduction, type: 'none'});
+  ```
+
+  **After:**
+
+  ```js
+  ditem.calculatedDamages.push({value: -damageReduction, type: 'none'});
+  ```
 
 ### Fixed by 14.7.0
 

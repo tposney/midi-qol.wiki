@@ -6,35 +6,95 @@ From midi-qol 14.7.0 a workflow's token sets (`workflow.targets`, `hitTargets`, 
 
 See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the general advice and the other modules.
 
+Each entry shows the code now (**Before**) and its replacement (**After**). Where the listed line only takes the member and a later line reads `.document`, both are shown, the later ones under a `// line N` comment. `validTokenPrimary`, `token` and `workflow.token` are Tokens, so their `.document` stays.
+
 ## Code
 
 | Token-set lines | Need a change | Work only with `.document` | Must change for 14.7.0 | No change needed |
 |---|---|---|---|---|
-| 181 | 61 | 56 | 5 | 120 |
+| 181 | 61 | 55 | 6 | 120 |
 
-#### Must change for 14.7.0: needs a Token (5)
+#### Must change for 14.7.0: needs a Token (6)
 
-- `scripts/automations/3rdPartyClassFeatures/witch/covenOfTheRoilingHearth/rainOfCinders.js:9`<br>`let target = workflow.targets.first();`<br>**Why:** The target goes to `findValidTokens` as `targetedToken` (line 16) and to `spellEffect` as `at`/`to` (lines 105-107). Both expect a Token on the canvas.
+- `scripts/automations/classFeatures/artificer/flashOfGenius.js:22`
 
-  **Fix:** `findValidTokens` and the animation need a Token, so take it with `.tokens`, and count every member with `count`:
+  **Before:**
+
+  ```js
+  let targets = workflow ? Array.from(workflow.targets).filter(t => t.document.disposition === validTokenPrimary.document.disposition) : [initiatingToken];
+  // line 25
+  if(!t || (workflow && !workflow.tokenSaves?.[t.document.uuid])) return false;
+  // lines 30-32
+  const casterInTargets = targets.includes(validTokenPrimary);
+  const targetUuids = targets.map(t => t.document.uuid);
+  const targetNames = targets.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow ? workflow.targets.documents.filter(t => t.disposition === validTokenPrimary.document.disposition) : [initiatingToken?.document];
+  // line 25
+  if(!t || (workflow && !workflow.tokenSaves?.[t.uuid])) return false;
+  // lines 30-32
+  const casterInTargets = targets.includes(validTokenPrimary.document);
+  const targetUuids = targets.map(t => t.uuid);
+  const targetNames = targets.map(t => t.name);
+  ```
+
+  **Why:** Line 30 compares the members with a Token, so on 14.7.0 `casterInTargets` is already always false when there is a workflow (it only picks the dialog text). With no workflow the list is `[initiatingToken]`, a Token, so the After makes every member a TokenDocument.
+
+- `scripts/automations/3rdPartyClassFeatures/witch/covenOfTheRoilingHearth/rainOfCinders.js:9`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 14
+  if(workflow.targets.size > 1) return;
+  ```
+
+  **After:**
 
   ```js
   let target = workflow.targets.tokens[0];
-  // ...
+  // line 14
   if (workflow.targets.count > 1 || !target) return;
   ```
 
-- `scripts/automations/spells/dimensionDoor.js:4`<br>`let target = workflow.targets.first() ?? null;`<br>**Why:** Lines 25-26 read `target.center`, which a TokenDocument doesn't have, so the portal is placed at NaN.
+  **Why:** The target goes to `findValidTokens` as `targetedToken` (line 16) and to `spellEffect` as `at`/`to` (lines 105-107). Both expect a Token on the canvas.
 
-  **Fix:** The portal is drawn at the target's `center`, so take the canvas token with `.tokens`:
+  `findValidTokens` and the animation need a Token, so take it with `.tokens`, and count every member with `count`.
+
+- `scripts/automations/spells/dimensionDoor.js:4`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first() ?? null;
+  ```
+
+  **After:**
 
   ```js
   let target = workflow.targets.tokens[0] ?? null;
   ```
 
-- `scripts/automations/spells/hideousLaughter.js:38`<br>`let targets = workflow.failedSaves;`<br>**Why:** Line 111 passes the target to `spellEffect({at: target})`, whose location needs the Token's `center`.
+  **Why:** Lines 25-26 read `target.center`, which a TokenDocument doesn't have, so the portal is placed at NaN.
 
-  **Fix:** The animation needs Tokens, so read them with `.tokens`. That gives an array, so the empty check uses `length`:
+  The portal is drawn at the target's `center`, so take the canvas token with `.tokens`.
+
+- `scripts/automations/spells/hideousLaughter.js:38`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.failedSaves;
+  const hasConcApplied = MidiQOL.getConcentrationEffect(actor, item.uuid)
+  if(!targets.size && hasConcApplied) {
+  ```
+
+  **After:**
 
   ```js
   let targets = workflow.failedSaves.tokens;
@@ -42,81 +102,1105 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   if(!targets.length && hasConcApplied) {
   ```
 
-- `scripts/automations/spells/scatter.js:4`<br>`for (let target of workflow.failedSaves) {`<br>**Why:** Line 6 reads `target.w`. A TokenDocument has `width` in grid units, not `w` in pixels, so the portal scale is NaN.
+  **Why:** Line 111 passes the target to `spellEffect({at: target})`, whose location needs the Token's `center`.
 
-  **Fix:** `canSee`, `target.w` and the animation need Tokens, so loop over `.tokens`:
+  The animation needs Tokens, so read them with `.tokens`. That gives an array, so the empty check uses `length`.
+
+- `scripts/automations/spells/scatter.js:4`
+
+  **Before:**
+
+  ```js
+  for (let target of workflow.failedSaves) {
+  ```
+
+  **After:**
 
   ```js
   for (let target of workflow.failedSaves.tokens) {
   ```
 
-- `scripts/automations2024/spells/dimensionDoor2024.js:4`<br>`let target = workflow.targets.first() ?? null;`<br>**Why:** Lines 13-14 read `target.center`, which a TokenDocument doesn't have, so the portal is placed at NaN.
+  **Why:** Line 6 reads `target.w`. A TokenDocument has `width` in grid units, not `w` in pixels, so the portal scale is NaN.
 
-  **Fix:** The portal is drawn at the target's `center`, so take the canvas token with `.tokens`:
+  `canSee`, `target.w` and the animation need Tokens, so loop over `.tokens`.
+
+- `scripts/automations2024/spells/dimensionDoor2024.js:4`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first() ?? null;
+  ```
+
+  **After:**
 
   ```js
   let target = workflow.targets.tokens[0] ?? null;
   ```
 
+  **Why:** Lines 13-14 read `target.center`, which a TokenDocument doesn't have, so the portal is placed at NaN.
 
-#### Work only with `.document` (56)
+  The portal is drawn at the target's `center`, so take the canvas token with `.tokens`.
 
-- `scripts/automations/3rdPartyClassFeatures/savant/calculatedFlourish.js:12`<br>`let target = workflow.targets.first();`
-- `scripts/automations/3rdPartyClassFeatures/witch/witchesHex.js:45`<br>`let targets = Array.from(workflow.saves).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(val`
-- `scripts/automations/3rdPartyClassFeatures/wizard/chronurgist/chronalShift.js:43`<br>`let enemyTargets = Array.from(workflow.saves).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSe`
-- `scripts/automations/3rdPartyClassFeatures/wizard/chronurgist/chronalShift.js:44`<br>`let allyTargets = Array.from(workflow.failedSaves).filter(t => t.document.disposition === validTokenPrimary.document.disposition && MidiQOL.`
-- `scripts/automations/3rdPartyClassFeatures/wizard/chronurgist/chronalShift.js:176`<br>`let workflowTarget = enemyTokenUuid ? Array.from(workflow.saves).find(t => t.document.uuid === targetUuid) : Array.from(workflow.failedSaves`
-- `scripts/automations/3rdPartySpells/drafynsBaneOfExcellence.js:113`<br>`for(const target of workflow.failedSaves) {`
-- `scripts/automations/3rdPartySpells/drafynsBaneOfExcellence.js:138`<br>`for(const target of [...workflow.saves]) {`
-- `scripts/automations/3rdPartySpells/powerWordRebound.js:8`<br>`let target = workflow.targets.first();`
-- `scripts/automations/3rdPartySpells/stormMote.js:20`<br>`${Array.from(workflow.targets).map(target => ``
-- `scripts/automations/3rdPartySpells/stormMote.js:190`<br>`if(workflow.targets.first()?.document.uuid !== effectOriginActorUuid) return;`
-- `scripts/automations/classFeatures/artificer/flashOfGenius.js:22`<br>`let targets = workflow ? Array.from(workflow.targets).filter(t => t.document.disposition === validTokenPrimary.document.disposition) : [init`
-- `scripts/automations/classFeatures/bard/collegeOfTragedy/poetryInMisery.js:10`<br>`.map(([uuid]) => [...(workflow.targets ?? [])].find(token => token.document?.uuid === uuid) ?? fromUuidSync(uuid)?.object).filter(token => t`
-- `scripts/automations/classFeatures/fighter/arcaneArcher/arcaneShot.js:28`<br>`if(activity) await MidiQOL.completeActivityUse(activity.uuid, {midiOptions: {targetUuids: [workflow.hitTargets.first().document.uuid], ignor`
-- `scripts/automations/classFeatures/fighter/arcaneArcher/graspingArrow.js:3`<br>`let target = workflow.targets.first();`
-- `scripts/automations/classFeatures/fighter/battleMaster/riposte.js:12`<br>`let target = workflow.targets.first();`
-- `scripts/automations/classFeatures/fighter/indomitable.js:20`<br>`let targetUuids = Array.from(workflow.failedSaves).filter(t => t.document.uuid === validTokenPrimary.document.uuid).map(t => t.document.uuid`
-- `scripts/automations/classFeatures/interception.js:8`<br>`let target = workflow.hitTargets.first();`
-- `scripts/automations/classFeatures/protection.js:8`<br>`let target = workflow.targets.first();`
-- `scripts/automations/classFeatures/sorcerer/clockworkSoul/restoreBalance.js:65`<br>`let targetAllies = Array.from(workflow.targets).filter(t => t.document.disposition === validTokenPrimary.document.disposition && MidiQOL.can`
-- `scripts/automations/classFeatures/sorcerer/clockworkSoul/restoreBalance.js:66`<br>`let targetEnemies = Array.from(workflow.targets).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.ca`
-- `scripts/automations/classFeatures/warlock/greatOldOne/entropicWard.js:133`<br>`if(effectData && effectDataTarget === workflow.targets.first().document.uuid) await effectData.delete();`
-- `scripts/automations/classFeatures/warlock/hexblade/armorOfHexes.js:4`<br>`let target = [...workflow.targets].find(t => t.document.uuid === targetUuid && t.actor.uuid === actor.uuid);`
-- `scripts/automations/genericFeatures/mageSlayer.js:18`<br>`let target = Array.from(workflow.targets).filter(t => t.document.uuid === validTokenPrimary.document.uuid);`
-- `scripts/automations/genericFeatures/sentinel.js:8`<br>`let target = workflow.targets.first();`
-- `scripts/automations/homebrewFeatures/wound.js:7`<br>`let targets = Array.from(workflow?.hitTargets ?? []);`
-- `scripts/automations/items/staffOfTheRootedHills.js:5`<br>`let target = workflow.hitTargets.first();`
-- `scripts/automations/items/staffOfWithering.js:37`<br>`let result = await game.gps.queryDialog("process3rdPartyReactionDialog", browserUser, {dialogTitle:dialogTitlePrimary,dialogContent,dialogId`
-- `scripts/automations/items/staffOfWithering.js:45`<br>`let target = workflow.hitTargets.first();`
-- `scripts/automations/monsterFeatures/burstOfIngenuity.js:20`<br>`let targets = Array.from(workflow.targets).filter(t => {`
-- `scripts/automations/spells/command.js:7`<br>`focusTokenUuid: workflow.failedSaves.size === 1 ? workflow.failedSaves.first().document.uuid : false,`
-- `scripts/automations/spells/dissonantWhispers.js:3`<br>`const targets = workflow.hitTargets;`
-- `scripts/automations/spells/enemiesAbound.js:3`<br>`const targets = workflow.failedSaves;`
-- `scripts/automations/spells/enervation.js:140`<br>`const targets = Array.from(workflow.failedSaves ?? []).filter(target => target.actor);`
-- `scripts/automations/spells/entangle.js:5`<br>`const targets = Array.from(workflow.failedSaves);`
-- `scripts/automations/spells/fizbansPlatinumShield.js:108`<br>`let targets = workflow.targets;`
-- `scripts/automations/spells/holyAura.js:10`<br>`const recipients = Array.from(workflow.targets, target => target.document.uuid);`
-- `scripts/automations/spells/infestation.js:4`<br>`let targets = workflow.failedSaves;`
-- `scripts/automations/spells/powerWordHeal.js:3`<br>`const targets = workflow.targets;`
-- `scripts/automations/spells/silveryBarbs.js:49`<br>`let targets = Array.from(workflow.saves).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(val`
-- `scripts/automations/spells/silveryBarbs.js:226`<br>`const workflowTarget = Array.from(workflow.saves).find(t => t.document.uuid === enemyTokenUuid);`
-- `scripts/automations/spells/viciousMockery.js:3`<br>`const targets = workflow.targets;`
-- `scripts/automations/spells/viciousMockery.js:19`<br>`const targets = workflow.failedSaves;`
-- `scripts/automations2024/classFeatures/fighter/indomitable2024.js:20`<br>`let targetUuids = Array.from(workflow.failedSaves).filter(t => t.document.uuid === validTokenPrimary.document.uuid).map(t => t.document.uuid`
-- `scripts/automations2024/genericFeatures/mageSlayer2024.js:17`<br>`let targetUuids = Array.from(workflow.failedSaves).filter(t => t.document.uuid === validTokenPrimary.document.uuid).map(t => t.document.uuid`
-- `scripts/automations2024/genericFeatures/sentinel2024.js:8`<br>`let target = workflow.targets.first();`
-- `scripts/automations2024/genericFeatures/shieldMaster2024.js:16`<br>`let target = workflow.hitTargets.first();`
-- `scripts/automations2024/spells/command2024.js:7`<br>`focusTokenUuid: workflow.failedSaves.size === 1 ? workflow.failedSaves.first().document.uuid : false,`
-- `scripts/automations2024/spells/dissonantWhispers2024.js:3`<br>`const targets = workflow.hitTargets;`
-- `scripts/automations2024/spells/entangle2024.js:5`<br>`const targets = Array.from(workflow.failedSaves);`
-- `scripts/automations2024/spells/powerWordHeal2024.js:3`<br>`const targets = workflow.targets;`
-- `scripts/automations2024/spells/powerWordStun2024.js:3`<br>`const targets = workflow.targets;`
-- `scripts/utils/attackOutcomeUtils.js:56`<br>`for(const target of workflow.targets) {`
-- `scripts/utils/hooks.js:123`<br>`const hasDrafynsBaneOfExcellence = Array.from(workflow.saves).some(t => t.document.actor.appliedEffects.some(e => e.flags["gambits-premades"`
-- `scripts/utils/rulesReviewUtils.js:43`<br>`return [...workflow.hitTargets].find(target => workflow.damageList?.some(damage =>`
-- `scripts/utils/rulesReviewUtils.js:83`<br>`const target = workflow.targets.first();`
-- `scripts/utils/saveUtils.js:3`<br>`token = Array.from(workflow.targets ?? []).find(t => t.document.uuid === uuid) ?? token?.object ?? token;`
+
+#### Work only with `.document` (55)
+
+In the After code a set is read through `.documents` or `.uuids` where that is all the code needs. Where the code also uses the set itself (`size`, `has`, `add`), the set is kept and only the member reads change. midi's `canSee`, `computeDistance`, `moveTokenAwayFromPoint` and `DamageOnlyWorkflow`, and Sequencer's `atLocation`, `attachTo`, `stretchTo`, `mask` and `copySprite`, accept a TokenDocument.
+
+- `scripts/automations/3rdPartyClassFeatures/savant/calculatedFlourish.js:12`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 20
+  if (workflow.hitDisplayData?.[target.document.uuid]?.isHit ?? game.gps.attackHits(workflow, target)) {
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 20
+  if (workflow.hitDisplayData?.[target.uuid]?.isHit ?? game.gps.attackHits(workflow, target)) {
+  ```
+
+- `scripts/automations/3rdPartyClassFeatures/witch/witchesHex.js:45`
+
+  **Before:**
+
+  ```js
+  let targets = Array.from(workflow.saves).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // lines 47-48
+  const targetUuids = targets.map(t => t.document.uuid);
+  const targetNames = targets.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.saves.documents.filter(t => t.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // lines 47-48
+  const targetUuids = targets.map(t => t.uuid);
+  const targetNames = targets.map(t => t.name);
+  ```
+
+- `scripts/automations/3rdPartyClassFeatures/wizard/chronurgist/chronalShift.js:43`
+
+  **Before:**
+
+  ```js
+  let enemyTargets = Array.from(workflow.saves).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && MidiQOL.computeDistance(validTokenPrimary, t, {wallsBlock: true, includeCover: true}) <= 30);
+  // lines 48-49
+  const enemyTargetUuids = enemyTargets.map(t => t.document.uuid);
+  const enemyTargetNames = enemyTargets.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let enemyTargets = workflow.saves.documents.filter(t => t.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && MidiQOL.computeDistance(validTokenPrimary, t, {wallsBlock: true, includeCover: true}) <= 30);
+  // lines 48-49
+  const enemyTargetUuids = enemyTargets.map(t => t.uuid);
+  const enemyTargetNames = enemyTargets.map(t => t.name);
+  ```
+
+- `scripts/automations/3rdPartyClassFeatures/wizard/chronurgist/chronalShift.js:44`
+
+  **Before:**
+
+  ```js
+  let allyTargets = Array.from(workflow.failedSaves).filter(t => t.document.disposition === validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && MidiQOL.computeDistance(validTokenPrimary, t, {wallsBlock: true, includeCover: true}) <= 30);
+  // lines 50-51
+  const allyTargetUuids = allyTargets.map(t => t.document.uuid);
+  const allyTargetNames = allyTargets.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let allyTargets = workflow.failedSaves.documents.filter(t => t.disposition === validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && MidiQOL.computeDistance(validTokenPrimary, t, {wallsBlock: true, includeCover: true}) <= 30);
+  // lines 50-51
+  const allyTargetUuids = allyTargets.map(t => t.uuid);
+  const allyTargetNames = allyTargets.map(t => t.name);
+  ```
+
+- `scripts/automations/3rdPartyClassFeatures/wizard/chronurgist/chronalShift.js:176`
+
+  **Before:**
+
+  ```js
+  let workflowTarget = enemyTokenUuid ? Array.from(workflow.saves).find(t => t.document.uuid === targetUuid) : Array.from(workflow.failedSaves).find(t => t.document.uuid === targetUuid);
+  // line 181
+  if(source && source === "user") reroll = await game.gps.queryUser("gpsActivityUse", browserUser, {itemUuid: chosenItem.uuid, identifier: "syntheticSave", targetUuid: workflowTarget.document.uuid});
+  ```
+
+  **After:**
+
+  ```js
+  let workflowTarget = enemyTokenUuid ? workflow.saves.documents.find(t => t.uuid === targetUuid) : workflow.failedSaves.documents.find(t => t.uuid === targetUuid);
+  // line 181
+  if(source && source === "user") reroll = await game.gps.queryUser("gpsActivityUse", browserUser, {itemUuid: chosenItem.uuid, identifier: "syntheticSave", targetUuid: workflowTarget.uuid});
+  ```
+
+  The same `workflowTarget.document.uuid` on line 182.
+
+- `scripts/automations/3rdPartySpells/drafynsBaneOfExcellence.js:113`
+
+  **Before:**
+
+  ```js
+  for(const target of workflow.failedSaves) {
+  // line 117
+  effectUuid: effect.uuid, itemUuid: item.uuid, tokenUuid: target.document.uuid, activation: workflow.id
+  ```
+
+  **After:**
+
+  ```js
+  for(const target of workflow.failedSaves.documents) {
+  // line 117
+  effectUuid: effect.uuid, itemUuid: item.uuid, tokenUuid: target.uuid, activation: workflow.id
+  ```
+
+- `scripts/automations/3rdPartySpells/drafynsBaneOfExcellence.js:138`
+
+  **Before:**
+
+  ```js
+  for(const target of [...workflow.saves]) {
+  const roll = workflow.tokenSaves?.[target.document.uuid];
+  // line 145
+  effectUuid: effect.uuid, activation: state.activation, eventId: `${workflow.id}:save:${target.document.uuid}`
+  ```
+
+  **After:**
+
+  ```js
+  for(const target of workflow.saves.documents) {
+  const roll = workflow.tokenSaves?.[target.uuid];
+  // line 145
+  effectUuid: effect.uuid, activation: state.activation, eventId: `${workflow.id}:save:${target.uuid}`
+  ```
+
+- `scripts/automations/3rdPartySpells/powerWordRebound.js:8`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 58
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: validTokenPrimary.document.uuid, focusTokenUuid: target.document.uuid,source: "user",type: "multiDialog", browserUser: browserUser, notificationId: notificationMessage._id };
+  // line 78
+  targetUuids: [target.document.uuid]
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 58
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: validTokenPrimary.document.uuid, focusTokenUuid: target.uuid,source: "user",type: "multiDialog", browserUser: browserUser, notificationId: notificationMessage._id };
+  // line 78
+  targetUuids: [target.uuid]
+  ```
+
+  The same `focusTokenUuid: target.document.uuid` on lines 60 and 64.
+
+- `scripts/automations/3rdPartySpells/stormMote.js:20`
+
+  **Before:**
+
+  ```js
+  ${Array.from(workflow.targets).map(target => `
+  <div data-gps-token-uuid="${target.document.uuid}" style="margin-bottom: 10px; display: flex; align-items: center;">
+  ```
+
+  **After:**
+
+  ```js
+  ${workflow.targets.documents.map(target => `
+  <div data-gps-token-uuid="${target.uuid}" style="margin-bottom: 10px; display: flex; align-items: center;">
+  ```
+
+- `scripts/automations/3rdPartySpells/stormMote.js:190`
+
+  **Before:**
+
+  ```js
+  if(workflow.targets.first()?.document.uuid !== effectOriginActorUuid) return;
+  ```
+
+  **After:**
+
+  ```js
+  if(workflow.targets.documents[0]?.uuid !== effectOriginActorUuid) return;
+  ```
+
+- `scripts/automations/classFeatures/bard/collegeOfTragedy/poetryInMisery.js:10`
+
+  **Before:**
+
+  ```js
+  .map(([uuid]) => [...(workflow.targets ?? [])].find(token => token.document?.uuid === uuid) ?? fromUuidSync(uuid)?.object).filter(token => token?.actor)
+  ```
+
+  **After:**
+
+  ```js
+  .map(([uuid]) => fromUuidSync(uuid)?.object).filter(token => token?.actor)
+  ```
+
+  **Why:** The result goes to `findValidTokens` as `initiatingToken`, which reads `initiatingToken.document.disposition` (`scripts/utils/helpers.js:311`), so it has to be a Token. The uuid is the token's, so `fromUuidSync(uuid)?.object` gives the canvas token without searching the set.
+
+- `scripts/automations/classFeatures/fighter/arcaneArcher/arcaneShot.js:28`
+
+  **Before:**
+
+  ```js
+  if(activity) await MidiQOL.completeActivityUse(activity.uuid, {midiOptions: {targetUuids: [workflow.hitTargets.first().document.uuid], ignoreUserTargets: true, configureDialog: false,
+  ```
+
+  **After:**
+
+  ```js
+  if(activity) await MidiQOL.completeActivityUse(activity.uuid, {midiOptions: {targetUuids: [workflow.hitTargets.documents[0].uuid], ignoreUserTargets: true, configureDialog: false,
+  ```
+
+- `scripts/automations/classFeatures/fighter/arcaneArcher/graspingArrow.js:3`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 93
+  "targetUuid": target.document.uuid
+  // line 119
+  let hasItem = target.actor.items.find(i => i.flags["gambits-premades"]?.gpsUuid === "72bc5660-235c-4190-8aa2-4d23a3a592e3" && i.flags["gambits-premades"].sourceItemUuid === item.uuid && i.flags["gambits-premades"].targetUuid === (workflow?.targets?.first()?.document.uuid ?? token.document.uuid));
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 93
+  "targetUuid": target.uuid
+  // line 119
+  let hasItem = target.actor.items.find(i => i.flags["gambits-premades"]?.gpsUuid === "72bc5660-235c-4190-8aa2-4d23a3a592e3" && i.flags["gambits-premades"].sourceItemUuid === item.uuid && i.flags["gambits-premades"].targetUuid === (workflow?.targets?.documents[0]?.uuid ?? token.document.uuid));
+  ```
+
+  The same as line 119 on line 139.
+
+- `scripts/automations/classFeatures/fighter/battleMaster/riposte.js:12`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 20
+  if (workflow.hitDisplayData?.[target.document.uuid]?.isHit ?? game.gps.attackHits(workflow, target)) {
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 20
+  if (workflow.hitDisplayData?.[target.uuid]?.isHit ?? game.gps.attackHits(workflow, target)) {
+  ```
+
+- `scripts/automations/classFeatures/fighter/indomitable.js:20`
+
+  **Before:**
+
+  ```js
+  let targetUuids = Array.from(workflow.failedSaves).filter(t => t.document.uuid === validTokenPrimary.document.uuid).map(t => t.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  let targetUuids = workflow.failedSaves.uuids.filter(uuid => uuid === validTokenPrimary.document.uuid);
+  ```
+
+- `scripts/automations/classFeatures/interception.js:8`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  // line 20
+  if (target.document.uuid === validTokenPrimary.document.uuid) continue;
+  // line 70
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: validTokenPrimary.document.uuid, focusTokenUuid: target.document.uuid,source: "user",type: "multiDialog", browserUser: browserUser, notificationId: notificationMessage._id };
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  // line 20
+  if (target.uuid === validTokenPrimary.document.uuid) continue;
+  // line 70
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: validTokenPrimary.document.uuid, focusTokenUuid: target.uuid,source: "user",type: "multiDialog", browserUser: browserUser, notificationId: notificationMessage._id };
+  ```
+
+  The same `focusTokenUuid: target.document.uuid` on lines 72 and 76.
+
+- `scripts/automations/classFeatures/protection.js:8`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 28
+  if (target.document.uuid === validTokenPrimary.document.uuid) continue;
+  // line 58
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: validTokenPrimary.document.uuid, focusTokenUuid: target.document.uuid,source: "user",type: "multiDialog", browserUser: browserUser, notificationId: notificationMessage._id };
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 28
+  if (target.uuid === validTokenPrimary.document.uuid) continue;
+  // line 58
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: validTokenPrimary.document.uuid, focusTokenUuid: target.uuid,source: "user",type: "multiDialog", browserUser: browserUser, notificationId: notificationMessage._id };
+  ```
+
+  The same `focusTokenUuid: target.document.uuid` on lines 60 and 64.
+
+- `scripts/automations/classFeatures/sorcerer/clockworkSoul/restoreBalance.js:65`
+
+  **Before:**
+
+  ```js
+  let targetAllies = Array.from(workflow.targets).filter(t => t.document.disposition === validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // line 69
+  targetAllies = targetAllies.filter(t => game.gps.reactionCanChangeOutcome(workflow, {type: "save", desired: "success", target: t}) && tokenSaves[t.document.uuid]?.formula.includes("kl") && !tokenSaves[t.document.uuid].formula.includes("kh"));
+  // lines 77-78
+  const targetAllyUuids = targetAllies.map(t => t.document.uuid);
+  const targetAllyNames = targetAllies.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let targetAllies = workflow.targets.documents.filter(t => t.disposition === validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // line 69
+  targetAllies = targetAllies.filter(t => game.gps.reactionCanChangeOutcome(workflow, {type: "save", desired: "success", target: t}) && tokenSaves[t.uuid]?.formula.includes("kl") && !tokenSaves[t.uuid].formula.includes("kh"));
+  // lines 77-78
+  const targetAllyUuids = targetAllies.map(t => t.uuid);
+  const targetAllyNames = targetAllies.map(t => t.name);
+  ```
+
+- `scripts/automations/classFeatures/sorcerer/clockworkSoul/restoreBalance.js:66`
+
+  **Before:**
+
+  ```js
+  let targetEnemies = Array.from(workflow.targets).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // line 70
+  targetEnemies = targetEnemies.filter(t => game.gps.reactionCanChangeOutcome(workflow, {type: "save", desired: "failure", target: t}) && tokenSaves[t.document.uuid]?.formula.includes("kh") && !tokenSaves[t.document.uuid].formula.includes("kl"));
+  // lines 79-80
+  const targetEnemyUuids = targetEnemies.map(t => t.document.uuid);
+  const targetEnemyNames = targetEnemies.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let targetEnemies = workflow.targets.documents.filter(t => t.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // line 70
+  targetEnemies = targetEnemies.filter(t => game.gps.reactionCanChangeOutcome(workflow, {type: "save", desired: "failure", target: t}) && tokenSaves[t.uuid]?.formula.includes("kh") && !tokenSaves[t.uuid].formula.includes("kl"));
+  // lines 79-80
+  const targetEnemyUuids = targetEnemies.map(t => t.uuid);
+  const targetEnemyNames = targetEnemies.map(t => t.name);
+  ```
+
+- `scripts/automations/classFeatures/warlock/greatOldOne/entropicWard.js:133`
+
+  **Before:**
+
+  ```js
+  if(effectData && effectDataTarget === workflow.targets.first().document.uuid) await effectData.delete();
+  ```
+
+  **After:**
+
+  ```js
+  if(effectData && effectDataTarget === workflow.targets.documents[0].uuid) await effectData.delete();
+  ```
+
+- `scripts/automations/classFeatures/warlock/hexblade/armorOfHexes.js:4`
+
+  **Before:**
+
+  ```js
+  let target = [...workflow.targets].find(t => t.document.uuid === targetUuid && t.actor.uuid === actor.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents.find(t => t.uuid === targetUuid && t.actor.uuid === actor.uuid);
+  ```
+
+- `scripts/automations/genericFeatures/mageSlayer.js:18`
+
+  **Before:**
+
+  ```js
+  let target = Array.from(workflow.targets).filter(t => t.document.uuid === validTokenPrimary.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents.filter(t => t.uuid === validTokenPrimary.document.uuid);
+  ```
+
+- `scripts/automations/genericFeatures/sentinel.js:8`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 16
+  if (target.document.uuid === validTokenPrimary.document.uuid || workflow.token.document.disposition === target.document.disposition) continue;
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 16
+  if (target.uuid === validTokenPrimary.document.uuid || workflow.token.document.disposition === target.disposition) continue;
+  ```
+
+- `scripts/automations/homebrewFeatures/wound.js:7`
+
+  **Before:**
+
+  ```js
+  let targets = Array.from(workflow?.hitTargets ?? []);
+  const targetUuids = targets.map(t => t.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  const targetUuids = workflow?.hitTargets?.uuids ?? [];
+  ```
+
+  `targets` is not used again.
+
+- `scripts/automations/items/staffOfTheRootedHills.js:5`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  // line 7
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.document.uuid});
+  // line 12
+  const hasEffectApplied = target.document.hasStatusEffect("restrained");
+  // line 14
+  await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.document.uuid}`, status: "restrained", active: true });
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  // line 7
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.uuid});
+  // line 12
+  const hasEffectApplied = target.hasStatusEffect("restrained");
+  // line 14
+  await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.uuid}`, status: "restrained", active: true });
+  ```
+
+- `scripts/automations/items/staffOfWithering.js:37`
+
+  **Before:**
+
+  ```js
+  let result = await game.gps.queryDialog("process3rdPartyReactionDialog", browserUser, {dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft: 30,validTokenPrimaryUuid: token.document.uuid, focusTokenUuid: workflow.hitTargets.first().document.uuid,source:gmUser === browserUser ? "gm" : "user",type:"singleDialog"});
+  ```
+
+  **After:**
+
+  ```js
+  let result = await game.gps.queryDialog("process3rdPartyReactionDialog", browserUser, {dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft: 30,validTokenPrimaryUuid: token.document.uuid, focusTokenUuid: workflow.hitTargets.documents[0].uuid,source:gmUser === browserUser ? "gm" : "user",type:"singleDialog"});
+  ```
+
+- `scripts/automations/items/staffOfWithering.js:45`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  // line 48
+  if(source && source === "user") saveResult = await game.gps.queryUser("gpsActivityUse", browserUser, {itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.document.uuid});
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  // line 48
+  if(source && source === "user") saveResult = await game.gps.queryUser("gpsActivityUse", browserUser, {itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.uuid});
+  ```
+
+  The same `targetUuid: target.document.uuid` on line 49.
+
+- `scripts/automations/monsterFeatures/burstOfIngenuity.js:20`
+
+  **Before:**
+
+  ```js
+  let targets = Array.from(workflow.targets).filter(t => {
+  // line 22
+  if(t.document.disposition !== validTokenPrimary.document.disposition || !workflow.tokenSaves?.[t.document.uuid]) return false;
+  // lines 29-30
+  const targetUuids = targets.map(t => t.document.uuid);
+  const targetNames = targets.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.targets.documents.filter(t => {
+  // line 22
+  if(t.disposition !== validTokenPrimary.document.disposition || !workflow.tokenSaves?.[t.uuid]) return false;
+  // lines 29-30
+  const targetUuids = targets.map(t => t.uuid);
+  const targetNames = targets.map(t => t.name);
+  ```
+
+- `scripts/automations/spells/command.js:7`
+
+  **Before:**
+
+  ```js
+  focusTokenUuid: workflow.failedSaves.size === 1 ? workflow.failedSaves.first().document.uuid : false,
+  ```
+
+  **After:**
+
+  ```js
+  focusTokenUuid: workflow.failedSaves.size === 1 ? workflow.failedSaves.documents[0].uuid : false,
+  ```
+
+- `scripts/automations/spells/dissonantWhispers.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.hitTargets;
+  // line 9
+  const hasDeafened = target.document.hasStatusEffect("deafened");
+  // line 64
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.document.uuid});
+  // line 69
+  await game.gps.queryGM("moveTokenByOriginPoint", {originX: token.center.x, originY: token.center.y, targetUuid: target.document.uuid, distance: targetMovementSpeed });
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents;
+  // line 9
+  const hasDeafened = target.hasStatusEffect("deafened");
+  // line 64
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.uuid});
+  // line 69
+  await game.gps.queryGM("moveTokenByOriginPoint", {originX: token.center.x, originY: token.center.y, targetUuid: target.uuid, distance: targetMovementSpeed });
+  ```
+
+- `scripts/automations/spells/enemiesAbound.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.failedSaves;
+  // lines 19-20
+  await MidiQOL.socket().executeAsGM('_gmSetFlag', { actorUuid : target.actor.uuid, base : 'gambits-premades', key : 'enemiesAboundDisposition', value : target.document.disposition });
+  await game.gps.queryGM("gmUpdateDisposition", {tokenUuid: `${target.document.uuid}`, disposition: 0 });
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.failedSaves.documents;
+  // lines 19-20
+  await MidiQOL.socket().executeAsGM('_gmSetFlag', { actorUuid : target.actor.uuid, base : 'gambits-premades', key : 'enemiesAboundDisposition', value : target.disposition });
+  await game.gps.queryGM("gmUpdateDisposition", {tokenUuid: `${target.uuid}`, disposition: 0 });
+  ```
+
+- `scripts/automations/spells/enervation.js:140`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.failedSaves ?? []).filter(target => target.actor);
+  // line 152
+  casterTokenUuid: token.document.uuid, targetUuids: targets.map(target => target.document.uuid),
+  // line 176
+  "gambits-premades": {enervation: {role: "target", castUuid: concentration.uuid, casterEffectUuid: effect.uuid, targetTokenUuid: target.document.uuid}}
+  // line 133, in startBeam(state, caster, target), called with these targets on line 181
+  await new Sequence().effect().file(file).persist().name(beamName(state.castUuid, target.document.uuid))
+  ```
+
+  **After:**
+
+  ```js
+  const targets = (workflow.failedSaves?.documents ?? []).filter(target => target.actor);
+  // line 152
+  casterTokenUuid: token.document.uuid, targetUuids: targets.map(target => target.uuid),
+  // line 176
+  "gambits-premades": {enervation: {role: "target", castUuid: concentration.uuid, casterEffectUuid: effect.uuid, targetTokenUuid: target.uuid}}
+  // line 133
+  await new Sequence().effect().file(file).persist().name(beamName(state.castUuid, target.uuid))
+  ```
+
+- `scripts/automations/spells/entangle.js:5`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.failedSaves);
+  // line 11
+  await game.gps.queryGM("setRegionStatus", {tokenUuid: target.document.uuid, regionUuid: template.uuid, active: true });
+  // scripts/animations/entangle.js:167, given these targets on line 15
+  .name(`${target.document.id}Entangle`)
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.failedSaves.documents;
+  // line 11
+  await game.gps.queryGM("setRegionStatus", {tokenUuid: target.uuid, regionUuid: template.uuid, active: true });
+  // scripts/animations/entangle.js:167
+  .name(`${target.id}Entangle`)
+  ```
+
+- `scripts/automations/spells/fizbansPlatinumShield.js:108`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.targets;
+  // line 160
+  "fizbansPlatShieldTarget": target.document.uuid,
+  // line 172
+  .name(`${target.document.id}.FizbansPlatinumShield`)
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.targets.documents;
+  // line 160
+  "fizbansPlatShieldTarget": target.uuid,
+  // line 172
+  .name(`${target.id}.FizbansPlatinumShield`)
+  ```
+
+- `scripts/automations/spells/holyAura.js:10`
+
+  **Before:**
+
+  ```js
+  const recipients = Array.from(workflow.targets, target => target.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  const recipients = workflow.targets.uuids;
+  ```
+
+- `scripts/automations/spells/infestation.js:4`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.failedSaves;
+  // line 12
+  await game.gps.queryUser("moveTokenByCardinal", gmUser, {targetUuid: target.document.uuid, distance: walkSpeedFeet, direction: directionContent });
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.failedSaves.documents;
+  // line 12
+  await game.gps.queryUser("moveTokenByCardinal", gmUser, {targetUuid: target.uuid, distance: walkSpeedFeet, direction: directionContent });
+  ```
+
+- `scripts/automations/spells/powerWordHeal.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.targets;
+  // lines 12-13
+  let isCharmed = target.document.hasStatusEffect("charmed");
+  if(isCharmed) await game.gps.queryUser("gmToggleStatus", gmUser, {tokenUuid: `${target.document.uuid}`, status: "charmed", active: false });
+  // line 69
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: token.document.uuid, focusTokenUuid: target.document.uuid,source: "user",type: "multiDialog", browserUser: browserUser };
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents;
+  // lines 12-13
+  let isCharmed = target.hasStatusEffect("charmed");
+  if(isCharmed) await game.gps.queryUser("gmToggleStatus", gmUser, {tokenUuid: `${target.uuid}`, status: "charmed", active: false });
+  // line 69
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: token.document.uuid, focusTokenUuid: target.uuid,source: "user",type: "multiDialog", browserUser: browserUser };
+  ```
+
+  The same `target.document.hasStatusEffect(…)` on lines 14, 16, 18 and 36, and `target.document.uuid` on lines 15, 17, 19, 71, 75 and 84. Line 8 deletes from `workflow.targets` inside the loop, which is safe over the `.documents` array.
+
+- `scripts/automations/spells/silveryBarbs.js:49`
+
+  **Before:**
+
+  ```js
+  let targets = Array.from(workflow.saves).filter(t => t.document.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // lines 56-57
+  const targetUuids = targets.map(t => t.document.uuid);
+  const targetNames = targets.map(t => t.document.name);
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.saves.documents.filter(t => t.disposition !== validTokenPrimary.document.disposition && MidiQOL.canSee(validTokenPrimary, t) && game.gps.withinRange(validTokenPrimary, t, 60));
+  // lines 56-57
+  const targetUuids = targets.map(t => t.uuid);
+  const targetNames = targets.map(t => t.name);
+  ```
+
+- `scripts/automations/spells/silveryBarbs.js:226`
+
+  **Before:**
+
+  ```js
+  const workflowTarget = Array.from(workflow.saves).find(t => t.document.uuid === enemyTokenUuid);
+  ```
+
+  **After:**
+
+  ```js
+  const workflowTarget = workflow.saves.documents.find(t => t.uuid === enemyTokenUuid);
+  ```
+
+- `scripts/automations/spells/viciousMockery.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.targets;
+  for(let target of targets) {
+  const hasEffectApplied = target.document.hasStatusEffect("deafened");
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents;
+  for(let target of targets) {
+  const hasEffectApplied = target.hasStatusEffect("deafened");
+  ```
+
+  Line 7 deletes from `workflow.targets` inside the loop, which is safe over the `.documents` array.
+
+- `scripts/automations/spells/viciousMockery.js:19`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.failedSaves;
+  // line 24
+  const targetUuid = target.document.uuid;
+  // line 137
+  .atLocation(target, {offset: {x: -0.25*target.document.width, y:-0.3*target.document.width}, randomOffset: 0.1, gridUnits: true})
+  // line 200
+  .scaleToObject(target.document.texture.scaleX)
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.failedSaves;
+  // line 24
+  const targetUuid = target.uuid;
+  // line 137
+  .atLocation(target, {offset: {x: -0.25*target.width, y:-0.3*target.width}, randomOffset: 0.1, gridUnits: true})
+  // line 200
+  .scaleToObject(target.texture.scaleX)
+  ```
+
+  The listed line stays (line 20 reads `targets.size`); iterating the set gives TokenDocuments. The same `target.document.width` on lines 152, 164, 189, 208 and 217. Line 153 in the same loop needs the canvas token: see the list added 2026-11-15 below.
+
+- `scripts/automations2024/classFeatures/fighter/indomitable2024.js:20`
+
+  **Before:**
+
+  ```js
+  let targetUuids = Array.from(workflow.failedSaves).filter(t => t.document.uuid === validTokenPrimary.document.uuid).map(t => t.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  let targetUuids = workflow.failedSaves.uuids.filter(uuid => uuid === validTokenPrimary.document.uuid);
+  ```
+
+- `scripts/automations2024/genericFeatures/mageSlayer2024.js:17`
+
+  **Before:**
+
+  ```js
+  let targetUuids = Array.from(workflow.failedSaves).filter(t => t.document.uuid === validTokenPrimary.document.uuid).map(t => t.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  let targetUuids = workflow.failedSaves.uuids.filter(uuid => uuid === validTokenPrimary.document.uuid);
+  ```
+
+- `scripts/automations2024/genericFeatures/sentinel2024.js:8`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  // line 17
+  if (target.document.uuid === validTokenPrimary.document.uuid || workflow.token.document.disposition === target.document.disposition) continue;
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  // line 17
+  if (target.uuid === validTokenPrimary.document.uuid || workflow.token.document.disposition === target.disposition) continue;
+  ```
+
+- `scripts/automations2024/genericFeatures/shieldMaster2024.js:16`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  // line 95
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: token.document.uuid, focusTokenUuid: target.document.uuid,source: "user",type: "multiDialog", browserUser: browserUser };
+  // line 113
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.document.uuid});
+  // line 116
+  if(abilityCheck === "prone") await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.document.uuid}`, status: "prone", active: true });
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  // line 95
+  let userDialogArgs = { dialogTitle:dialogTitlePrimary,dialogContent,dialogId,initialTimeLeft,validTokenPrimaryUuid: token.document.uuid, focusTokenUuid: target.uuid,source: "user",type: "multiDialog", browserUser: browserUser };
+  // line 113
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.uuid});
+  // line 116
+  if(abilityCheck === "prone") await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.uuid}`, status: "prone", active: true });
+  ```
+
+  The same `focusTokenUuid: target.document.uuid` on lines 97 and 101.
+
+- `scripts/automations2024/spells/command2024.js:7`
+
+  **Before:**
+
+  ```js
+  focusTokenUuid: workflow.failedSaves.size === 1 ? workflow.failedSaves.first().document.uuid : false,
+  ```
+
+  **After:**
+
+  ```js
+  focusTokenUuid: workflow.failedSaves.size === 1 ? workflow.failedSaves.documents[0].uuid : false,
+  ```
+
+- `scripts/automations2024/spells/dissonantWhispers2024.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.hitTargets;
+  // line 37
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.document.uuid});
+  // line 42
+  await game.gps.queryGM("moveTokenByOriginPoint", {originX: token.center.x, originY: token.center.y, targetUuid: target.document.uuid, distance: targetMovementSpeed });
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.hitTargets.documents;
+  // line 37
+  const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: target.uuid});
+  // line 42
+  await game.gps.queryGM("moveTokenByOriginPoint", {originX: token.center.x, originY: token.center.y, targetUuid: target.uuid, distance: targetMovementSpeed });
+  ```
+
+- `scripts/automations2024/spells/entangle2024.js:5`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.failedSaves);
+  // line 11
+  await game.gps.queryGM("setRegionStatus", {tokenUuid: target.document.uuid, regionUuid: template.uuid, active: true });
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.failedSaves.documents;
+  // line 11
+  await game.gps.queryGM("setRegionStatus", {tokenUuid: target.uuid, regionUuid: template.uuid, active: true });
+  ```
+
+  Line 15 passes `targets` to the same animation as `spells/entangle.js` (`scripts/animations/entangle.js:167`, above).
+
+- `scripts/automations2024/spells/powerWordHeal2024.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.targets;
+  // lines 7-8
+  let isCharmed = target.document.hasStatusEffect("charmed");
+  if(isCharmed) await game.gps.queryUser("gmToggleStatus", gmUser, {tokenUuid: `${target.document.uuid}`, status: "charmed", active: false });
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents;
+  // lines 7-8
+  let isCharmed = target.hasStatusEffect("charmed");
+  if(isCharmed) await game.gps.queryUser("gmToggleStatus", gmUser, {tokenUuid: `${target.uuid}`, status: "charmed", active: false });
+  ```
+
+  The same `target.document.hasStatusEffect(…)` on lines 9, 11, 13, 15 and 33, and `target.document.uuid` on lines 10, 12, 14, 16, 66, 68, 72 and 81.
+
+- `scripts/automations2024/spells/powerWordStun2024.js:3`
+
+  **Before:**
+
+  ```js
+  const targets = workflow.targets;
+  // line 8
+  await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSaveSuccess", targetUuid: target.document.uuid});
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents;
+  // line 8
+  await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSaveSuccess", targetUuid: target.uuid});
+  ```
+
+- `scripts/utils/attackOutcomeUtils.js:56`
+
+  **Before:**
+
+  ```js
+  for(const target of workflow.targets) {
+  // line 58
+  const hit = workflow.hitDisplayData?.[target.document?.uuid ?? target.uuid];
+  ```
+
+  **After:**
+
+  ```js
+  for(const target of workflow.targets.documents) {
+  // line 58
+  const hit = workflow.hitDisplayData?.[target.uuid];
+  ```
+
+  Line 58 is one of the `x.document?.uuid ?? x.uuid` lines listed as already safe below: it warns, and keeps working when the property is removed.
+
+- `scripts/utils/hooks.js:123`
+
+  **Before:**
+
+  ```js
+  const hasDrafynsBaneOfExcellence = Array.from(workflow.saves).some(t => t.document.actor.appliedEffects.some(e => e.flags["gambits-premades"]?.gpsUuid === "e6e24759-a9d3-4993-b0f2-6328010a6520"));
+  ```
+
+  **After:**
+
+  ```js
+  const hasDrafynsBaneOfExcellence = workflow.saves.documents.some(t => t.actor.appliedEffects.some(e => e.flags["gambits-premades"]?.gpsUuid === "e6e24759-a9d3-4993-b0f2-6328010a6520"));
+  ```
+
+- `scripts/utils/rulesReviewUtils.js:43`
+
+  **Before:**
+
+  ```js
+  return [...workflow.hitTargets].find(target => workflow.damageList?.some(damage =>
+  (damage.tokenUuid === target.document.uuid || damage.actorUuid === target.actor.uuid)
+  ```
+
+  **After:**
+
+  ```js
+  return workflow.hitTargets.documents.find(target => workflow.damageList?.some(damage =>
+  (damage.tokenUuid === target.uuid || damage.actorUuid === target.actor.uuid)
+  ```
+
+- `scripts/utils/rulesReviewUtils.js:83`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first();
+  // line 92
+  await game.gps.queryGM("huntersSenseResult", {actorUuid: actor.uuid, targetUuid: target.document.uuid});
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  // line 92
+  await game.gps.queryGM("huntersSenseResult", {actorUuid: actor.uuid, targetUuid: target.uuid});
+  ```
+
+- `scripts/utils/saveUtils.js:3`
+
+  **Before:**
+
+  ```js
+  token = Array.from(workflow.targets ?? []).find(t => t.document.uuid === uuid) ?? token?.object ?? token;
+  ```
+
+  **After:**
+
+  ```js
+  token = Array.from(workflow.targets ?? []).find(t => t.uuid === uuid) ?? token?.object ?? token;
+  ```
 
 ## Items
 
@@ -126,77 +1210,793 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 #### Must change for 14.7.0: needs a Token (3)
 
-- `Billy the Club (gps-3rd-party-items !items!i1KabhUZs79I8yA4:3)`<br>`let target = workflow.failedSaves.first();`<br>**Why:** Line 5 passes the target to `spellEffect({at: target})`, whose location needs the Token's `center`.
+- `Billy the Club (gps-3rd-party-items !items!i1KabhUZs79I8yA4:3)`
 
-  **Fix:** Both animations need Tokens, so take them with `.tokens`:
+  **Before:**
+
+  ```js
+  let target = workflow.failedSaves.first();
+  // line 10
+  let target = workflow.hitTargets.first();
+  ```
+
+  **After:**
 
   ```js
   let target = workflow.failedSaves.tokens[0];
-  // ...and on line 10:
+  // line 10
   let target = workflow.hitTargets.tokens[0];
   ```
 
-- `Doom (gps-homebrew-items !items!Pl0vhabdk4fmlQ7S:12)`<br>`let targets = workflow.hitTargets;`<br>**Why:** Lines 331-333 read `target.bounds`, which a TokenDocument doesn't have, so the macro throws.
+  **Why:** Line 5 passes the target to `spellEffect({at: target})`, whose location needs the Token's `center`.
 
-  **Fix:** `target.bounds` needs Tokens, so read them with `.tokens`. Its array also makes the existing `targets?.length === 0` check work, which a Set never did:
+  Both animations need Tokens, so take them with `.tokens`.
+
+- `Doom (gps-homebrew-items !items!Pl0vhabdk4fmlQ7S:12)`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.hitTargets;
+  ```
+
+  **After:**
 
   ```js
   let targets = workflow.hitTargets.tokens;
   ```
 
-- `Gloom (gps-homebrew-items !items!koLG1fCrYEBnei0W:12)`<br>`let targets = workflow.hitTargets;`<br>**Why:** Lines 331-333 read `target.bounds`, which a TokenDocument doesn't have, so the macro throws.
+  **Why:** Lines 331-333 read `target.bounds`, which a TokenDocument doesn't have, so the macro throws.
 
-  **Fix:** `target.bounds` needs Tokens, so read them with `.tokens`. Its array also makes the existing `targets?.length === 0` check work, which a Set never did:
+  `target.bounds` needs Tokens, so read them with `.tokens`. Its array also makes the existing `targets?.length === 0` check (line 15) work, which a Set never did.
+
+- `Gloom (gps-homebrew-items !items!koLG1fCrYEBnei0W:12)`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.hitTargets;
+  ```
+
+  **After:**
 
   ```js
   let targets = workflow.hitTargets.tokens;
   ```
+
+  **Why:** Lines 331-333 read `target.bounds`, which a TokenDocument doesn't have, so the macro throws.
+
+  `target.bounds` needs Tokens, so read them with `.tokens`. Its array also makes the existing `targets?.length === 0` check (line 15) work, which a Set never did.
 
 
 #### Work only with `.document` (11)
 
-- `Dipolar Gages (gps-3rd-party-items !items!Sahgrs44C8h5pVyJ:7)`<br>`const target = offensive ? workflow.hitTargets.first() : workflow.token;`
-- `Dragon Turtle Dueling Shield (gps-homebrew-items !items!JAZN8TicVFvkYdqw:3)`<br>`let target = workflow.hitTargets.first();`
-- `Gravity Well (gps-3rd-party-spells !items!78ellXr9PfciD7JN:2)`<br>`let target = workflow.hitTargets.first();`
-- `Impetus Slasher (gps-homebrew-features !items!p0o3KOB7vBwe8CZS:3)`<br>`let target = workflow.targets.first();`
-- `Impetus Slasher (gps-homebrew-features !items!p0o3KOB7vBwe8CZS:46)`<br>`let target = workflow.hitTargets.first();`
-- `Impetus Slasher (gps-homebrew-features !items!p0o3KOB7vBwe8CZS:57)`<br>`let target = workflow.hitTargets.first();`
-- `Longsword (Corrosion) (gps-homebrew-items !items!iOWBPjnjdWj2azU4:4)`<br>`const target = workflow.targets.first();`
-- `Roksjas Husk (gps-3rd-party-items !items!xKKjOSTD32TpblEM:92)`<br>`let target = workflow.failedSaves.first();`
-- `Sacrificial Shield (gps-homebrew-items !items!cx7msQIJvDBGRPTy:25)`<br>`workflow.hitDisplayData[workflow.hitTargets.first().document.uuid].hitString = "hits";`
-- `Spirit Balm (gps-3rd-party-spells !items!7lkAfOSVCDWeZe22:2)`<br>`let targets = workflow.targets;`
-- `Whirlwind (gps-monster-features !items!kJO5DbXkL3btshGc:2)`<br>`let targets = workflow.failedSaves;`
+- `Dipolar Gages (gps-3rd-party-items !items!Sahgrs44C8h5pVyJ:7)`
+
+  **Before:**
+
+  ```js
+  const target = offensive ? workflow.hitTargets.first() : workflow.token;
+  // line 10
+  const save = await MidiQOL.completeItemUse(synthetic, {midiOptions: {targetUuids: [target.document.uuid], noOnUseMacro: true}}, {configure: false}, {});
+  // line 16
+  if(offensive) await game.gps.queryGM("gmToggleStatus", {tokenUuid: target.document.uuid, status: "prone", active: true});
+  ```
+
+  **After:**
+
+  ```js
+  const target = offensive ? workflow.hitTargets.documents[0] : workflow.tokenDocument;
+  // line 10
+  const save = await MidiQOL.completeItemUse(synthetic, {midiOptions: {targetUuids: [target.uuid], noOnUseMacro: true}}, {configure: false}, {});
+  // line 16
+  if(offensive) await game.gps.queryGM("gmToggleStatus", {tokenUuid: target.uuid, status: "prone", active: true});
+  ```
+
+  **Why:** `target` is a set member or the user's Token; the After makes it a TokenDocument either way.
+
+- `Dragon Turtle Dueling Shield (gps-homebrew-items !items!JAZN8TicVFvkYdqw:3)`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  // line 32
+  const options = { showFullCard: false, createWorkflow: true, versatile: false, configureDialog: false, targetUuids: [target.document.uuid], workflowOptions: {autoRollDamage: 'always', autoFastDamage: true} };
+  // line 38
+  await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.document.uuid}`, status: "prone", active: true });
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  // line 32
+  const options = { showFullCard: false, createWorkflow: true, versatile: false, configureDialog: false, targetUuids: [target.uuid], workflowOptions: {autoRollDamage: 'always', autoFastDamage: true} };
+  // line 38
+  await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.uuid}`, status: "prone", active: true });
+  ```
+
+- `Gravity Well (gps-3rd-party-spells !items!78ellXr9PfciD7JN:2)`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  // line 9
+  await game.gps.queryGM("moveTokenByOriginPoint", {originX: token.center.x, originY: token.center.y, targetUuid: target.document.uuid, distance: -moveDistance });
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  // line 9
+  await game.gps.queryGM("moveTokenByOriginPoint", {originX: token.center.x, originY: token.center.y, targetUuid: target.uuid, distance: -moveDistance });
+  ```
+
+- `Impetus Slasher (gps-homebrew-features !items!p0o3KOB7vBwe8CZS:3)`
+
+  **Before:**
+
+  ```js
+  let target = workflow.targets.first();
+  if(!target?.document.hasStatusEffect("frightened")) return;
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.targets.documents[0];
+  if(!target?.hasStatusEffect("frightened")) return;
+  ```
+
+- `Impetus Slasher (gps-homebrew-features !items!p0o3KOB7vBwe8CZS:46)`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  if(!target?.document.hasStatusEffect("frightened")) return;
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  if(!target?.hasStatusEffect("frightened")) return;
+  ```
+
+- `Impetus Slasher (gps-homebrew-features !items!p0o3KOB7vBwe8CZS:57)`
+
+  **Before:**
+
+  ```js
+  let target = workflow.hitTargets.first();
+  if(!target?.document.hasStatusEffect("frightened")) return;
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.hitTargets.documents[0];
+  if(!target?.hasStatusEffect("frightened")) return;
+  ```
+
+- `Longsword (Corrosion) (gps-homebrew-items !items!iOWBPjnjdWj2azU4:4)`
+
+  **Before:**
+
+  ```js
+  const target = workflow.targets.first();
+  // line 38
+  const options = { showFullCard: false, createWorkflow: true, versatile: false, configureDialog: false, targetUuids: [target.document.uuid] };
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.targets.documents[0];
+  // line 38
+  const options = { showFullCard: false, createWorkflow: true, versatile: false, configureDialog: false, targetUuids: [target.uuid] };
+  ```
+
+- `Roksjas Husk (gps-3rd-party-items !items!xKKjOSTD32TpblEM:92)`
+
+  **Before:**
+
+  ```js
+  let target = workflow.failedSaves.first();
+  // line 109
+  .spriteOffset({x:0.0*target.document.width, y:-0.28*target.document.width}, {gridUnits:true})
+  ```
+
+  **After:**
+
+  ```js
+  let target = workflow.failedSaves.documents[0];
+  // line 109
+  .spriteOffset({x:0.0*target.width, y:-0.28*target.width}, {gridUnits:true})
+  ```
+
+- `Sacrificial Shield (gps-homebrew-items !items!cx7msQIJvDBGRPTy:25)`
+
+  **Before:**
+
+  ```js
+  workflow.hitDisplayData[workflow.hitTargets.first().document.uuid].hitString = "hits";
+  ```
+
+  **After:**
+
+  ```js
+  workflow.hitDisplayData[workflow.hitTargets.documents[0].uuid].hitString = "hits";
+  ```
+
+- `Spirit Balm (gps-3rd-party-spells !items!7lkAfOSVCDWeZe22:2)`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.targets;
+  // line 20
+  if(target.document.hasStatusEffect("charmed")) {
+  // line 46
+  await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.document.uuid}`, status: "charmed", active: false });
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.targets;
+  // line 20
+  if(target.hasStatusEffect("charmed")) {
+  // line 46
+  await game.gps.queryGM("gmToggleStatus", {tokenUuid: `${target.uuid}`, status: "charmed", active: false });
+  ```
+
+  The listed line stays: lines 5-8 use the set (`targets.has(token)`, `targets.add(token)`, `targets.size`), and `has` and `add` accept a Token. The same as line 20 on line 23, and as line 46 on line 58.
+
+- `Whirlwind (gps-monster-features !items!kJO5DbXkL3btshGc:2)`
+
+  **Before:**
+
+  ```js
+  let targets = workflow.failedSaves;
+  // lines 8-9
+  await game.gps.queryGM("moveTokenByCardinal", {targetUuid: target.document.uuid, distance: 20, direction: randomDirection});
+  await game.gps.queryUser("gmToggleStatus", gmUser, {tokenUuid: `${target.document.uuid}`, status: "prone", active: true });
+  ```
+
+  **After:**
+
+  ```js
+  let targets = workflow.failedSaves;
+  // lines 8-9
+  await game.gps.queryGM("moveTokenByCardinal", {targetUuid: target.uuid, distance: 20, direction: randomDirection});
+  await game.gps.queryUser("gmToggleStatus", gmUser, {tokenUuid: `${target.uuid}`, status: "prone", active: true });
+  ```
+
+  The listed line stays (line 4 reads `targets.size`); iterating the set gives TokenDocuments.
 
 ### Must change for 14.7.0: needs a Token (added 2026-11-15)
 
-- `scripts/automations/spells/viciousMockery.js:153`<br>`.scale(0.25*target.width)`<br>**Why:** a Token's `width` is in pixels, a TokenDocument's in grid squares. Read the member from `workflow.failedSaves.tokens`.
-- `scripts/utils/animationUtils.js:532-534`, called from `scripts/automations/items/matalotok.js:5, 23` with `workflow.hitTargets`<br>`target.bounds.pad(…)`<br>**Why:** a TokenDocument has no `bounds`. Pass `workflow.hitTargets.tokens`.
-- `scripts/automations2024/spells/dimensionDoor2024.js:150` and `scripts/automations/spells/dimensionDoor.js:162`<br>`target.w`<br>**Why:** the same target as the `center` lines above.
+- `scripts/automations/spells/viciousMockery.js:153`
+
+  **Before:**
+
+  ```js
+  // line 38
+  if(!animEnabled) continue;
+  // line 153
+  .scale(0.25*target.width)
+  ```
+
+  **After:**
+
+  ```js
+  // line 38
+  if(!animEnabled || !target.object) continue;
+  // line 153
+  .scale(0.25*target.object.width)
+  ```
+
+  **Why:** a Token's `width` is in pixels, a TokenDocument's in grid squares.
+
+  `target` is a member of `workflow.failedSaves` (line 19). The loop also creates the effect for each target before line 38, so it stays over every member, and only the animation is skipped for a target with no canvas token (`target.object` is null).
+
+- `scripts/utils/animationUtils.js:532-534`, called from `scripts/automations/items/matalotok.js:5, 23` with `workflow.hitTargets`
+
+  **Before:**
+
+  ```js
+  // matalotok.js:5
+  let targets = workflow.hitTargets;
+  // matalotok.js:7
+  if (!targets || targets?.size === 0) {
+  // animationUtils.js:532
+  const targetBounds = target.bounds.pad(gridSize * (switchDistanceFt / 5 - 1 + 0.5), gridSize * (switchDistanceFt / 5 - 1 + 0.5));
+  ```
+
+  **After:**
+
+  ```js
+  // matalotok.js:5
+  let targets = workflow.hitTargets.tokens;
+  // matalotok.js:7
+  if (!targets.length) {
+  // animationUtils.js:532: unchanged, the targets are now Tokens
+  const targetBounds = target.bounds.pad(gridSize * (switchDistanceFt / 5 - 1 + 0.5), gridSize * (switchDistanceFt / 5 - 1 + 0.5));
+  ```
+
+  **Why:** a TokenDocument has no `bounds`.
+
+- `scripts/automations2024/spells/dimensionDoor2024.js:150` and `scripts/automations/spells/dimensionDoor.js:162`
+
+  **Before:**
+
+  ```js
+  // line 4
+  let target = workflow.targets.first() ?? null;
+  // line 150 (2024), line 162 (2014)
+  const tokenSize = target.w;
+  ```
+
+  **After:**
+
+  ```js
+  // line 4
+  let target = workflow.targets.tokens[0] ?? null;
+  // line 150 (2024), line 162 (2014): unchanged
+  const tokenSize = target.w;
+  ```
+
+  **Why:** the same target as the `center` lines above, so the change on line 4 covers it.
 
 ### Work only with `.document` (added 2026-11-15)
 
-- `scripts/automations/raceFeatures/furyOfTheSmall.js:144, 149, 152`<br>`target.document.uuid` (the target of `midi-qol.preTargetDamageApplication`)
-- `scripts/utils/saveUtils.js:35`<br>`entry.target?.document?.uuid !== uuid`: when the property is removed this stops filtering without an error, giving duplicate save rows.
-- `scripts/utils/rulesReviewUtils.js:92`<br>`target.document.uuid`
+- `scripts/automations/raceFeatures/furyOfTheSmall.js:144, 149, 152` (the target of `midi-qol.preTargetDamageApplication`)
 
-By pattern, across about 46 files: `member.document.uuid` / `.name` / `.id` ~100; `.hasStatusEffect(…)` ~12; `.texture` / `.width` ~10; `.disposition` ~8.
+  **Before:**
+
+  ```js
+  // line 144
+  if(seen.has(target.document.uuid)) return;
+  // line 149
+  seen.add(target.document.uuid);
+  // line 152
+  itemUuid: item.uuid, sourceUuid: workflow.token.document.uuid, targetUuid: target.document.uuid,
+  ```
+
+  **After:**
+
+  ```js
+  // line 144
+  if(seen.has(target.uuid)) return;
+  // line 149
+  seen.add(target.uuid);
+  // line 152
+  itemUuid: item.uuid, sourceUuid: workflow.token.document.uuid, targetUuid: target.uuid,
+  ```
+
+- `scripts/utils/saveUtils.js:35`
+
+  **Before:**
+
+  ```js
+  workflow.saveDisplayData = (workflow.saveDisplayData ?? []).filter(entry => entry.target?.document?.uuid !== uuid);
+  ```
+
+  **After:**
+
+  ```js
+  workflow.saveDisplayData = (workflow.saveDisplayData ?? []).filter(entry => entry.target?.uuid !== uuid);
+  ```
+
+  **Why:** when the property is removed this stops filtering without an error, giving duplicate save rows.
+
+- `scripts/utils/rulesReviewUtils.js:92`
+
+  **Before:**
+
+  ```js
+  await game.gps.queryGM("huntersSenseResult", {actorUuid: actor.uuid, targetUuid: target.document.uuid});
+  ```
+
+  **After:**
+
+  ```js
+  await game.gps.queryGM("huntersSenseResult", {actorUuid: actor.uuid, targetUuid: target.uuid});
+  ```
+
+  `target` is `workflow.targets.first()` (line 83, listed above).
+
+By pattern, across about 46 files: `member.document.uuid` / `.name` / `.id` ~100; `.hasStatusEffect(…)` ~12; `.texture` / `.width` ~10; `.disposition` ~8. One example of each:
+
+- `.uuid` / `.name` / `.id` (`scripts/automations/spells/silveryBarbs.js:56-57`, `scripts/automations/spells/fizbansPlatinumShield.js:172`)
+
+  **Before:**
+
+  ```js
+  const targetUuids = targets.map(t => t.document.uuid);
+  const targetNames = targets.map(t => t.document.name);
+  .name(`${target.document.id}.FizbansPlatinumShield`)
+  ```
+
+  **After:**
+
+  ```js
+  const targetUuids = targets.map(t => t.uuid);
+  const targetNames = targets.map(t => t.name);
+  .name(`${target.id}.FizbansPlatinumShield`)
+  ```
+
+- `.hasStatusEffect(…)` (`scripts/automations/spells/dissonantWhispers.js:9`)
+
+  **Before:**
+
+  ```js
+  const hasDeafened = target.document.hasStatusEffect("deafened");
+  ```
+
+  **After:**
+
+  ```js
+  const hasDeafened = target.hasStatusEffect("deafened");
+  ```
+
+- `.texture` / `.width` (`scripts/automations/spells/viciousMockery.js:200, 208`)
+
+  **Before:**
+
+  ```js
+  .scaleToObject(target.document.texture.scaleX)
+  .atLocation(target, {offset: {x: -0, y:-0.5*target.document.width},gridUnits: true})
+  ```
+
+  **After:**
+
+  ```js
+  .scaleToObject(target.texture.scaleX)
+  .atLocation(target, {offset: {x: -0, y:-0.5*target.width},gridUnits: true})
+  ```
+
+- `.disposition` (`scripts/automations/spells/enemiesAbound.js:19`)
+
+  **Before:**
+
+  ```js
+  await MidiQOL.socket().executeAsGM('_gmSetFlag', { actorUuid : target.actor.uuid, base : 'gambits-premades', key : 'enemiesAboundDisposition', value : target.document.disposition });
+  ```
+
+  **After:**
+
+  ```js
+  await MidiQOL.socket().executeAsGM('_gmSetFlag', { actorUuid : target.actor.uuid, base : 'gambits-premades', key : 'enemiesAboundDisposition', value : target.disposition });
+  ```
 
 Already safe when the property is removed, but warn until then (`x.document?.uuid ?? x.uuid`): `scripts/utils/attackOutcomeUtils.js:16, 27, 58`, `scripts/utils/reactionOutcomeUtils.js:56-57`, `scripts/automations/spells/lightSpell.js:10`, `scripts/automations/classFeatures/bard/collegeOfTragedy/poetryInMisery.js:10`.
-
-
-Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[0]`, or for one member `const doc = t instanceof TokenDocument ? t : t.document`.
 
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
 ### Must change
 
-- **Fury of the Small** (`scripts/automations/raceFeatures/furyOfTheSmall.js`)
+- **Fury of the Small** (`scripts/automations/raceFeatures/furyOfTheSmall.js:72-130`, `damagePlans` and `applyBonus`)
   - `:75, 113, 116` `damage.damageSelector`: gone.
   - `:111, 113, 116` write into `damageItem.damageDetails`: it is rebuilt on each read, so the writes are lost. `:112` replaces `damages` with the default and bonus parts only, dropping other-damage parts.
   - `:114` the added entry needs `potential: { multiplier: 1 }` on dnd5e 6.1.
   - Use `MidiQOL.modifyDamageBy`, or edit `calculatedDamages` / `damages` directly.
-- **Target macros read `token` without a guard.** In a target macro `token` is the target's Token, and `null` for a target with no canvas token; `tokenDocument` is always there. Use `tokenDocument` for the uuid and actor, and guard `token` where the canvas is needed: `classFeatures/warlock/greatOldOne/thoughtShield.js:4`, `spells/hellishRebuke.js:10`, `genericFeatures/giftOfTheGemDragon.js:4-7`, `flamesEmbrace.js:7`, `entropicWard.js:8`, `enemiesAbound.js:67`, `hideousLaughter.js:27`, `contagiousHealing.js:3`, `scornfulRebuke.js:6`, `stormsThunder2024.js:13`.
-- **`MidiQOL.checkRange` does not exist** (older; midi exports `checkActivityRange`): `classFeatures/wizard/schoolOfEnchantment/instinctiveCharm.js:20`, `spells/confusion.js:69`, `automations2024/spells/confusion2024.js:69`, `classFeatures/fighter/battleMaster/riposte.js:38`, `3rdPartyClassFeatures/savant/calculatedFlourish.js:38`.
+
+  **Before:**
+
+  ```js
+  function damagePlans(actor, damage, bonus) {
+      const details = damage.damageDetails;
+      const config = MidiQOL.configSettings();
+      const selector = damage.damageSelector;
+      const buckets = ["defaultDamage", "otherDamage", "bonusDamage"];
+      const included = selector === "otherDamage" ? ["otherDamage"]
+          : config.singleConcentrationRoll ? buckets : ["defaultDamage", "bonusDamage"];
+      const plans = new Map();
+      const baseline = new Map();
+      for(const bucket of included) {
+          const raw = details?.[`raw${bucket}`] ?? [];
+          for(const [index, part] of raw.entries()) {
+              if(!damaging(part) || plans.has(part.type) || !damage.damageDetail.some(entry => entry.type === part.type && damaging(entry))) continue;
+              const calculationBuckets = config.singleDamageCalculation ? buckets : [bucket];
+              const key = calculationBuckets.join();
+              const options = details.calcDamageOptions[bucket] ?? damage.calcDamageOptions;
+              if(!options) continue;
+              const original = calculationBuckets.flatMap(name => clone(details[`raw${name}`] ?? []));
+              if(!baseline.has(key)) baseline.set(key, actor.calculateDamage(original, clone(options)));
+              const before = baseline.get(key);
+              if(!Array.isArray(before)) continue;
+              const updated = clone(raw);
+              updated[index].value = Number(part.value) + bonus;
+              updated[index].damage = updated[index].value;
+              updated[index].formula = `${part.formula || part.value} + ${bonus}`;
+              const augmented = calculationBuckets.flatMap(name => clone(name === bucket ? updated : details[`raw${name}`] ?? []));
+              const after = actor.calculateDamage(augmented, clone(options));
+              if(!Array.isArray(after)) continue;
+              const delta = total(after) - total(before);
+              if(!Number.isFinite(delta) || delta < 0) continue;
+              plans.set(part.type, {bucket, updated, included, delta, properties: new Set(part.properties ?? [])});
+          }
+      }
+      return plans;
+  }
+
+  function applyBonus(actor, damage, plan, type, bonus, name) {
+      const details = damage.damageDetails;
+      details[`raw${plan.bucket}`] = plan.updated;
+      damage.rawDamageDetail = plan.included.flatMap(bucket => clone(details[`raw${bucket}`] ?? []));
+      details[`raw${damage.damageSelector}`] = damage.rawDamageDetail;
+      damage.damageDetail = [...damage.damageDetail, {type, value: plan.delta, properties: plan.properties,
+          active: {multiplier: plan.delta / bonus}, formula: String(bonus)}];
+      details[damage.damageSelector] = damage.damageDetail;
+      damage.details ??= [];
+      damage.details.push(`${name} (+${bonus})`);
+      const hp = actor.system.attributes.hp;
+      const healing = damage.damageDetail.reduce((sum, entry) => sum + (entry.type === "healing" ? entry.value : 0), 0);
+      const temporary = damage.damageDetail.reduce((sum, entry) => sum + (entry.type === "temphp" ? entry.value : 0), 0);
+      damage.totalDamage = Math.max(0, total(damage.damageDetail));
+      const amount = Math.trunc(damage.totalDamage + healing);
+      const tempLoss = Math.min(hp.temp ?? 0, Math.max(0, amount));
+      damage.healingAdjustedTotalDamage = amount;
+      damage.hpDamage = Math.clamp(amount - tempLoss, -(hp.damage ?? 0), hp.value);
+      damage.newHP = hp.value - damage.hpDamage;
+      damage.newTempHP = Math.floor(Math.max(0, (hp.temp ?? 0) - tempLoss, temporary));
+      damage.tempDamage = (hp.temp ?? 0) - damage.newTempHP;
+  }
+  ```
+
+  **After:**
+
+  ```js
+  function damagePlans(actor, damage, bonus) {
+      const plans = new Map();
+      const before = actor.calculateDamage(clone(damage.damages), clone(damage.options));
+      if(!Array.isArray(before)) return plans;
+      for(const [index, part] of damage.damages.entries()) {
+          if(!damaging(part) || plans.has(part.type) || !damage.calculatedDamages.some(entry => entry.type === part.type && damaging(entry))) continue;
+          const augmented = clone(damage.damages);
+          augmented[index].value = Number(part.value) + bonus;
+          const after = actor.calculateDamage(augmented, clone(damage.options));
+          if(!Array.isArray(after)) continue;
+          const delta = total(after) - total(before);
+          if(!Number.isFinite(delta) || delta < 0) continue;
+          plans.set(part.type, {delta});
+      }
+      return plans;
+  }
+
+  function applyBonus(actor, damage, plan, type, bonus, name) {
+      MidiQOL.modifyDamageBy({damageItem: damage, value: plan.delta, multiplier: plan.delta / bonus, type, reason: `${name} (+${bonus})`});
+  }
+  ```
+
+  This is the nearest rewrite, not a tested one. `damages` holds every rolled part and `options` is the one set of options for all of them, so the difference the bonus makes is worked out over the whole entry; `modifyDamageBy` adds the entry (with `potential`), the reason, and the new `totalDamage`, `hpDamage`, `tempDamage`, `newHP` and `newTempHP`. Not settled:
+  - which parts may take the bonus. The old code chose by `damageSelector` and midi's settings; filter `damage.damages` by each part's `midiCategory` (`defaultDamage`, `otherDamage`, `bonusDamage`) if other-damage parts must be left out.
+  - the rolled list is not changed, so the bonus shows as its own line on the damage card, not inside the part it was added to, and it does not keep the part's `properties`.
+  - `modifyDamageBy` adds nothing when the value is 0 (a target immune to the chosen type), where the old code added a zero entry.
+
+- **Target macros read `token` without a guard.** In a target macro `token` is the target's Token, and `null` for a target with no canvas token; `tokenDocument` is always there. Use `tokenDocument` for the uuid and actor, and guard `token` where the canvas is needed. These are functions that take `{ speaker, actor, token, ... }`: add `tokenDocument` to the parameters. midi passes it to a `function.` macro; an item macro that calls the function has to pass it on.
+
+  - `classFeatures/warlock/greatOldOne/thoughtShield.js:4`
+
+    **Before:**
+
+    ```js
+    let rollFound = workflow.damageList?.find(roll => roll.targetUuid === token.document.uuid || (!roll.targetUuid && roll.actorUuid === actor.uuid));
+    ```
+
+    **After:**
+
+    ```js
+    let rollFound = workflow.damageList?.find(roll => roll.targetUuid === tokenDocument.uuid || (!roll.targetUuid && roll.actorUuid === actor.uuid));
+    ```
+
+  - `spells/hellishRebuke.js:10`
+
+    **Before:**
+
+    ```js
+    let findValidToken = game.gps.findValidToken({initiatingTokenUuid: target.document.uuid, targetedTokenUuid: token.document.uuid, itemName: itemName, itemType: itemType, itemChecked: null, reactionCheck: true, sightCheck: true, rangeCheck: true, rangeTotal: 60, dispositionCheck: true, dispositionCheckType: "enemy", workflowType: "attack", workflowCombat: "true", gpsUuid: gpsUuid});
+    ```
+
+    **After:**
+
+    ```js
+    if(!token) return;
+    let findValidToken = game.gps.findValidToken({initiatingTokenUuid: target.document.uuid, targetedTokenUuid: tokenDocument.uuid, itemName: itemName, itemType: itemType, itemChecked: null, reactionCheck: true, sightCheck: true, rangeCheck: true, rangeTotal: 60, dispositionCheck: true, dispositionCheckType: "enemy", workflowType: "attack", workflowCombat: "true", gpsUuid: gpsUuid});
+    ```
+
+    The reaction checks sight and range, and later lines read `token.actor` and `token.document`, so it needs the canvas token. `target` here is `workflow.token`, a Token.
+
+  - `genericFeatures/giftOfTheGemDragon.js:4-7`
+
+    **Before:**
+
+    ```js
+    if(MidiQOL.checkIncapacitated(token)) return;
+
+    let rangeTotal = 10;
+    let measuredDistance = MidiQOL.computeDistance(token, workflow.token, {wallsBlock: true, includeCover: true});
+    ```
+
+    **After:**
+
+    ```js
+    if(!token) return;
+    if(MidiQOL.checkIncapacitated(token)) return;
+
+    let rangeTotal = 10;
+    let measuredDistance = MidiQOL.computeDistance(token, workflow.token, {wallsBlock: true, includeCover: true});
+    ```
+
+    These lines don't throw for a `null` token (`computeDistance` gives -1 and line 9 returns), so the guard only makes that explicit. Lines 92-115 read `token.document` and `token.center`.
+
+  - `3rdPartyClassFeatures/witch/covenOfTheRoilingHearth/flamesEmbrace.js:7`
+
+    **Before:**
+
+    ```js
+    const saveResult = await game.gps.gpsActivityUse({itemUuid: macroItem.uuid, identifier: "syntheticSave2", targetUuid: token.document.uuid});
+    ```
+
+    **After:**
+
+    ```js
+    const saveResult = await game.gps.gpsActivityUse({itemUuid: macroItem.uuid, identifier: "syntheticSave2", targetUuid: tokenDocument.uuid});
+    ```
+
+  - `classFeatures/warlock/greatOldOne/entropicWard.js:8`
+
+    **Before:**
+
+    ```js
+    let dialogTitleGM = game.i18n.format("GAMBITSPREMADES.Dialogs.Common.WaitingForSelection", { actorName: token.actor.name, itemName: chosenItem.name });
+    let dialogTitlePrimary = `${token.actor.name} | ${chosenItem.name}`;
+    ```
+
+    **After:**
+
+    ```js
+    let dialogTitleGM = game.i18n.format("GAMBITSPREMADES.Dialogs.Common.WaitingForSelection", { actorName: actor.name, itemName: chosenItem.name });
+    let dialogTitlePrimary = `${actor.name} | ${chosenItem.name}`;
+    ```
+
+    Lines 38, 40 and 44 read `token.document.uuid`: use `tokenDocument.uuid`.
+
+  - `spells/enemiesAbound.js:67`
+
+    **Before:**
+
+    ```js
+    const effect = token.actor.appliedEffects.find(e => e.flags["gambits-premades"]?.gpsUuid === "4ad56aaf-b9b4-40ce-9869-ff62b999b7be");
+    // line 70
+    const saveResult = await game.gps.gpsActivityUse({itemUuid: effect.flags["midi-qol"].castData.itemUuid, identifier: "syntheticSave", targetUuid: token.document.uuid});
+    ```
+
+    **After:**
+
+    ```js
+    const effect = actor.appliedEffects.find(e => e.flags["gambits-premades"]?.gpsUuid === "4ad56aaf-b9b4-40ce-9869-ff62b999b7be");
+    // line 70
+    const saveResult = await game.gps.gpsActivityUse({itemUuid: effect.flags["midi-qol"].castData.itemUuid, identifier: "syntheticSave", targetUuid: tokenDocument.uuid});
+    ```
+
+  - `spells/hideousLaughter.js:27`
+
+    **Before:**
+
+    ```js
+    const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: token.document.uuid});
+    ```
+
+    **After:**
+
+    ```js
+    const saveResult = await game.gps.gpsActivityUse({itemUuid: item.uuid, identifier: "syntheticSave", targetUuid: (tokenDocument ?? token.document).uuid});
+    ```
+
+    This branch also runs for the effect's `each` call (line 11), which may not be given `tokenDocument`, so the Token is kept as the fallback.
+
+  - `3rdPartySpells/contagiousHealing.js:3`
+
+    **Before:**
+
+    ```js
+    const effectData = token.actor.appliedEffects.find(effect => DAE.effectMatchesSource(effect, macroItem.uuid) && effect.flags["gambits-premades"]?.gpsUuid === "dabf704f-a59b-43b4-8552-9aa18734a362");
+    ```
+
+    **After:**
+
+    ```js
+    if(!token) return;
+    const effectData = token.actor.appliedEffects.find(effect => DAE.effectMatchesSource(effect, macroItem.uuid) && effect.flags["gambits-premades"]?.gpsUuid === "dabf704f-a59b-43b4-8552-9aa18734a362");
+    ```
+
+    Line 6 finds the tokens near `token`, so the macro needs the canvas token.
+
+  - `classFeatures/paladin/oathOfConquest/scornfulRebuke.js:6`
+
+    **Before:**
+
+    ```js
+    const isIncapacitated = MidiQOL.checkIncapacitated(token);
+    ```
+
+    **After:**
+
+    ```js
+    const isIncapacitated = MidiQOL.checkIncapacitated(actor);
+    ```
+
+    `checkIncapacitated` accepts an actor. Line 19 passes `token` to `DamageOnlyWorkflow` as the source token; whether that works with `null` was not checked.
+
+  - `automations2024/raceFeatures/stormsThunder2024.js:13`
+
+    **Before:**
+
+    ```js
+    let measuredDistance = MidiQOL.computeDistance(token,target, {wallsBlock: true, includeCover: true});
+    ```
+
+    **After:**
+
+    ```js
+    if(!token) return;
+    let measuredDistance = MidiQOL.computeDistance(token,target, {wallsBlock: true, includeCover: true});
+    ```
+
+    The range check needs the canvas token, and lines 17-68 read `token.actor` and `token.document`.
+
+- **`MidiQOL.checkRange` does not exist** (older; midi exports `checkActivityRange`, which takes the same four arguments: the activity, the token, a Set of targets and whether to warn): `classFeatures/wizard/schoolOfEnchantment/instinctiveCharm.js:20`, `spells/confusion.js:69`, `automations2024/spells/confusion2024.js:69`, `classFeatures/fighter/battleMaster/riposte.js:38`, `3rdPartyClassFeatures/savant/calculatedFlourish.js:38`.
+
+  - `riposte.js:38` and `calculatedFlourish.js:38`
+
+    **Before:**
+
+    ```js
+    let validWeapons = validTokenPrimary.actor.items.filter(item => item.system.equipped === true && item.system.activities?.some(activity => activity?.actionType === "mwak" && MidiQOL.checkRange(activity, validTokenPrimary, new Set([workflow.token]), false).result !== "fail"));
+    ```
+
+    **After:**
+
+    ```js
+    let validWeapons = validTokenPrimary.actor.items.filter(item => item.system.equipped === true && item.system.activities?.some(activity => activity?.actionType === "mwak" && MidiQOL.checkActivityRange(activity, validTokenPrimary, new Set([workflow.token]), false).result !== "fail"));
+    ```
+
+  - `instinctiveCharm.js:19-20`
+
+    **Before:**
+
+    ```js
+    let targets = canvas.tokens.placeables.filter(t => t.actor && t !== validTokenPrimary && t !== target
+        && MidiQOL.canSee(target, t) && MidiQOL.checkRange(workflow.activity, target, new Set([t]), false).result !== "fail");
+    ```
+
+    **After:**
+
+    ```js
+    let targets = canvas.tokens.placeables.filter(t => t.actor && t !== validTokenPrimary && t !== target
+        && MidiQOL.canSee(target, t) && MidiQOL.checkActivityRange(workflow.activity, target, new Set([t]), false).result !== "fail");
+    ```
+
+  - `confusion.js:69` and `confusion2024.js:69`
+
+    **Before:**
+
+    ```js
+    const rangeCheck = canvas.tokens.placeables.filter(target => target.id !== token.id && target.actor && token.actor.items.some(weapon => weapon.system.equipped && weapon.system.activities?.some(activity => activity.actionType === "mwak" && MidiQOL.checkRange(activity, token, new Set([target]), false).result !== "fail")));
+    ```
+
+    **After:**
+
+    ```js
+    const rangeCheck = canvas.tokens.placeables.filter(target => target.id !== token.id && target.actor && token.actor.items.some(weapon => weapon.system.equipped && weapon.system.activities?.some(activity => activity.actionType === "mwak" && MidiQOL.checkActivityRange(activity, token, new Set([target]), false).result !== "fail")));
+    ```
 
 ### Deprecated (works, warns)
 
@@ -206,6 +2006,74 @@ Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[
 | `damageDetail` / `rawDamageDetail` / `calcDamageOptions` on a damage entry | `furyOfTheSmall.js:84, 87, 112, 114, 116, 120-122`; `thoughtShield.js:6`; `spells/enervation.js:112` | midi 14.9.0 |
 
 `workflow.damageDetail` (`spells/fireball.js:16`, `flamesEmbrace.js:4`) is the workflow's own field and is unchanged.
+
+The `furyOfTheSmall.js` lines are all in `damagePlans` and `applyBonus`; the rewrite under *Must change* above removes them. One example of each pattern:
+
+- `damageDetails` and `calcDamageOptions` (`furyOfTheSmall.js:73, 87`)
+
+  **Before:**
+
+  ```js
+  const details = damage.damageDetails;
+  // line 87
+  const options = details.calcDamageOptions[bucket] ?? damage.calcDamageOptions;
+  ```
+
+  **After:**
+
+  ```js
+  // line 73 goes: read damage.damages and damage.calculatedDamages, filtered by midiCategory where needed
+  // line 87
+  const options = damage.options;
+  ```
+
+- `healingAdjustedTotalDamage =` (`furyOfTheSmall.js:125`)
+
+  **Before:**
+
+  ```js
+  damage.healingAdjustedTotalDamage = amount;
+  ```
+
+  **After:**
+
+  ```js
+  // remove the line: midi reads hpDamage and tempDamage
+  ```
+
+- `damageDetail` (`thoughtShield.js:6`, `spells/enervation.js:112`)
+
+  **Before:**
+
+  ```js
+  const rollTotal = Math.floor((rollFound.damageDetail ?? []).filter(detail => detail.type === "psychic").reduce((sum, detail) => sum + Math.max(0, detail.value), 0));
+  // enervation.js:112
+  const damageTotal = Math.max(0, Math.floor((entry.damageDetail ?? []).reduce((total, part) => total + (part.type === "necrotic" ? Number(part.value ?? 0) : 0), 0)));
+  ```
+
+  **After:**
+
+  ```js
+  const rollTotal = Math.floor((rollFound.calculatedDamages ?? []).filter(detail => detail.type === "psychic").reduce((sum, detail) => sum + Math.max(0, detail.value), 0));
+  // enervation.js:112
+  const damageTotal = Math.max(0, Math.floor((entry.calculatedDamages ?? []).reduce((total, part) => total + (part.type === "necrotic" ? Number(part.value ?? 0) : 0), 0)));
+  ```
+
+- `rawDamageDetail` (`furyOfTheSmall.js:112`)
+
+  **Before:**
+
+  ```js
+  damage.rawDamageDetail = plan.included.flatMap(bucket => clone(details[`raw${bucket}`] ?? []));
+  ```
+
+  **After:**
+
+  ```js
+  damage.damages = plan.included.flatMap(bucket => clone(details[`raw${bucket}`] ?? []));
+  ```
+
+  Only the name changes here; the line still drops the other-damage parts (see *Must change*).
 
 ### Optional
 

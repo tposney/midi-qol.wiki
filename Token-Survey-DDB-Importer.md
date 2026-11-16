@@ -12,43 +12,449 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 ### Must change for 14.7.0: needs a Token (2)
 
-- `macros/spells/hailOfThorns.js:109, 116-117`<br>`targetToken = workflow.targets.first(); templateOptions.x = targetToken.center?.x ?? 0`<br>**Why:** a TokenDocument has no `center`, so the template lands at 0,0. Use `workflow.targets.tokens[0]`.
-- `macros/items/javelinOfLightning.js:44, 47`<br>`new Ray(sourceToken.center, targetToken.center)`<br>**Why:** the same. Use `workflow.targets.tokens[0]`.
+- `macros/spells/hailOfThorns.js:109, 116-117`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  // lines 116-117
+  templateOptions.x = targetToken.center?.x ?? 0;
+  templateOptions.y = targetToken.center?.y ?? 0;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.tokens[0];
+  // lines 116-117: unchanged
+  templateOptions.x = targetToken.center?.x ?? 0;
+  templateOptions.y = targetToken.center?.y ?? 0;
+  ```
+
+  **Why:** a TokenDocument has no `center`, so the template lands at 0,0. `workflow.targets.tokens[0]` is the canvas token; it is `undefined` for a target with no canvas token.
+
+- `macros/items/javelinOfLightning.js:44, 47`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first();
+  // line 47
+  const ray = new Ray(sourceToken.center, targetToken.center);
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.tokens[0];
+  // line 47: unchanged
+  const ray = new Ray(sourceToken.center, targetToken.center);
+  ```
+
+  **Why:** the same. Line 98 reads `targetToken.id`, which a Token also has.
 
 ### Work only with `.document` (5)
 
-- `macros/feats/planarWarrior.js:34, 43`<br>`workflow.effectTargets.first() … target.document.uuid`
-- `macros/feats/planarWarrior.js:175`<br>`currentWorkflow.hitTargets.first().document.uuid`
-- `macros/spells/hailOfThorns.js:113`<br>`targetToken.document`
-- `src/effects/DDBEffectHelper.ts:644, 647` (from `macros/feats/sneakAttack.js:16, 43`)<br>`t.document.disposition === target.document.disposition`
-- `src/effects/DDBEffectHelper.ts:1291-1296`, `:1319-1324`<br>`for (const failedSave of result.failedSaves) … actor: failedSave.document`: this also passes a TokenDocument as `actor`; iterate `.documents` and pass `doc.actor`.
+- `macros/feats/planarWarrior.js:34, 43`
 
-Fix: `set.documents` / `set.uuids` / `set.documents[0]`, or for one member `const doc = t instanceof TokenDocument ? t : t.document`.
+  **Before:**
+
+  ```js
+  const target = workflow.effectTargets.first();
+  // line 43
+  value: target.document.uuid,
+  ```
+
+  **After:**
+
+  ```js
+  const target = workflow.effectTargets.documents[0];
+  // line 43
+  value: target.uuid,
+  ```
+
+- `macros/feats/planarWarrior.js:175`
+
+  **Before:**
+
+  ```js
+  const targetUuid = currentWorkflow.hitTargets.first().document.uuid;
+  ```
+
+  **After:**
+
+  ```js
+  const targetUuid = currentWorkflow.hitTargets.documents[0].uuid;
+  ```
+
+- `macros/spells/hailOfThorns.js:113`
+
+  **Before:**
+
+  ```js
+  const { width, height } = targetToken.document;
+  ```
+
+  **After:** no change once line 109 reads `workflow.targets.tokens[0]` (above): `targetToken` is then a Token and `targetToken.document` is its TokenDocument.
+
+  ```js
+  const { width, height } = targetToken.document;
+  ```
+
+- `src/effects/DDBEffectHelper.ts:644, 647` (`getActiveCreaturesFromTokenByDisposition(target, …)`, called from `macros/feats/sneakAttack.js:43` with `workflow.hitTargets.first()` and from `:56` with `workflow.token`)
+
+  **Before:**
+
+  ```js
+  if (t.document.disposition === target.document.disposition) {
+      result.allies.push(t);
+  }
+  else if (t.document.disposition === -target.document.disposition) {
+  ```
+
+  **After:**
+
+  ```js
+  // before the forEach
+  const targetDocument = target instanceof TokenDocument ? target : target.document;
+  // lines 644, 647
+  if (t.document.disposition === targetDocument.disposition) {
+      result.allies.push(t);
+  }
+  else if (t.document.disposition === -targetDocument.disposition) {
+  ```
+
+  **Why:** `target` is a TokenDocument from sneakAttack.js:43 and a Token from sneakAttack.js:56, so the helper has to take both. `t` is a canvas token (`canvas.tokens.placeables`), so `t.document` stays.
+
+- `src/effects/DDBEffectHelper.ts:1291-1296`, `:1319-1324`
+
+  **Before:**
+
+  ```js
+  for (const failedSave of result.failedSaves) {
+      for (const condition of applyFailureConditions) {
+          conditionResults.push(DDBEffectHelper.adjustCondition({
+              add: true,
+              conditionName: condition,
+              actor: failedSave.document,
+          }));
+      }
+  }
+  ```
+
+  **After:**
+
+  ```js
+  for (const failedSave of result.failedSaves.documents) {
+      for (const condition of applyFailureConditions) {
+          conditionResults.push(DDBEffectHelper.adjustCondition({
+              add: true,
+              conditionName: condition,
+              actor: failedSave.actor,
+          }));
+      }
+  }
+  ```
+
+  **Why:** the old line also passes a TokenDocument as `actor`; pass the member's actor.
 
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
 ### Must change (all older than 14.7.0)
 
-| Where | Code | Change |
-|---|---|---|
-| `macros/monsterFeatures/loathsomeLimbs.js:27` | `workflow.damageItem.damageDetail[0].find(d => d.type === dt)`, then `damage * damageMultiplier` | The list is flat: `calculatedDamages.find(…)`, with `value` and `active?.multiplier`. |
-| `macros/feats/piercer.js:22, 31` | `MidiQOL.Workflow.getWorkflow(args[0].uuid)` | That is an item uuid; use the `workflow` in scope. |
-| `macros/feats/piercer.js:35-48` | `workflow.damageDetail = [{damage, type}]`, `workflow.damageRollHTML`, `workflow.displayDamageRoll()` | The field is `value`; use `workflow.setDamageRolls([...])`. |
-| `macros/spells/sleep.js:5` | `workflow.damageDetail[0].damage` | The field is `value`. |
-| `macros/feats/favoredFoe.js:4` | `MidiQOL.addConcentration(…)` | Not exported; use the activity's concentration or `addConcentrationDependent`. |
-| `EnsorcelledStrike.ts:63`, `UncleanBrand.ts:30`, `FocusedStrike.ts:41`, `TokensOfTheDeparted.ts:89`, `macros/spells/contagion2014.js:100` | `flags.midi-qol.(dis)advantage.ability.save.*` / `.ability.check.*` | Removed in midi 13.0.49 and ignored; use `flags.midi-qol.disadvantage.save.all` etc. |
-| `macros/feats/radiantSoul.js:24`, `spells/colorSpray.js:43`, `spells/sleep.js:48`, `spells/tolltheDead.js:25` | `game.messages.get(args[0].itemCardId)` | Macro data has `itemCardUuid`: `fromUuidSync(args[0].itemCardUuid)`, or `MidiQOL.addCardNote`. |
-| `macros/feats/ancestralProtectors.js:16, 29, 104, 131, 153`; `spells/hailOfThorns.js:39` | `canvas.tokens.get(macroData.tokenId)` | Macro data has no `tokenId`; use `workflow.token`. |
-| `macros/spells/hailOfThorns.js:123-127` | `Hooks.once("dnd5e.useItem", …)` | dnd5e 6 has no such hook; use `dnd5e.postUseActivity`. |
+- `macros/monsterFeatures/loathsomeLimbs.js:27-28`
+
+  **Before:**
+
+  ```js
+  const { damage, damageMultiplier } = workflow.damageItem.damageDetail[0].find((d) => d.type === dt) || {};
+  if (damage && damageMultiplier && damage * damageMultiplier > 5) return true;
+  ```
+
+  **After:**
+
+  ```js
+  const { value } = workflow.damageItem.calculatedDamages.find((d) => d.type === dt) || {};
+  if (value > 5) return true;
+  ```
+
+  **Why:** the list is flat, and its entries have `value` (the damage after the target's resistances, so no multiplier is applied here) and `active?.multiplier`, not `damage` and `damageMultiplier`.
+
+- `macros/feats/piercer.js:22` (and its use on line 31)
+
+  **Before:**
+
+  ```js
+  let workflow = MidiQOL.Workflow.getWorkflow(args[0].uuid);
+  ```
+
+  **After:** delete the line; line 31 then uses the `workflow` the macro is given.
+
+  ```js
+  // line 31, unchanged
+  workflow.damageRoll.dice[0].results.find((i) => i.result === lowDice).result = damageRoll.total;
+  ```
+
+  **Why:** `args[0].uuid` is an item uuid, and `getWorkflow` takes a card's uuid.
+
+- `macros/feats/piercer.js:33-50`
+
+  **Before:**
+
+  ```js
+  Hooks.once("midi-qol.DamageRollComplete", async (workflow) => {
+    let totalDamage = 0;
+    let merged = workflow.damageDetail.reduce((acc, item) => {
+      acc[item.type] = (acc[item.type] ?? 0) + item.damage;
+      return acc;
+    }, {});
+
+    const newDetail = Object.keys(merged).map((key) => { return { damage: Math.max(0, merged[key]), type: key } });
+    totalDamage = newDetail.reduce((acc, value) => acc + value.damage, 0);
+    workflow.damageDetail = newDetail;
+    workflow.damageTotal = totalDamage;
+
+    workflow.damageRoll._total = workflow.damageTotal;
+    workflow.damageRollHTML = await workflow.damageRoll.render();
+
+    await workflow.displayDamageRoll()
+    return true;
+  });
+  ```
+
+  **After:** (not tested; it replaces lines 31-50, and midi rebuilds `damageDetail`, the total and the card from the rolls)
+
+  ```js
+  const roll = workflow.damageRolls[0];
+  roll.dice[0].results.find((i) => i.result === lowDice).result = damageRoll.total;
+  roll._total = roll._evaluateTotal();
+  await workflow.setDamageRolls(workflow.damageRolls);
+  ```
+
+  **Why:** `workflow.displayDamageRoll()` does not exist (midi has `displayDamageRolls()`), so the hook throws, and the entries it writes to `workflow.damageDetail` have `damage` but no `value`, the documented field. `workflow.setDamageRolls([...])` is the way to replace a workflow's damage.
+
+- `macros/spells/sleep.js:5`
+
+  **Before:**
+
+  ```js
+  const sleepHp = await workflow.damageDetail[0].damage;
+  ```
+
+  **After:**
+
+  ```js
+  const sleepHp = workflow.damageDetail[0].value;
+  ```
+
+  **Why:** `value` is the documented field. In midi 14.7.0 a `workflow.damageDetail` entry still carries `damage` with the same number, so this line runs as it is; the change is a precaution.
+
+- `macros/feats/favoredFoe.js:4`
+
+  **Before:**
+
+  ```js
+  MidiQOL.addConcentration(lastArg.actor, {item: item, targets: lastArg.targets});
+  ```
+
+  **After:** delete the line and give the item's activity a concentration duration, so that using it starts concentration. To tie another document to the caster's concentration there is:
+
+  ```js
+  await MidiQOL.addConcentrationDependent(actor, dependentDocument, item);
+  ```
+
+  **Why:** `MidiQOL.addConcentration` is not exported. Which of the two fits this feat was not worked out.
+
+- `EnsorcelledStrike.ts:63`, `UncleanBrand.ts:30`, `FocusedStrike.ts:41`, `TokensOfTheDeparted.ts:89`, `macros/spells/contagion2014.js:100`
+
+  **Before:**
+
+  ```js
+  // EnsorcelledStrike.ts:63, UncleanBrand.ts:30, FocusedStrike.ts:41
+  DDBEnricherData.ChangeHelper.unsignedAddChange("1", 20, "flags.midi-qol.disadvantage.ability.save.all"),
+  // TokensOfTheDeparted.ts:89
+  DDBEnricherData.ChangeHelper.customChange("(token.actor.items.getName('Tokens of the Departed')?.system.uses.value ?? 0) > 0", 20, "flags.midi-qol.advantage.ability.save.con"),
+  // contagion2014.js:100
+  key: "flags.midi-qol.disadvantage.ability.check.cha",
+  ```
+
+  **After:**
+
+  ```js
+  // EnsorcelledStrike.ts:63, UncleanBrand.ts:30, FocusedStrike.ts:41
+  DDBEnricherData.ChangeHelper.unsignedAddChange("1", 20, "flags.midi-qol.disadvantage.save.all"),
+  // TokensOfTheDeparted.ts:89
+  DDBEnricherData.ChangeHelper.customChange("(token.actor.items.getName('Tokens of the Departed')?.system.uses.value ?? 0) > 0", 20, "flags.midi-qol.advantage.save.con"),
+  // contagion2014.js:100
+  key: "flags.midi-qol.disadvantage.check.cha",
+  ```
+
+  **Why:** the `.ability.save.*` / `.ability.check.*` flags were removed in midi 13.0.49 and are ignored.
+
+- `macros/feats/radiantSoul.js:24`, `spells/colorSpray.js:43`, `spells/sleep.js:48`
+
+  **Before:**
+
+  ```js
+  const chatMessage = game.messages.get(args[0].itemCardId);
+  ```
+
+  **After:**
+
+  ```js
+  const chatMessage = fromUuidSync(args[0].itemCardUuid);
+  ```
+
+  **Why:** macro data has `itemCardUuid`, not `itemCardId`. To add text to the card there is also `MidiQOL.addCardNote`.
+
+- `macros/spells/tolltheDead.js:25` (an option of `new MidiQOL.DamageOnlyWorkflow(…)`)
+
+  **Before:**
+
+  ```js
+  itemCardId: lastArg.itemCardId,
+  ```
+
+  **After:**
+
+  ```js
+  itemCardUuid: lastArg.itemCardUuid,
+  ```
+
+  **Why:** the same missing `itemCardId`; `DamageOnlyWorkflow` takes `itemCardUuid`.
+
+- `macros/feats/ancestralProtectors.js:16, 29, 104, 131, 153`; `spells/hailOfThorns.js:39`
+
+  **Before:**
+
+  ```js
+  // ancestralProtectors.js:16, 29, 104, 131
+  let token = canvas.tokens.get(macroData.tokenId);
+  // ancestralProtectors.js:153
+  let token = canvas.tokens.get(args[0].tokenId);
+  // hailOfThorns.js:39
+  sourceToken: canvas.tokens?.get(macroData.tokenId),
+  ```
+
+  **After:**
+
+  ```js
+  // ancestralProtectors.js:16, 29, 104, 131, 153
+  let token = workflow.token;
+  // hailOfThorns.js:39
+  sourceToken: workflow.token,
+  ```
+
+  **Why:** macro data has no `tokenId` (it has `tokenUuid`).
+
+- `macros/spells/hailOfThorns.js:123-126`
+
+  **Before:**
+
+  ```js
+  Hooks.once("dnd5e.useItem", async function (item, config, options, templates) {
+    if (item.uuid !== rolledItem.uuid) {
+      return;
+    }
+  ```
+
+  **After:**
+
+  ```js
+  Hooks.once("dnd5e.postUseActivity", async function (activity, usageConfig, results) {
+    if (activity.item.uuid !== rolledItem.uuid) {
+      return;
+    }
+  ```
+
+  **Why:** dnd5e 6 has no `dnd5e.useItem` hook. The handler's body (`AbilityTemplate.fromItem`, line 127) was not checked against dnd5e 6.1.
 
 ### Deprecated (works, warns)
 
-| Where | Code | Use |
-|---|---|---|
-| `armorOfAgathys.js:27`, `boomingBlade.js:139`, `witchBolt.js:25`, `items/wounding.js:55`, `fireShield.js:41` | `DamageOnlyWorkflow(…, { itemCardId })` | `itemCardUuid` |
-| `spells/thunderousSmite.js:29`; `src/effects/DDBEffectHelper.ts:838` | `executeAsGM("rollAbility", { request, targetUuid, ability, options })` | `{ saveDetails, displayOptions }` |
-| `spells/heroesFeast.js:39-42` | `executeAsGM("updateActor", { actorUuid, actorData })` | `{ actorUuid, updates }` |
-| `src/parser/enrichers/item/AdamantScale.ts:33` | `flags.midi-qol.fail.critical.all` | `flags.midi-qol.grants.noCritical.all` |
+- `armorOfAgathys.js:27`, `boomingBlade.js:139`, `witchBolt.js:25`, `items/wounding.js:55`, `fireShield.js:41`: `DamageOnlyWorkflow(…, { itemCardId })`
+
+  **Before:**
+
+  ```js
+  // armorOfAgathys.js:27, boomingBlade.js:139, witchBolt.js:25, wounding.js:55
+  itemCardId: "new",
+  // fireShield.js:41 (roll is the ChatMessage from Roll#toMessage)
+  { itemCardId: roll.id, damageList: args[0].damageList }
+  ```
+
+  **After:**
+
+  ```js
+  // armorOfAgathys.js:27, boomingBlade.js:139, witchBolt.js:25, wounding.js:55
+  itemCardUuid: "new",
+  // fireShield.js:41
+  { itemCardUuid: roll.uuid, damageList: args[0].damageList }
+  ```
+
+- `spells/thunderousSmite.js:18-29`; `src/effects/DDBEffectHelper.ts:828-838`: `rollAbility` with the flat `{ request, targetUuid, ability, options }`
+
+  **Before:**
+
+  ```js
+  // thunderousSmite.js:18-29
+  const saveRollData =  {
+    request: "save",
+    targetUuid: target.actor.uuid,
+    ability: "str",
+    options: {
+      chatMessage: true,
+      flavor: `${CONFIG.DND5E.abilities["str"].label} DC${spellDC} vs Thunderous Smite Stagger`,
+    },
+  };
+  const saveRoll = await MidiQOL.socket().executeAsGM("rollAbility", saveRollData);
+  ```
+
+  **After:**
+
+  ```js
+  const saveRollData = {
+    saveDetails: { actorUuid: target.actor.uuid, rollType: "save", rollAbilities: ["str"], rollDC: spellDC },
+    displayOptions: { chatMessage: true },
+  };
+  const saveRoll = await MidiQOL.socket().executeAsGM("rollAbility", saveRollData);
+  ```
+
+  **Why:** midi converts the flat form to `{ saveDetails, displayOptions }` and warns. The After has the fields that conversion fills from this call, plus the DC; `flavor` has no place in either form. `DDBEffectHelper.ts` changes the same way (`targetUuid: targetToken.document.uuid` becomes `saveDetails.actorUuid`, `options.targetValue` becomes `saveDetails.rollDC`). Not tested.
+
+- `spells/heroesFeast.js:39-42`
+
+  **Before:**
+
+  ```js
+  await MidiQOL.socket().executeAsGM("updateActor", {
+    actorUuid: damageData.actorUuid,
+    actorData: { "system.attributes.hp.value": currHP + damageData.totalDamage + damageData.hpDamage },
+  });
+  ```
+
+  **After:**
+
+  ```js
+  await MidiQOL.socket().executeAsGM("updateActor", {
+    actorUuid: damageData.actorUuid,
+    updates: { "system.attributes.hp.value": currHP + damageData.totalDamage + damageData.hpDamage },
+  });
+  ```
+
+- `src/parser/enrichers/item/AdamantScale.ts:33`
+
+  **Before:**
+
+  ```js
+  DDBEnricherData.ChangeHelper.customChange("1", 20, "flags.midi-qol.fail.critical.all"),
+  ```
+
+  **After:**
+
+  ```js
+  DDBEnricherData.ChangeHelper.customChange("1", 20, "flags.midi-qol.grants.noCritical.all"),
+  ```
 
 ### Not checked
 

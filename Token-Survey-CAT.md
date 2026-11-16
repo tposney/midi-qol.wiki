@@ -12,9 +12,17 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 ### Must change for 14.7.0: needs a Token (2)
 
-- `scripts/applications/dice/roll-resolver.mjs:383`<br>`const targets = workflow?.targets ? [...workflow.targets] : (game.user?.targets ? [...game.user.targets] : []);`<br>**Why:** Line 385 shows `t.name` only when `t.visible`. A TokenDocument has no `visible`, so players see every target as Unknown.
+- `scripts/applications/dice/roll-resolver.mjs:383`
 
-  **Fix:** Read the canvas tokens explicitly with `workflow.targets.tokens`. It gives Tokens, so `t.visible` works as before, on 14.7.0 and on earlier versions:
+  **Before:**
+
+  ```js
+  const targets = workflow?.targets ? [...workflow.targets] : (game.user?.targets ? [...game.user.targets] : []);
+  if (!targets.length) return null;
+  return targets.map(t => (t.visible || game.user.isGM) ? t.name : _loc('CAT.Manual.Unknown')).join(', ');
+  ```
+
+  **After:**
 
   ```js
   const targets = workflow?.targets ? workflow.targets.tokens : [...(game.user?.targets ?? [])];
@@ -22,9 +30,20 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   return targets.map(t => (t.visible || game.user.isGM) ? t.name : _loc('CAT.Manual.Unknown')).join(', ');
   ```
 
-- `scripts/utilities/workflowUtils.mjs:697`<br>`const targets = Array.from(workflow.targets).filter(token => !tokens.includes(token));`<br>**Why:** `removeTargets(workflow, tokens)` keeps a member unless `tokens.includes(member)`. The callers pass Tokens, which never equal a TokenDocument member, so nothing is removed.
+  **Why:** Line 385 shows `t.name` only when `t.visible`. A TokenDocument has no `visible`, so players see every target as Unknown. `workflow.targets.tokens` gives the canvas tokens, so `t.visible` works as before, on 14.7.0 and on earlier versions.
 
-  **Fix:** Let the token set do the matching. `difference` compares by document, so callers can pass Tokens, TokenDocuments or uuids. `.documents` keeps every member, including targets on another scene or level, on 14.7.0 and on earlier versions. `updateTargets` only needs each member's `id`, which a TokenDocument has:
+- `scripts/utilities/workflowUtils.mjs:697`
+
+  **Before:**
+
+  ```js
+  async function removeTargets(workflow, tokens, userId = game.user.id) {
+      const targets = Array.from(workflow.targets).filter(token => !tokens.includes(token));
+      await updateTargets(workflow, targets, userId);
+  }
+  ```
+
+  **After:**
 
   ```js
   async function removeTargets(workflow, tokens, userId = game.user.id) {
@@ -33,47 +52,345 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   }
   ```
 
+  **Why:** `removeTargets(workflow, tokens)` keeps a member unless `tokens.includes(member)`. The callers pass Tokens, which never equal a TokenDocument member, so nothing is removed. `difference` compares by document, so callers can pass Tokens, TokenDocuments or uuids. `.documents` keeps every member, including targets on another scene or level, on 14.7.0 and on earlier versions. `updateTargets` only needs each member's `id`, which a TokenDocument has.
+
 
 ### Work only with `.document` (5)
 
-- `scripts/handlers/effects.mjs:155`<br>`const targets = stage === 'damage' ? [token?.document ?? token] : Array.from(workflow.targets ?? [], target => target.document);`
-- `scripts/handlers/weapon.mjs:118`<br>`const targets = Array.from(workflow.targets, token => token.document.uuid);`
-- `scripts/lib/event.mjs:414`<br>`this.targets = workflow.targets.map(token => token.document);`
-- `scripts/mechanics/optionalBonus.mjs:65`<br>`targets: workflow?.targets.map(token => token.document),`
-- `scripts/mechanics/regionVisibility.mjs:6`<br>`const targetToken = workflow.targets.first().document;`
+- `scripts/handlers/effects.mjs:155`
+
+  **Before:**
+
+  ```js
+  const targets = stage === 'damage' ? [token?.document ?? token] : Array.from(workflow.targets ?? [], target => target.document);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = stage === 'damage' ? [token?.document ?? token] : (workflow.targets?.documents ?? []);
+  ```
+
+- `scripts/handlers/weapon.mjs:118`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets, token => token.document.uuid);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.uuids;
+  ```
+
+- `scripts/lib/event.mjs:414`
+
+  **Before:**
+
+  ```js
+  this.targets = workflow.targets.map(token => token.document);
+  ```
+
+  **After:**
+
+  ```js
+  this.targets = workflow.targets.documents;
+  ```
+
+- `scripts/mechanics/optionalBonus.mjs:65`
+
+  **Before:**
+
+  ```js
+  targets: workflow?.targets.map(token => token.document),
+  ```
+
+  **After:**
+
+  ```js
+  targets: workflow?.targets.documents,
+  ```
+
+- `scripts/mechanics/regionVisibility.mjs:6`
+
+  **Before:**
+
+  ```js
+  const targetToken = workflow.targets.first().document;
+  ```
+
+  **After:**
+
+  ```js
+  const targetToken = workflow.targets.documents[0];
+  ```
 
 ### Work only with `.document` (added 2026-11-15)
 
-These are targets of `midi-qol.preTargetDamageApplication`, or members of the `hit` / `missed` arrays CAT builds from the token sets for weapon mastery macros.
+These are targets of `midi-qol.preTargetDamageApplication`, or members of the `hit` / `missed` arrays CAT builds from the token sets for weapon mastery macros. On 14.7.0 each is a TokenDocument, so the After code reads it directly. Code that must also run on midi before 14.7.0 takes the document with `const doc = t instanceof TokenDocument ? t : t.document;`.
 
-- `scripts/lib/event.mjs:453`<br>`this.targetToken = token?.document;`
-- `scripts/lib/event.mjs:454`<br>`this.targets = new Set([token.document]);`
-- `scripts/mechanics/optionalBonus.mjs:263`<br>`const bonuses = stash?.[token.document.uuid];`
-- `scripts/mechanics/regionAttacks.mjs:4`<br>`target.document` (members of `targets` and `hitTargets`, lines 15 and 23)
-- `scripts/handlers/weapon.mjs:22, 39, 47, 71, 72`<br>`targets[0].document`, `targets.map(token => token.document)`, `token.document`, `token.document.uuid` (members of `hit` / `missed`)
+- `scripts/lib/event.mjs:453`, `:454` (`token` is the target of `midi-qol.preTargetDamageApplication`)
 
-`scripts/handlers/weapon.mjs:132-133` builds `hit` and `missed` from the sets, so mastery macros now get TokenDocuments. Building them from `.documents` makes that explicit.
+  **Before:**
 
-Already safe when the property is removed, but warn until then (`x.document ?? x`): `scripts/handlers/effects.mjs:155` (first half) and `:158`, `scripts/handlers/region.mjs:163`, `scripts/mechanics/regionDamage.mjs:19`.
+  ```js
+  this.targetToken = token?.document;
+  this.targets = new Set([token.document]);
+  ```
 
+  **After:**
 
-Fix for every line in this list: `set.documents` / `set.uuids` / `set.documents[0]`, or for one member `const doc = t instanceof TokenDocument ? t : t.document`.
+  ```js
+  this.targetToken = token;
+  this.targets = new Set([token]);
+  ```
+
+- `scripts/mechanics/optionalBonus.mjs:263` (the same hook target)
+
+  **Before:**
+
+  ```js
+  const bonuses = stash?.[token.document.uuid];
+  ```
+
+  **After:**
+
+  ```js
+  const bonuses = stash?.[token.uuid];
+  ```
+
+- `scripts/mechanics/regionAttacks.mjs:4` (`target` is a member of `targets` and `hitTargets`, lines 15 and 23)
+
+  **Before:**
+
+  ```js
+  return sourceToken.parent.regions.filter(region => region.flags.cat?.rangedAttacks === mode && regionUtils.isBetweenTokens(region, sourceToken, target.document));
+  ```
+
+  **After:**
+
+  ```js
+  return sourceToken.parent.regions.filter(region => region.flags.cat?.rangedAttacks === mode && regionUtils.isBetweenTokens(region, sourceToken, target));
+  ```
+
+- `scripts/handlers/weapon.mjs:132-133` build `hit` and `missed` from the sets, so mastery macros now get TokenDocuments. Building them from `.documents` makes that explicit.
+
+  **Before:**
+
+  ```js
+  const hit = Array.from(workflow.hitTargets ?? []).filter(token => token.actor);
+  const missed = Array.from(workflow.targets ?? []).filter(token => token.actor && !workflow.hitTargets.has(token));
+  ```
+
+  **After:**
+
+  ```js
+  const hit = (workflow.hitTargets?.documents ?? []).filter(token => token.actor);
+  const missed = (workflow.targets?.documents ?? []).filter(token => token.actor && !workflow.hitTargets.has(token));
+  ```
+
+- `scripts/handlers/weapon.mjs:22` (member of `hit`)
+
+  **Before:**
+
+  ```js
+  const first = targets[0].document;
+  ```
+
+  **After:**
+
+  ```js
+  const first = targets[0];
+  ```
+
+- `scripts/handlers/weapon.mjs:39` (members of `missed`)
+
+  **Before:**
+
+  ```js
+  await workflowUtils.applyDamage(targets.map(token => token.document), modifier, damageType);
+  ```
+
+  **After:**
+
+  ```js
+  await workflowUtils.applyDamage(targets, modifier, damageType);
+  ```
+
+- `scripts/handlers/weapon.mjs:47` (member of `hit`)
+
+  **Before:**
+
+  ```js
+  if (distance) await tokenUtils.slideToken(token.document, {sourceToken: workflow.token.document, distance});
+  ```
+
+  **After:**
+
+  ```js
+  if (distance) await tokenUtils.slideToken(token, {sourceToken: workflow.token.document, distance});
+  ```
+
+- `scripts/handlers/weapon.mjs:71`, `:72` (member of `hit`)
+
+  **Before:**
+
+  ```js
+  const data = effectData(workflow, 'vex', [{key: 'flags.midi-qol.advantage.attack.all', type: 'override', value: 'targetUuid === "' + token.document.uuid + '"', phase: 'initial', priority: 20}], {expiry: 'sourceEnd'});
+  data.flags.cat.weaponMastery = {target: token.document.uuid};
+  ```
+
+  **After:**
+
+  ```js
+  const data = effectData(workflow, 'vex', [{key: 'flags.midi-qol.advantage.attack.all', type: 'override', value: 'targetUuid === "' + token.uuid + '"', phase: 'initial', priority: 20}], {expiry: 'sourceEnd'});
+  data.flags.cat.weaponMastery = {target: token.uuid};
+  ```
+
+Already safe when the property is removed, but warn until then (`x.document ?? x`): `scripts/handlers/effects.mjs:155` (first half) and `:158`, `scripts/handlers/region.mjs:163`, `scripts/mechanics/regionDamage.mjs:21`. To stop the warning on 14.7.0:
+
+- `scripts/handlers/effects.mjs:155` (first half), `:158` and `scripts/mechanics/regionDamage.mjs:21`: `token` is the target of `midi-qol.preTargetDamageApplication`.
+
+  **Before:**
+
+  ```js
+  // effects.mjs:158
+  if (sides.has('actor')) await expireBySpecialDuration(workflow.actor, 'actor', stage, {workflow, target: token?.document ?? token, ditem});
+  // regionDamage.mjs:21
+  const scene = token?.document?.parent ?? token?.parent;
+  ```
+
+  **After:**
+
+  ```js
+  // effects.mjs:158
+  if (sides.has('actor')) await expireBySpecialDuration(workflow.actor, 'actor', stage, {workflow, target: token, ditem});
+  // regionDamage.mjs:21
+  const scene = token?.parent;
+  ```
+
+- `scripts/handlers/region.mjs:163`
+
+  **Before:**
+
+  ```js
+  const tokens = Array.from(workflow.hitTargets).map(token => token.document ?? token);
+  ```
+
+  **After:**
+
+  ```js
+  const tokens = workflow.hitTargets.documents;
+  ```
 
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
 ### Must change
 
 - `scripts/handlers/troubleshooter.mjs:42` requires `ConfigSettings.addChatDamageButtons === 'none'`. midi removed that setting in 14.6.0, so the check always fails. Drop the entry.
+
+  **Before:**
+
+  ```js
+  'ConfigSettings.autoApplyDamage': {fix: 'yesCard'},
+  'ConfigSettings.addChatDamageButtons': {fix: 'none'}
+  ```
+
+  **After:**
+
+  ```js
+  'ConfigSettings.autoApplyDamage': {fix: 'yesCard'}
+  ```
+
 - `scripts/handlers/troubleshooter.mjs:30, 280` require and read `midi-qol.ReplaceDefaultActivities`. midi keeps the setting registered only for this; drop both so it can go.
+
+  **Before:**
+
+  ```js
+  // line 29
+  'EnableWorkflow': {fix: true},
+  'ReplaceDefaultActivities': {fix: true},
+  // line 280
+  ...['EnableWorkflow', 'ReplaceDefaultActivities'].map(key => ({status: 'info', label: _loc(game.settings.settings.get(`midi-qol.${key}`).name), detail: formatValue(game.settings.get('midi-qol', key))})),
+  ```
+
+  **After:**
+
+  ```js
+  // line 29
+  'EnableWorkflow': {fix: true},
+  // line 280
+  ...['EnableWorkflow'].map(key => ({status: 'info', label: _loc(game.settings.settings.get(`midi-qol.${key}`).name), detail: formatValue(game.settings.get('midi-qol', key))})),
+  ```
 
 ### Deprecated (works, warns)
 
 | Pattern | Lines | Until | Use |
 |---|---|---|---|
-| `ditem.damageDetail` | 14: `scripts/utilities/workflowUtils.mjs:332, 347, 362, 395, 421, 422, 725, 726`; `scripts/mechanics/regionDamage.mjs:21, 23, 27` | midi 14.9.0 | `ditem.calculatedDamages` |
+| `ditem.damageDetail` | 12: `scripts/utilities/workflowUtils.mjs:332, 347, 362, 395, 421, 422, 725, 726, 727`; `scripts/mechanics/regionDamage.mjs:22, 24, 28` | midi 14.9.0 | `ditem.calculatedDamages` |
 | `ditem.rawDamageDetail` | 6: `workflowUtils.mjs:333, 396, 424, 425, 728, 729` | midi 14.9.0 | `ditem.damages` |
 | `ditem.calcDamageOptions?.midi` | 1: `workflowUtils.mjs:374` | midi 14.9.0 | `ditem.options?.midi` |
 | `dnd5e.utils.convertLength(distance, units, 'ft', {strict: false})` | 1: `scripts/utilities/tokenUtils.mjs:33` | dnd5e 6.3 | `convertLength(distance, units, {to: 'ft', strict: false, legacy: false}).value` |
+
+One example per pattern; the other lines change the same way.
+
+- `ditem.damageDetail` (`workflowUtils.mjs:332`)
+
+  **Before:**
+
+  ```js
+  ditem.damageDetail.forEach(i => i.value = 0);
+  ```
+
+  **After:**
+
+  ```js
+  ditem.calculatedDamages.forEach(i => i.value = 0);
+  ```
+
+- `ditem.rawDamageDetail` (`workflowUtils.mjs:333`)
+
+  **Before:**
+
+  ```js
+  ditem.rawDamageDetail.forEach(i => i.value = 0);
+  ```
+
+  **After:**
+
+  ```js
+  ditem.damages.forEach(i => i.value = 0);
+  ```
+
+- `ditem.calcDamageOptions?.midi` (`workflowUtils.mjs:374`)
+
+  **Before:**
+
+  ```js
+  const midiOptions = ditem.calcDamageOptions?.midi;
+  ```
+
+  **After:**
+
+  ```js
+  const midiOptions = ditem.options?.midi;
+  ```
+
+- `convertLength` (`scripts/utilities/tokenUtils.mjs:33`)
+
+  **Before:**
+
+  ```js
+  return dnd5e.utils.convertLength(distance, units, 'ft', {strict: false}).toNearest(0.01);
+  ```
+
+  **After:**
+
+  ```js
+  return dnd5e.utils.convertLength(distance, units, {to: 'ft', strict: false, legacy: false}).value.toNearest(0.01);
+  ```
 
 ### Optional
 
