@@ -4,16 +4,37 @@
 
 midi-qol 14.7.0 starts two changes that macro and module authors need to act on:
 
-1. **TokenDocuments instead of Tokens, in three releases.** A workflow's token sets and midi's target hooks are moving from Tokens to TokenDocuments, so that a target on another scene or another level (one with no [canvas token](#canvas-tokens-and-settokens)) is a target like any other. 14.7.0 still gives Tokens by default (the **fallback** is on), 14.8.0 gives TokenDocuments (the fallback is removed), and 14.9.0 removes the `member.document` stopgap. See the [timeline](#timeline).
+1. **TokenDocuments instead of Tokens, in three releases.** A workflow's token sets and midi's target hooks are moving from Tokens to TokenDocuments, so that a target on another scene or another level (one with no [canvas token](#canvas-tokens-and-settokens)) is a target like any other. 14.7.0 still gives Tokens by default ([the fallback](#the-fallback) is on), 14.8.0 gives TokenDocuments (the fallback is removed), and 14.9.0 removes the `member.document` stopgap. See the [timeline](#timeline).
 2. **dnd5e 6.1, in 14.7.0.** Damage records changed shape, midi's damage entries use dnd5e's names, and the attacker's damage rules (ignore, downgrade) replace DAE's `idi`/`idr`/`idv` keys. See [Damage in 14.7.0](#damage-in-1470).
 
 The first part of this page is general advice. [What each module needs to change](#what-each-module-needs-to-change) links to a page per module.
+
+## The fallback
+
+Until 14.6.x a workflow's token sets (`workflow.targets`, `hitTargets`, `failedSaves`…) and midi's target hooks gave canvas **Tokens**. midi-qol is moving them to **TokenDocuments**. The **fallback** is midi still giving Tokens, as before. It is a hidden world setting, `tokenDocumentSets` (no entry in the settings menu):
+
+| | Fallback **on** | Fallback **off** |
+|---|---|---|
+| Setting `tokenDocumentSets` | `false` | `true` |
+| Token sets and target hooks give | canvas Tokens, as in 14.6.x | TokenDocuments |
+| midi-qol 14.7.0 | the default | a GM or author can choose it |
+| midi-qol 14.8.0 and later | removed | always |
+
+To change it, run one of these as a GM, in a script macro or the browser console (F12). It applies to the whole world and reloads every client:
+
+```js
+await MidiQOL.setTokenDocumentSets(true);    // fallback off: TokenDocuments (what 14.8.0 does)
+await MidiQOL.setTokenDocumentSets(false);   // fallback on: canvas Tokens (the 14.7.0 default)
+MidiQOL.tokenDocumentSets();                 // which is it now? true = fallback off
+```
+
+Module and macro authors: turn the fallback off in a test world to see how your code behaves on 14.8.0.
 
 ## Timeline
 
 | Version | Token sets and target hooks give | What breaks |
 |---|---|---|
-| **14.7.0** | Canvas Tokens, as in 14.6.x: the [fallback](#the-fallback-the-tokendocumentsets-setting) is on by default. A GM or author can turn it off to get TokenDocuments early. | Nothing about tokens. The damage and dnd5e 6.1 changes. |
+| **14.7.0** | Canvas Tokens, as in 14.6.x: the [fallback](#the-fallback) is on by default. A GM or author can turn it off to get TokenDocuments early. | Nothing about tokens. The damage and dnd5e 6.1 changes. |
 | **14.8.0** | TokenDocuments, always: the fallback is removed. `member.document` on a TokenDocument works and warns. | Code that uses a set member or hook target as a Token. Code still using the names midi deprecated in 14.6.x. |
 | **14.9.0** | TokenDocuments. The temporary `member.document` property is removed. | Every `member.document` read on a set member or hook target. The old damage entry names. |
 
@@ -113,7 +134,7 @@ Code written for sets of Tokens reads `member.document`. On 14.7.0 the member is
 
 A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can be ignored: once the property is gone `x.document` is undefined for a TokenDocument and the line falls back to `x`. dnd5e (`TargetsField.getDescriptors`), Simple Cover 5e and Sequencer do this.
 
-### The fallback: the `tokenDocumentSets` setting
+### The fallback in detail
 
 The **fallback** is midi giving canvas Tokens from token sets and to target hooks, as it did before. In 14.7.0 the fallback is **on by default**. It is controlled by a hidden world setting (no entry in the settings menu):
 
