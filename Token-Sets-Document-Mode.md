@@ -83,11 +83,16 @@ await MidiQOL.setTokenDocumentSets(false);   // the whole world; reloads every c
 MidiQOL.tokenDocumentSets();                 // true when sets read as TokenDocuments
 ```
 
-With the setting off, reading a set (iteration, `size`, `first()`, `map`/`filter`/`some`) gives the canvas tokens again, and `size` counts only members that have one. Everything else stays as on this page:
+With the setting off midi gives canvas tokens where it did before 14.7.0:
 
-- `set.documents`, `set.tokens`, `set.uuids` and `set.count` give the same in both settings, so code that uses them works either way.
-- Target hooks and target macros are given TokenDocuments either way.
-- The `member.document` property is there either way.
+- Reading a set (iteration, `size`, `first()`, `map`/`filter`/`some`) gives the canvas tokens, and `size` counts only members that have one.
+- Target hooks (`midi-qol.preTargetSave`, `preTargetDamageApplication`, `isDamaged`/`isHealed`, `premades.checkHitTarget`) and the `target` in `saveDisplayData` / `hitDisplayData` entries are the target's canvas token. A target with no canvas token is still given as its TokenDocument.
+
+These are the same in both settings:
+
+- `set.documents`, `set.tokens`, `set.uuids` and `set.count`, so code that uses them works either way.
+- A target macro's `token` (the canvas token, or `null`) and `tokenDocument`.
+- The `member.document` property on TokenDocuments.
 
 The setting is hidden (no entry in the settings menu), is on by default and **is removed in midi-qol 14.8.0**. It is a stopgap for GMs, not something to write code for: from 14.8.0 a set always reads as TokenDocuments.
 
