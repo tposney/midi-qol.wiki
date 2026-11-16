@@ -4,6 +4,8 @@
 
 From midi-qol 14.8.0 a workflow's token sets (`workflow.targets`, `hitTargets`, `failedSaves`...) read as TokenDocuments, and midi's target hooks are given TokenDocuments. midi-qol 14.7.0 still gives canvas Tokens by default (the fallback is on); a GM can turn the fallback off to get TokenDocuments early. Each entry below is one distinct source line that uses a member of a token set. *Breaks in 14.8.0* lines go wrong then: they use the member as a Token placeable; *Why* names the line that does, which is often further on. *Breaks in 14.9.0* lines still run: on 14.7.0 because the member is a Token, and from 14.8.0 only because midi's temporary `TokenDocument#document` property returns the document itself (logging a deprecation warning); they break when it is removed in 14.9.0. The lines under *Other changes* are not about tokens and apply from 14.7.0. Lines that need no change are counted but not listed. Item line numbers count from the start of the item's macro. Token-set lines: survey of 2026-11-07. Everything under *Other changes*, and the lines marked *added 2026-11-15*, come from reading CAT 0.1.7 against midi 14.7.0 and dnd5e 6.1.0 on 2026-11-15.
 
+**Redone for CAT 0.1.8 on 2026-11-16.** 0.1.8 changes none of the lines that read a token set or a hook target: every entry below is still in 0.1.8, and only line numbers moved (they are 0.1.8's). The `convertLength` entry is new for 0.1.8 (7 calls, was 1), and *Checked, no change* lists what 0.1.8 added.
+
 See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the general advice and the other modules.
 
 ## When each group breaks
@@ -63,7 +65,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Why:** Line 385 shows `t.name` only when `t.visible`. A TokenDocument has no `visible`, so players see every target as Unknown. `workflow.targets.tokens` gives the canvas tokens, so `t.visible` works as before, whichever way the set reads.
 
-- `scripts/utilities/workflowUtils.mjs:697`
+- `scripts/utilities/workflowUtils.mjs:720`
 
   **Before:**
 
@@ -106,7 +108,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/handlers/weapon.mjs:118`
+- `scripts/handlers/weapon.mjs:117`
 
   **Before:**
 
@@ -122,7 +124,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/lib/event.mjs:414`
+- `scripts/lib/event.mjs:417`
 
   **Before:**
 
@@ -174,7 +176,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
 These are targets of `midi-qol.preTargetDamageApplication`, or members of the `hit` / `missed` arrays CAT builds from the token sets for weapon mastery macros. From 14.8.0 each is a TokenDocument, so the After code reads it directly. Code that must also run with the fallback on (the 14.7.0 default) takes the document with `const doc = t instanceof TokenDocument ? t : t.document;`.
 
-- `scripts/lib/event.mjs:453`, `:454` (`token` is the target of `midi-qol.preTargetDamageApplication`)
+- `scripts/lib/event.mjs:456`, `:457` (`token` is the target of `midi-qol.preTargetDamageApplication`)
 
   **Before:**
 
@@ -224,7 +226,7 @@ These are targets of `midi-qol.preTargetDamageApplication`, or members of the `h
 
   **Fallback:** needs the fallback off (TokenDocuments).
 
-- `scripts/handlers/weapon.mjs:132-133` build `hit` and `missed` from the sets, so mastery macros now get TokenDocuments. Building them from `.documents` makes that explicit.
+- `scripts/handlers/weapon.mjs:131-132` build `hit` and `missed` from the sets, so mastery macros now get TokenDocuments. Building them from `.documents` makes that explicit.
 
   **Before:**
 
@@ -274,7 +276,7 @@ These are targets of `midi-qol.preTargetDamageApplication`, or members of the `h
 
   **Fallback:** needs the fallback off (TokenDocuments).
 
-- `scripts/handlers/weapon.mjs:47` (member of `hit`)
+- `scripts/handlers/weapon.mjs:46` (member of `hit`)
 
   **Before:**
 
@@ -290,7 +292,7 @@ These are targets of `midi-qol.preTargetDamageApplication`, or members of the `h
 
   **Fallback:** needs the fallback off (TokenDocuments).
 
-- `scripts/handlers/weapon.mjs:71`, `:72` (member of `hit`)
+- `scripts/handlers/weapon.mjs:70`, `:71` (member of `hit`)
 
   **Before:**
 
@@ -367,24 +369,24 @@ Already safe when the property is removed, but warn until then (`x.document ?? x
   'ConfigSettings.autoApplyDamage': {fix: 'yesCard'}
   ```
 
-- `scripts/handlers/troubleshooter.mjs:30, 280` require and read `midi-qol.ReplaceDefaultActivities`. midi keeps the setting registered only for this; drop both so it can go.
+- `scripts/handlers/troubleshooter.mjs:31, 292` require and read `midi-qol.ReplaceDefaultActivities`. midi keeps the setting registered only for this; drop both so it can go.
 
   **Before:**
 
   ```js
-  // line 29
+  // line 30
   'EnableWorkflow': {fix: true},
   'ReplaceDefaultActivities': {fix: true},
-  // line 280
+  // line 292
   ...['EnableWorkflow', 'ReplaceDefaultActivities'].map(key => ({status: 'info', label: _loc(game.settings.settings.get(`midi-qol.${key}`).name), detail: formatValue(game.settings.get('midi-qol', key))})),
   ```
 
   **After:**
 
   ```js
-  // line 29
+  // line 30
   'EnableWorkflow': {fix: true},
-  // line 280
+  // line 292
   ...['EnableWorkflow'].map(key => ({status: 'info', label: _loc(game.settings.settings.get(`midi-qol.${key}`).name), detail: formatValue(game.settings.get('midi-qol', key))})),
   ```
 
@@ -392,10 +394,10 @@ Already safe when the property is removed, but warn until then (`x.document ?? x
 
 | Pattern | Lines | Until | Use |
 |---|---|---|---|
-| `ditem.damageDetail` | 12: `scripts/utilities/workflowUtils.mjs:332, 347, 362, 395, 421, 422, 725, 726, 727`; `scripts/mechanics/regionDamage.mjs:22, 24, 28` | midi 14.9.0 | `ditem.calculatedDamages` |
-| `ditem.rawDamageDetail` | 6: `workflowUtils.mjs:333, 396, 424, 425, 728, 729` | midi 14.9.0 | `ditem.damages` |
+| `ditem.damageDetail` | 12: `scripts/utilities/workflowUtils.mjs:332, 347, 362, 395, 429, 430, 749, 750, 751`; `scripts/mechanics/regionDamage.mjs:22, 24, 28` | midi 14.9.0 | `ditem.calculatedDamages` |
+| `ditem.rawDamageDetail` | 6: `workflowUtils.mjs:333, 396, 432, 433, 752, 753` | midi 14.9.0 | `ditem.damages` |
 | `ditem.calcDamageOptions?.midi` | 1: `workflowUtils.mjs:374` | midi 14.9.0 | `ditem.options?.midi` |
-| `dnd5e.utils.convertLength(distance, units, 'ft', {strict: false})` | 1: `scripts/utilities/tokenUtils.mjs:33` | dnd5e 6.3 | `convertLength(distance, units, {to: 'ft', strict: false, legacy: false}).value` |
+| `dnd5e.utils.convertLength(value, from, to)` and `(value, from, to, {strict: false})` | 7: `scripts/utilities/distanceUtils.mjs:9, 19, 62`; `scripts/utilities/workflowUtils.mjs:552, 553`; `scripts/utilities/dataUtils.mjs:138`; `scripts/patches/dataModel.mjs:216` | dnd5e 6.3 | `convertLength(value, from, {to, strict: false, legacy: false}).value` |
 
 One example per pattern; the other lines change the same way.
 
@@ -441,26 +443,39 @@ One example per pattern; the other lines change the same way.
   const midiOptions = ditem.options?.midi;
   ```
 
-- `convertLength` (`scripts/utilities/tokenUtils.mjs:33`)
+- `convertLength` (`scripts/utilities/distanceUtils.mjs:19`, `:62`). 0.1.8 moved the conversion out of `tokenUtils.getDistance` into the new `distanceUtils`, and added six more calls; each warns twice on dnd5e 6.1 (the positional `to`, and the plain number returned).
 
   **Before:**
 
   ```js
-  return dnd5e.utils.convertLength(distance, units, 'ft', {strict: false}).toNearest(0.01);
+  // line 19
+  return dnd5e.utils.convertLength(distance, scene.grid.units, 'ft', {strict: false});
+  // line 62
+  return dnd5e.utils.convertLength(Number(value), units, 'ft');
   ```
 
   **After:**
 
   ```js
-  return dnd5e.utils.convertLength(distance, units, {to: 'ft', strict: false, legacy: false}).value.toNearest(0.01);
+  // line 19
+  return dnd5e.utils.convertLength(distance, scene.grid.units, {to: 'ft', strict: false, legacy: false}).value;
+  // line 62
+  return dnd5e.utils.convertLength(Number(value), units, {to: 'ft', legacy: false}).value;
   ```
 
 ### Optional
 
-- `scripts/utilities/actorUtils.mjs:391` `hasUsedReaction` wraps `MidiQOL.hasUsedReaction`, which doesn't see dnd5e's *No Reactions* effect. It is the one wrapper all of CPR's reaction checks use.
+- `scripts/utilities/actorUtils.mjs:411` `hasUsedReaction` wraps `MidiQOL.hasUsedReaction`, which doesn't see dnd5e's *No Reactions* effect. It is the one wrapper all of CPR's reaction checks use.
 - About 14 `activity.type === '…'` tests could use `isLike`.
-- `scripts/utilities/workflowUtils.mjs:395, 726` add damage entries to a target's damage record without dnd5e 6.1's `potential`. midi 14.7.0 skips an entry that has none, so nothing breaks. With `potential` (the same shape as `active`), midi's damage card tooltip labels the entry when a trait is in `potential` but not in `active`: an entry pushed with `potential: {type: {resistance: true}}` shows as `4 Cold | resistance ignored`, one without shows as `3 Fire` (checked on midi 14.7.0, 2026-11-16).
+- `scripts/utilities/workflowUtils.mjs:395, 750` add damage entries to a target's damage record without dnd5e 6.1's `potential`. midi 14.7.0 skips an entry that has none, so nothing breaks. With `potential` (the same shape as `active`), midi's damage card tooltip labels the entry when a trait is in `potential` but not in `active`: an entry pushed with `potential: {type: {resistance: true}}` shows as `4 Cold | resistance ignored`, one without shows as `3 Fire` (checked on midi 14.7.0, 2026-11-16).
 
 ### Checked, no change
+
+New in 0.1.8, all fine against midi 14.7.0:
+
+- `scripts/utilities/dataUtils.mjs:274` calls `MidiQOL.createConditionData(context)` with `workflow`, `target`, `actor`, `item`, `activity`, `token` and `effect`, all of which midi accepts.
+- `scripts/utilities/workflowUtils.mjs:545` (`getRange`) reads `workflow.rangeDetails?.range`, which midi sets.
+- `scripts/utilities/tokenUtils.mjs:29-31` (`getDistance`) returns midi's distance when it is below 0 and converts it otherwise, and the new `isWithinDistance` (`:43-46`) requires `distance >= 0`. midi's `Infinity` for a distance that can't be measured is not below 0, so it goes through the unit conversion; by reading it stays `Infinity`, which is out of any range (not run). `scripts/utilities/dialogUtils.mjs:880` would show it in a target dialog's distance label.
+- `scripts/handlers/grapple.mjs:151` no longer calls `MidiQOL.checkActivityRange`.
 
 Every `MidiQOL.*` name CAT uses is still exported; the `midi-qol.premades.*` hooks, `workflow.tracker`, `flankingAdvantage`, `targetDescriptors`, `hitDisplayData` and `setTargets` exist; summon bonuses are set on the activity's `bonuses`, so dnd5e 6.1 applies them as its effect.

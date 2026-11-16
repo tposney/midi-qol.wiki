@@ -414,11 +414,11 @@ workflow.targets = targets;
 - **After code** on the module pages is written for the fallback off; each entry says whether it needs that or works with the fallback on or off.
 - **Deprecated:** works and warns until the version given on the module's page (14.8.0 or 14.9.0 for midi's own).
 
-Counts are distinct lines or sites; those marked ~ come from pattern searches. Token-set lines for CAT, CPR, Gambit's and MISC were surveyed on 2026-11-07; everything else was read on 2026-11-15.
+Counts are distinct lines or sites; those marked ~ come from pattern searches. Token-set lines for CAT, CPR, Gambit's and MISC were surveyed on 2026-11-07; everything else was read on 2026-11-15. CAT was re-read against 0.1.8 on 2026-11-16.
 
 | Module | Breaks in 14.8.0: needs a Token | Must change now: other | Deprecated | Breaks in 14.9.0 (`.document`) |
 |---|---|---|---|---|
-| [CAT 0.1.7](Token-Survey-CAT) | 2 | 2 | 20 | 14 |
+| [CAT 0.1.8](Token-Survey-CAT) | 2 | 2 | 26 | 14 |
 | [CPR 2.1.7](Token-Survey-CPR) | 12 (3 fixed by one CAT change) | 0 | 15 | 154 |
 | [Gambit's Premades 3.0.5](Token-Survey-Gambits) | 12 | 3 | ~12 | 66 listed, ~130 sites |
 | [MISC 2.0.2](Token-Survey-MISC) | 9 | 6 | 23 | 27 |
