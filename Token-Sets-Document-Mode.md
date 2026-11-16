@@ -74,6 +74,23 @@ Code written for sets of Tokens reads `member.document`. midi gives TokenDocumen
 
 A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can be ignored: once the property is gone `x.document` is undefined for a TokenDocument and the line falls back to `x`. dnd5e (`TargetsField.getDescriptors`), Simple Cover 5e and Sequencer do this.
 
+### The `tokenDocumentSets` setting: a fallback until 14.8.0
+
+A GM whose world depends on a module that still needs Tokens from a token set can turn the old reading back on:
+
+```js
+await MidiQOL.setTokenDocumentSets(false);   // the whole world; reloads every client
+MidiQOL.tokenDocumentSets();                 // true when sets read as TokenDocuments
+```
+
+With the setting off, reading a set (iteration, `size`, `first()`, `map`/`filter`/`some`) gives the canvas tokens again, and `size` counts only members that have one. Everything else stays as on this page:
+
+- `set.documents`, `set.tokens`, `set.uuids` and `set.count` give the same in both settings, so code that uses them works either way.
+- Target hooks and target macros are given TokenDocuments either way.
+- The `member.document` property is there either way.
+
+The setting is hidden (no entry in the settings menu), is on by default and **is removed in midi-qol 14.8.0**. It is a stopgap for GMs, not something to write code for: from 14.8.0 a set always reads as TokenDocuments.
+
 ### Distances that can't be measured
 
 From 14.7.0, `MidiQOL.getDistance` and `MidiQOL.computeDistance` return `Infinity` (`MidiQOL.UNMEASURABLE_DISTANCE`), not -1, when there is no distance to measure:
