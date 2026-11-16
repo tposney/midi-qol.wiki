@@ -6,9 +6,38 @@ Modules with a small midi-qol integration, read on 2026-11-15 against midi-qol 1
 
 See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the general advice and the larger modules.
 
+## When each group breaks
+
+| Group on this page | Breaks in | Until then |
+|---|---|---|
+| *Must change: other* | **14.7.0** or earlier, as each entry says | Nothing defers these: they are damage and dnd5e 6.1 changes, not token changes. |
+| *Breaks in 14.8.0: needs a Token* | **14.8.0** | Works on 14.7.0 with the fallback on (the default): token sets and target hooks still give canvas Tokens. Breaks on 14.7.0 in a world with the fallback off. |
+| *Deprecated* | The version each entry gives (**14.8.0** for midi's) | Works and warns. |
+| *Breaks in 14.9.0: works only with `.document`* | **14.9.0** | Works throughout 14.7.x and 14.8.x. With the fallback off (always, from 14.8.0) it works because midi gives TokenDocuments a temporary `document` property, and warns. |
+
+See the [timeline](Token-Sets-Document-Mode#timeline) for the three versions.
+
+## Testing the After code
+
+midi-qol 14.7.0 ships with the **fallback on**: token sets and target hooks give canvas Tokens, as in 14.6.x, so the token-set Before code on this page keeps working. In 14.8.0 the fallback is gone and they give TokenDocuments.
+
+The After code is written for the **fallback off**, which is what 14.8.0 does. To test it on 14.7.0, turn the fallback off in a test world:
+
+```js
+await MidiQOL.setTokenDocumentSets(true);   // fallback off: TokenDocuments; reloads every client
+await MidiQOL.setTokenDocumentSets(false);  // fallback on again: canvas Tokens (the 14.7.0 default)
+```
+
+Each entry with After code says which it needs:
+
+- **works with the fallback on or off:** the After code reads through `set.documents`, `set.tokens`, `set.uuids` or `set.count` (or checks what it was given), so it can be released now and runs on 14.7.0, 14.8.0 and 14.9.0.
+- **needs the fallback off (TokenDocuments):** the After code reads a set member or a hook's target directly as a TokenDocument. It is right from 14.8.0, and on 14.7.0 only in a world with the fallback off; with the fallback on, the member is still a Token and the Before code is the one that works. To release it before 14.8.0, take the document first: `const doc = t instanceof TokenDocument ? t : t.document;`.
+
+The labels come from the form of the code, not from running it. What each hook is given in each mode is in [Hook arguments](Token-Sets-Document-Mode#hook-arguments).
+
 ## Token Cover (tokencover 0.10.2)
 
-**Must change for 14.7.0: needs a Token**
+**Breaks in 14.8.0: needs a Token**
 - `scripts/Midiqol.js:36, 42` (hook `midi-qol.prePreambleComplete`; `targets` is `workflow.targets`, line 21)
 
   **Before:**
@@ -28,6 +57,8 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   // line 42
   const out = await coverAttackWorkflow(token, targets.tokens, { actionType, attacker });
   ```
+
+  **Fallback:** works with the fallback on or off.
 
   **Why:** the cover dialog copies the members and uses them as Tokens (`defender.tokencover`, `CoverDialog.js:703`). `targets.tokens` is an array of the canvas tokens, which the dialog's constructor accepts (`targets.forEach`, `CoverDialog.js:56`).
 

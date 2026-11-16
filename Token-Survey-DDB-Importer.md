@@ -6,11 +6,40 @@ ddb-importer 7.5.9, read on 2026-11-15 against midi-qol 14.7.0 and dnd5e 6.1.0: 
 
 See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the general advice and the other modules.
 
-| Must change: needs a Token | Must change: other | Deprecated | Work only with `.document` |
+## When each group breaks
+
+| Group on this page | Breaks in | Until then |
+|---|---|---|
+| *Other changes: Must change now* | **14.7.0** or earlier, as each entry says | Nothing defers these: they are damage and dnd5e 6.1 changes, not token changes. |
+| *Breaks in 14.8.0: needs a Token* | **14.8.0** | Works on 14.7.0 with the fallback on (the default): token sets and target hooks still give canvas Tokens. Breaks on 14.7.0 in a world with the fallback off. |
+| *Deprecated* | **14.8.0** at the earliest | Works and warns. midi removes its 14.6.x deprecations in 14.8.0. |
+| *Breaks in 14.9.0: works only with `.document`* | **14.9.0** | Works throughout 14.7.x and 14.8.x. With the fallback off (always, from 14.8.0) it works because midi gives TokenDocuments a temporary `document` property, and warns. |
+
+See the [timeline](Token-Sets-Document-Mode#timeline) for the three versions.
+
+## Testing the After code
+
+midi-qol 14.7.0 ships with the **fallback on**: token sets and target hooks give canvas Tokens, as in 14.6.x, so the token-set Before code on this page keeps working. In 14.8.0 the fallback is gone and they give TokenDocuments.
+
+The After code is written for the **fallback off**, which is what 14.8.0 does. To test it on 14.7.0, turn the fallback off in a test world:
+
+```js
+await MidiQOL.setTokenDocumentSets(true);   // fallback off: TokenDocuments; reloads every client
+await MidiQOL.setTokenDocumentSets(false);  // fallback on again: canvas Tokens (the 14.7.0 default)
+```
+
+Each entry with After code says which it needs:
+
+- **works with the fallback on or off:** the After code reads through `set.documents`, `set.tokens`, `set.uuids` or `set.count` (or checks what it was given), so it can be released now and runs on 14.7.0, 14.8.0 and 14.9.0.
+- **needs the fallback off (TokenDocuments):** the After code reads a set member or a hook's target directly as a TokenDocument. It is right from 14.8.0, and on 14.7.0 only in a world with the fallback off; with the fallback on, the member is still a Token and the Before code is the one that works. To release it before 14.8.0, take the document first: `const doc = t instanceof TokenDocument ? t : t.document;`.
+
+The labels come from the form of the code, not from running it. What each hook is given in each mode is in [Hook arguments](Token-Sets-Document-Mode#hook-arguments).
+
+| Break in 14.8.0: needs a Token | Must change now: other | Deprecated | Break in 14.9.0 (`.document`) |
 |---|---|---|---|
 | 2 | 9 (all older) | 9 | 5 |
 
-### Must change for 14.7.0: needs a Token (2)
+### Breaks in 14.8.0: needs a Token (2)
 
 - `macros/spells/hailOfThorns.js:109, 116-117`
 
@@ -32,6 +61,8 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   templateOptions.y = targetToken.center?.y ?? 0;
   ```
 
+  **Fallback:** works with the fallback on or off.
+
   **Why:** a TokenDocument has no `center`, so the template lands at 0,0. `workflow.targets.tokens[0]` is the canvas token; it is `undefined` for a target with no canvas token.
 
 - `macros/items/javelinOfLightning.js:44, 47`
@@ -52,9 +83,11 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   const ray = new Ray(sourceToken.center, targetToken.center);
   ```
 
+  **Fallback:** works with the fallback on or off.
+
   **Why:** the same. Line 98 reads `targetToken.id`, which a Token also has.
 
-### Work only with `.document` (5)
+### Breaks in 14.9.0: works only with `.document` (5)
 
 - `macros/feats/planarWarrior.js:34, 43`
 
@@ -74,6 +107,8 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   value: target.uuid,
   ```
 
+  **Fallback:** works with the fallback on or off.
+
 - `macros/feats/planarWarrior.js:175`
 
   **Before:**
@@ -87,6 +122,8 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   ```js
   const targetUuid = currentWorkflow.hitTargets.documents[0].uuid;
   ```
+
+  **Fallback:** works with the fallback on or off.
 
 - `macros/spells/hailOfThorns.js:113`
 
@@ -125,6 +162,8 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   else if (t.document.disposition === -targetDocument.disposition) {
   ```
 
+  **Fallback:** works with the fallback on or off.
+
   **Why:** `target` is a TokenDocument from sneakAttack.js:43 and a Token from sneakAttack.js:56, so the helper has to take both. `t` is a canvas token (`canvas.tokens.placeables`), so `t.document` stays.
 
 - `src/effects/DDBEffectHelper.ts:1291-1296`, `:1319-1324`
@@ -157,11 +196,13 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   }
   ```
 
+  **Fallback:** works with the fallback on or off.
+
   **Why:** the old line also passes a TokenDocument as `actor`; pass the member's actor.
 
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
-### Must change (all older than 14.7.0)
+### Must change now (all older than 14.7.0)
 
 - `macros/monsterFeatures/loathsomeLimbs.js:27-28`
 
@@ -370,7 +411,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
   **Why:** dnd5e 6 has no `dnd5e.useItem` hook. The handler's body (`AbilityTemplate.fromItem`, line 127) was not checked against dnd5e 6.1.
 
-### Deprecated (works, warns)
+### Deprecated (works, warns; 14.8.0 at the earliest)
 
 - `armorOfAgathys.js:27`, `boomingBlade.js:139`, `witchBolt.js:25`, `items/wounding.js:55`, `fireShield.js:41`: `DamageOnlyWorkflow(…, { itemCardId })`
 
