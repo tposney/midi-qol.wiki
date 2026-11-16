@@ -396,6 +396,7 @@ One example per pattern; the other lines change the same way.
 
 - `scripts/utilities/actorUtils.mjs:391` `hasUsedReaction` wraps `MidiQOL.hasUsedReaction`, which doesn't see dnd5e's *No Reactions* effect. It is the one wrapper all of CPR's reaction checks use.
 - About 14 `activity.type === '…'` tests could use `isLike`.
+- `scripts/utilities/workflowUtils.mjs:395, 726` add damage entries to a target's damage record without dnd5e 6.1's `potential`. midi 14.7.0 skips an entry that has none, so nothing breaks. With `potential` (the same shape as `active`), midi's damage card tooltip labels the entry when a trait is in `potential` but not in `active`: an entry pushed with `potential: {type: {resistance: true}}` shows as `4 Cold | resistance ignored`, one without shows as `3 Fire` (checked on midi 14.7.0, 2026-11-16).
 
 ### Checked, no change
 

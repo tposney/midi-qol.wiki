@@ -62,9 +62,9 @@ Each entry shows the code now (**Before**) and its replacement (**After**). Wher
   if (workflow.targets.count > 1 || !target) return;
   ```
 
-  **Why:** The target goes to `findValidTokens` as `targetedToken` (line 16) and to `spellEffect` as `at`/`to` (lines 105-107). Both expect a Token on the canvas.
+  **Why:** The target goes to `spellEffect` as `at`/`to` (lines 105-107). `spellEffect` reads the Token's `center` and `w`; given a TokenDocument it does not throw, but draws at the token's top-left corner, one grid square wide. `findValidTokens` (line 16) accepts a TokenDocument: it only passes the target to `MidiQOL.computeDistance` and `MidiQOL.canSee`.
 
-  `findValidTokens` and the animation need a Token, so take it with `.tokens`, and count every member with `count`.
+  The animation needs the canvas token, so take it with `.tokens`, and count every member with `count`.
 
 - `scripts/automations/spells/dimensionDoor.js:4`
 
@@ -102,9 +102,9 @@ Each entry shows the code now (**Before**) and its replacement (**After**). Wher
   if(!targets.length && hasConcApplied) {
   ```
 
-  **Why:** Line 111 passes the target to `spellEffect({at: target})`, whose location needs the Token's `center`.
+  **Why:** Line 111 passes the target to `spellEffect({at: target})`. `spellEffect` reads the Token's `center` and `w`; given a TokenDocument it does not throw, but draws at the token's top-left corner, one grid square wide.
 
-  The animation needs Tokens, so read them with `.tokens`. That gives an array, so the empty check uses `length`.
+  The animation needs the canvas tokens, so read them with `.tokens`. That gives an array, so the empty check uses `length`.
 
 - `scripts/automations/spells/scatter.js:4`
 
@@ -1228,9 +1228,9 @@ In the After code a set is read through `.documents` or `.uuids` where that is a
   let target = workflow.hitTargets.tokens[0];
   ```
 
-  **Why:** Line 5 passes the target to `spellEffect({at: target})`, whose location needs the Token's `center`.
+  **Why:** Line 5 passes the target to `spellEffect({at: target})`. `spellEffect` reads the Token's `center` and `w`; given a TokenDocument it does not throw, but draws at the token's top-left corner, one grid square wide.
 
-  Both animations need Tokens, so take them with `.tokens`.
+  Both animations need the canvas token, so take it with `.tokens`.
 
 - `Doom (gps-homebrew-items !items!Pl0vhabdk4fmlQ7S:12)`
 

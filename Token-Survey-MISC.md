@@ -629,6 +629,28 @@ Copies of `attackWorkflow.targets` (l.6934, 7078), read in `itemUse`:
 
   **Why:** `.documents` makes the copy hold TokenDocuments on any midi version, so `t.uuid` is always right.
 
+- `dist/midi-item-showcase-community.mjs:13785` Negative Energy Flood (added 2026-11-16)
+
+  **Before:**
+
+  ```js
+  // line 13735
+  const target = workflow.hitTargets.first();
+  // line 13785, in isTargetDead(workflow, target)
+  (dmgItem) => dmgItem.targetUuid === target.document.uuid && dmgItem.oldHP !== 0 && dmgItem.newHP === 0
+  ```
+
+  **After:**
+
+  ```js
+  // line 13735
+  const target = workflow.hitTargets.first();
+  // line 13785
+  (dmgItem) => dmgItem.targetUuid === target.uuid && dmgItem.oldHP !== 0 && dmgItem.newHP === 0
+  ```
+
+  **Why:** `target` is a member of `hitTargets`, a TokenDocument on 14.7.0.
+
 ## Other changes in midi-qol 14.7.0 and dnd5e 6.1
 
 ### Must change

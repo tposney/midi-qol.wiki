@@ -44,7 +44,7 @@ So `set.tokens` can be shorter than `set.documents`, and differs between clients
 midi makes a Token of its own when a use needs a token for an actor that has no canvas token: the actor using the item (an item used from a sheet or the sidebar with no token on the viewed scene), or an actor a use targets as itself (a self-target activity, self effects, an over-time effect's use). That Token is built from the actor's prototype token and is never added to the scene or the canvas:
 
 - it has no id and no uuid, so it is in `set.tokens`, `set.documents` and `set.count` but not in `set.uuids`;
-- its position is the prototype's (0, 0), so distances, sight and cover measured to it mean nothing;
+- its position is the prototype's (0, 0), so sight and cover measured to it mean nothing, and midi's distance functions treat it as [unmeasurable](#distances-that-cant-be-measured);
 - `token.actor` and `token.document.actor` are the actor, which is all it is for.
 
 midi never makes one for a target that has a TokenDocument: a target on another scene or level stays a TokenDocument with no Token.
@@ -73,6 +73,28 @@ In a target macro (`isDamaged`, `isHit`, `isSave`… run for the target's actor)
 Code written for sets of Tokens reads `member.document`. midi gives TokenDocuments a `document` property that returns the document itself, so that code keeps working, and logs a deprecation warning naming the line (once per line). The property will be removed in a later release; the warning names the version.
 
 A warning from a line that reads `x.document ?? x` (or `x?.document ?? x`) can be ignored: once the property is gone `x.document` is undefined for a TokenDocument and the line falls back to `x`. dnd5e (`TargetsField.getDescriptors`), Simple Cover 5e and Sequencer do this.
+
+### Distances that can't be measured
+
+From 14.7.0, `MidiQOL.getDistance` and `MidiQOL.computeDistance` return `Infinity` (`MidiQOL.UNMEASURABLE_DISTANCE`), not -1, when there is no distance to measure:
+
+- the two tokens are on different scenes;
+- one of them is on the viewed scene but not on the canvas (a level that isn't being viewed);
+- one of them has no token: a missing argument, an actor with no token on the scene, or the Token midi made for one (above);
+- no scene is being viewed.
+
+-1 still means walls block (total cover).
+
+`Infinity` is out of any range, so the usual comparisons give the right answer: `d <= range` is false and `d > range` is true. Before 14.7.0 these cases gave -1, which `d <= range` read as in range and `d > range` as in reach. Write range tests so both values are out of range:
+
+```js
+const d = MidiQOL.getDistance(token, target);
+const inRange = 0 <= d && d <= range;   // false for -1 and for Infinity
+```
+
+`MidiQOL.checkDistance(token, target, range)` makes the same test. Check `Number.isFinite(d)` before showing a distance, since `Infinity` prints as "Infinity" and becomes `null` in JSON.
+
+To find out why a distance can't be measured, use `MidiQOL.measureTokens(a, b, options)` (Tokens, TokenDocuments or uuids). It gives `{ ok: true, distance }`, or `{ ok: false, reason }` with `reason` one of `"blocked"` (walls), `"differentScene"`, `"notDrawn"` (not on the level being viewed), `"noPosition"` (no token) or `"noCanvas"`.
 
 ### Damage in 14.7.0
 
@@ -336,7 +358,7 @@ Counts are distinct lines or sites; those marked ~ come from pattern searches. T
 | [CAT 0.1.7](Token-Survey-CAT) | 2 | 2 | 20 | 14 |
 | [CPR 2.1.7](Token-Survey-CPR) | 12 (3 fixed by one CAT change) | 0 | 15 | 154 |
 | [Gambit's Premades 3.0.5](Token-Survey-Gambits) | 12 | 3 | ~12 | 66 listed, ~130 sites |
-| [MISC 2.0.2](Token-Survey-MISC) | 9 | 6 | 23 | 26 |
+| [MISC 2.0.2](Token-Survey-MISC) | 9 | 6 | 23 | 27 |
 | [ddb-importer 7.5.9](Token-Survey-DDB-Importer) | 2 | 9 (all older) | 9 | 5 |
 | [tokencover 0.10.2](Token-Survey-Other-Modules) | 2 | 1 (older) | 0 | 0 |
 | [flash-rolls-5e 1.30.8](Token-Survey-Other-Modules) | 0 | 2 (older) | 2 | 0 |
