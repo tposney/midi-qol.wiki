@@ -334,7 +334,7 @@ Counts are distinct lines or sites; those marked ~ come from pattern searches. T
 | Module | Must change: needs a Token | Must change: other | Deprecated | Works only with `.document` |
 |---|---|---|---|---|
 | [CAT 0.1.7](Token-Survey-CAT) | 2 | 2 | 20 | 14 |
-| [CPR 2.1.7](Token-Survey-CPR) | 12 (3 fixed by one CAT change) | 0 | 15 | 153 |
+| [CPR 2.1.7](Token-Survey-CPR) | 12 (3 fixed by one CAT change) | 0 | 15 | 154 |
 | [Gambit's Premades 3.0.5](Token-Survey-Gambits) | 12 | 3 | ~12 | 66 listed, ~130 sites |
 | [MISC 2.0.2](Token-Survey-MISC) | 9 | 6 | 23 | 26 |
 | [ddb-importer 7.5.9](Token-Survey-DDB-Importer) | 2 | 9 (all older) | 9 | 5 |

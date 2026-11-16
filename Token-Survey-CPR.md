@@ -8,7 +8,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
 
 | Token-set lines | Need a change | Work only with `.document` | Must change for 14.7.0 | No change needed |
 |---|---|---|---|---|
-| 535 | 163 | 153 | 10 | 372 |
+| 536 | 164 | 154 | 10 | 372 |
 
 ### Must change for 14.7.0: needs a Token (10)
 
@@ -201,7 +201,7 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   **Why:** `token !== workflow.token` is always true, so a use targeting only the caster still counts as affecting another creature.
 
 
-### Work only with `.document` (153)
+### Work only with `.document` (154)
 
 - `scripts/macros/all/actions/help.mjs:4`
 
@@ -2686,6 +2686,22 @@ See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the
   ```js
   const targets = workflow.targets.uuids;
   ```
+
+- `scripts/macros/weaponMasteries/swift.mjs:13` (added 2026-11-16)
+
+  **Before:**
+
+  ```js
+  flags: {'chris-premades': {swift: {weapon: workflow.item.uuid, target: token.document.uuid}}}
+  ```
+
+  **After:**
+
+  ```js
+  flags: {'chris-premades': {swift: {weapon: workflow.item.uuid, target: token.uuid}}}
+  ```
+
+  **Why:** `token` is a member of the `missed` array CAT builds from the workflow's token sets, so on 14.7.0 it is a TokenDocument.
 
 
 ### Must change for 14.7.0: needs a Token (added 2026-11-15)
