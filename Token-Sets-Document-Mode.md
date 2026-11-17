@@ -7,6 +7,8 @@ midi-qol 14.7.0 starts two changes that macro and module authors need to act on:
 1. **TokenDocuments instead of Tokens, in three releases.** A workflow's token sets and midi's target hooks are moving from Tokens to TokenDocuments, so that a target on another scene or another level (one with no [canvas token](#canvas-tokens-and-settokens)) is a target like any other. 14.7.0 still gives Tokens by default ([the fallback](#the-fallback) is on), 14.8.0 gives TokenDocuments (the fallback is removed), and 14.9.0 removes the `member.document` stopgap. See the [timeline](#timeline).
 2. **dnd5e 6.1, in 14.7.0.** Damage records changed shape, midi's damage entries use dnd5e's names, and the attacker's damage rules (ignore, downgrade) replace DAE's `idi`/`idr`/`idv` keys. See [Damage in 14.7.0](#damage-in-1470).
 
+It also adds a few things a module may meet: effects a skill check ends (`flags.midi-qol.stanch`), a marker on damage-card undo, massive damage, and more sample items retired for CPR's. See [New in 14.7.0](#new-in-1470-and-14613).
+
 The first part of this page is general advice. [What each module needs to change](#what-each-module-needs-to-change) links to a page per module.
 
 ## The fallback
@@ -213,7 +215,7 @@ const resisted = d.active?.type?.resistance
 | `rawDamageDetail` | `damages` | 14.9.0 (read and write) |
 | `calcDamageOptions` | `options` | 14.9.0 (read and write) |
 | `damageDetails` | filter `calculatedDamages` / `damages` by `midiCategory` | 14.8.0, read only: it is rebuilt on each read, so writes into it are lost |
-| `healingAdjustedTotalDamage` | `hpDamage + tempDamage` | 14.8.0, read only: setting it does nothing |
+| `healingAdjustedTotalDamage` | `hpDamage + tempDamage` (what the creature lost) | 14.8.0, read only: setting it does nothing. The old name still gives the damage before it is limited to the creature's hit points |
 | `damageSelector`, `damageMods` | | gone |
 
 The old names are not on a copy of an entry (`{...entry}`, `deepClone`, a serialized entry sent to another client).
@@ -237,6 +239,42 @@ The old names are not on a copy of an entry (`{...entry}`, `deepClone`, a serial
 
 - `flags.midi-qol.undoDamage` holds each target's calculated damage and the raw damage once; `totalDamage` and `rawTotalDamage` are no longer there. Read damage from `damageList` or the `midi-qol.isDamaged` / `midi-qol.preTargetDamageApplication` hooks, not the card's flags.
 - One resistance button per damage type (no *All Damage Resistance* button); downgrades show on the target's buttons.
+
+### New in 14.7.0 (and 14.6.13)
+
+These are additions, not breaking changes, but a module that ends effects, applies healing or kills characters may meet them.
+
+**Stanching: `flags.midi-qol.stanch`.** An effect can be marked as one a skill check ends. The flag is the effect's own flag (an object or text) or a change with that key:
+
+```
+dc=15, skill=med, range=5, healing=spell
+```
+
+| Field | Meaning | Default |
+|---|---|---|
+| `dc` | The check's DC (a bare number is the DC) | 10 |
+| `skill` | The skill rolled | `med` |
+| `range` | How close, in feet, another creature must be | 5 |
+| `healing` | Restoring hit points also ends it: `none`, `spell`, `magical` (a spell or a magic item) or `any` | `none` |
+
+- It ends when the affected creature rolls that skill and reaches the DC, or when a creature within range rolls it with the affected creature targeted. midi listens on `dnd5e.rollSkill`, so any roll of the skill counts.
+- midi ends the effect through its GM socket, removing every stack of a stacking DAE effect.
+- midi's infernal wound, *Devil's Glaive*, *Wounding Weapon* and *Longsword of Wounding* use it. The old Stabilize route is gone with the Generic Actions item.
+
+**Damage-card undo is marked.** When midi's damage card puts hit points back, the options passed to `dnd5e.preApplyDamage` carry a non-enumerable `midiUndo: true`. A handler that reacts to healing (hit points rising) should skip those:
+
+```js
+Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
+  if (options?.midiUndo) return;   // an undo, not healing
+  // ...
+});
+```
+
+**Massive damage.** With *Enforce death saves* on, a character dropped to 0 hit points by damage whose remainder equals or exceeds its hit point maximum gets three death save failures and the Dead status (not with the vitality item). The damage card's multiplier Apply counts death save failures too, and its undo restores them. A macro that sets overkill damage on a damage entry (a "kill outright" effect) now does kill a character.
+
+**Sample items retired for CPR's.** In 14.7.0 (and 14.6.13) midi's *Aid*, *Chill Touch*, *Command*, *Dragon's Breath*, *Guiding Bolt*, *Mass Cure Wounds*, *Pass without Trace*, *Radiant Strikes*, *Sanctuary*, *Shield*, *Thunderwave*, *Toll the Dead* and the actions *Check Cover*, *Generic Actions*, *Hide*, *Influence*, *Knock Out*, *Ready*, *Shove*, *Squeeze*, *Study*, *Suffocation* and *Underwater* are removed. Their CAT macros (source `midi-qol`) stay registered for copies still on actors and are removed in 14.8.0. A cast activity, advancement or compendium that links to one of those items by uuid needs repointing.
+
+**midi's sample items name their CAT source.** In the compiled pack an automation whose identifier is midi's only one carries `flags.cat.automation.source: "midi-qol"`, as CPR's items carry theirs, so a copy dragged from the compendium is recognised by CAT's CatKit. Creature copies that share an identifier (Parry, Swallow, Regeneration, Death Burst, Life Drain, Stench) do not.
 
 ### Other dnd5e 6.1 changes
 
