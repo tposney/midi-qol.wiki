@@ -7,7 +7,7 @@ midi-qol 14.7.0 starts two changes that macro and module authors need to act on:
 1. **TokenDocuments instead of Tokens, in three releases.** A workflow's token sets and midi's target hooks are moving from Tokens to TokenDocuments, so that a target on another scene or another level (one with no [canvas token](#canvas-tokens-and-settokens)) is a target like any other. 14.7.0 still gives Tokens by default ([the fallback](#the-fallback) is on), 14.8.0 gives TokenDocuments (the fallback is removed), and 14.9.0 removes the `member.document` stopgap. See the [timeline](#timeline).
 2. **dnd5e 6.1, in 14.7.0.** Damage records changed shape, midi's damage entries use dnd5e's names, and the attacker's damage rules (ignore, downgrade) replace DAE's `idi`/`idr`/`idv` keys. See [Damage in 14.7.0](#damage-in-1470).
 
-It also adds a few things a module may meet: effects a skill check ends (`flags.midi-qol.stanch`), a marker on damage-card undo, massive damage, and more sample items retired for CPR's. See [New in 14.7.0](#new-in-1470-and-14613).
+It also adds a few things a module may meet: effects a skill check ends (`flags.midi-qol.stanch`), a marker on damage-card undo, massive damage, and more sample items retired for CPR's. See [New in 14.7.0](#new-in-1470-and-14613), and [Also changed in 14.7.0](#also-changed-in-1470-and-14614) for the save bonus, cover and activity names.
 
 The first part of this page is general advice. [What each module needs to change](#what-each-module-needs-to-change) links to a page per module.
 
@@ -61,7 +61,7 @@ The damage items are explained in [Damage in 14.7.0](#damage-in-1470), with what
 - The target that `midi-qol.preTargetSave`, `midi-qol.preTargetDamageApplication`, `midi-qol.isDamaged` / `isHealed` and `midi-qol.premades.checkHitTarget` pass, and the `target` in `saveDisplayData` / `hitDisplayData` entries, is a TokenDocument.
 - So lines that use a member or hook target as a canvas token go wrong: `t.center`, `t.bounds`, `t.w` / `t.h`, `t.visible`, `t === workflow.token`, `tokens.includes(t)`, or passing it to code that needs a placeable. These are the *Breaks in 14.8.0: needs a Token* lines on the module pages. See [Token sets](#1-token-sets) and [Hooks that pass a target](#2-hooks-that-pass-a-target).
 - Lines that read `t.document.x` keep working: midi gives TokenDocuments a temporary `document` property that returns the document itself and logs a deprecation warning naming the line.
-- midi's 14.6.x deprecations are removed, among them reading `damageDetails` and `healingAdjustedTotalDamage`, `MidiQOL.Workflow.getWorkflowByActivityUuid`, `DamageOnlyWorkflow#itemCard` and the old usage-card flags.
+- midi's 14.6.x deprecations are removed, among them reading `damageDetails` and `healingAdjustedTotalDamage`, `MidiQOL.Workflow.getWorkflowByActivityUuid`, `DamageOnlyWorkflow#itemCard`, the old usage-card flags, and `flags.midi-qol.deathSaveBonus` / `concentrationSaveBonus` set directly on an actor.
 
 ### 14.9.0: `member.document` removed
 
@@ -229,9 +229,9 @@ The old names are not on a copy of an entry (`{...entry}`, `deepClone`, a serial
 | `dnd5e.damage.ignore.vulnerability` | ignores the target's vulnerability |
 | `dnd5e.damage.downgrade` | immunity becomes resistance; resistance with no immunity becomes normal damage |
 
-- dnd5e collects them for each damage roll into `rollConfig.applicationOptions` (visible in `dnd5e.preRollDamage`). `workflow.damageRules` holds a use's rules.
+- dnd5e collects them for each damage roll into `rollConfig.applicationOptions` (visible in `dnd5e.preRollDamage`). `workflow.damageRules` holds a use's rules: one set for all the use's damage, taken from its latest main damage roll (rolling the damage again replaces it). Rules per damage roll (main, other, bonus) are planned for 14.8.0.
 - midi applies them to the damage it applies, merged with the activity's *Ignore Damage Traits*, and keeps them through the damage card's undo and redo. As on dnd5e's damage card, the GM can't switch a rule off for one target.
-- Damage with no dnd5e damage roll (`MidiQOL.applyTokenDamage`, `applyTokenDamageMany`, `DamageOnlyWorkflow`) gets the rules too, collected for the source actor and item.
+- Damage with no dnd5e damage roll (`MidiQOL.applyTokenDamage`, `applyTokenDamageMany`, `DamageOnlyWorkflow`) gets the rules too, collected for the source actor and item. The source actor is the workflow's actor, else the item's; until 14.7.0 these two functions took the attacker's ignore traits from the target.
 - midi's own *Downgrade Immunity* option is one step only: immunity becomes resistance.
 - **DAE's attacker keys `system.traits.idi.value`, `idr.value` and `idv.value` are deprecated** for these rules. DAE 14.6.10 migrates stored effects, one rule per damage type; a removal (`-fire`) is left as it is. Ignoring immunity now gives full damage to a target that is only immune (it was half).
 
@@ -275,6 +275,13 @@ Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
 **Sample items retired for CPR's.** In 14.7.0 (and 14.6.13) midi's *Aid*, *Chill Touch*, *Command*, *Dragon's Breath*, *Guiding Bolt*, *Mass Cure Wounds*, *Pass without Trace*, *Radiant Strikes*, *Sanctuary*, *Shield*, *Thunderwave*, *Toll the Dead* and the actions *Check Cover*, *Generic Actions*, *Hide*, *Influence*, *Knock Out*, *Ready*, *Shove*, *Squeeze*, *Study*, *Suffocation* and *Underwater* are removed. Their CAT macros (source `midi-qol`) stay registered for copies still on actors and are removed in 14.8.0. A cast activity, advancement or compendium that links to one of those items by uuid needs repointing.
 
 **midi's sample items name their CAT source.** In the compiled pack an automation whose identifier is midi's only one carries `flags.cat.automation.source: "midi-qol"`, as CPR's items carry theirs, so a copy dragged from the compendium is recognised by CAT's CatKit. Creature copies that share an identifier (Parry, Swallow, Regeneration, Death Burst, Life Drain, Stench) do not.
+
+### Also changed in 14.7.0 (and 14.6.14)
+
+- **A save or check activity's own bonus.** midi adds `save.bonus` / `check.bonus` (the activity's bonus formula) to the saves and checks it rolls for a use, and to rolls from the card's Save and Check buttons; it was left out before. midi skips it when the roll already has an `activityBonus` part, so code that passes dnd5e's own part (`rolls: [{ parts: ["@activityBonus"], data: { activityBonus } }]`) is not doubled. Code that added the bonus some other way (a number folded into the roll) now adds it twice. Rolls from the card's buttons carry the card as `system.origin`.
+- **Cover.** Total cover from walls is midi's rule, walls that block movement, whichever cover module is chosen: with Simple Cover, `MidiQOL.computeCoverBonus` gives total cover (`Infinity`) for a movement wall and not for a sight-only wall, and the module supplies partial cover. Target confirmation's "in cover" counts a cover status. Alternative Token Cover 14.0.1 is supported, with its limits on the [other modules](Token-Survey-Other-Modules) page.
+- **Activity names.** With *Activity Prefix* off, midi's activities have dnd5e's names again ("Attack", not "Midi Attack"; they were prefixed from 14.6.9 to 14.6.13). Find an activity by `type` or identifier, not by name.
+- **`flags.midi-qol.deathSaveBonus` and `concentrationSaveBonus` set directly on an actor** work with a warning until 14.8.0 (effects using them are mapped by DAE to `system.attributes.death.roll.bonus` / `system.attributes.concentration.roll.bonus`).
 
 ### Other dnd5e 6.1 changes
 
@@ -452,16 +459,16 @@ workflow.targets = targets;
 - **After code** on the module pages is written for the fallback off; each entry says whether it needs that or works with the fallback on or off.
 - **Deprecated:** works and warns until the version given on the module's page (14.8.0 or 14.9.0 for midi's own).
 
-Counts are distinct lines or sites; those marked ~ come from pattern searches. Token-set lines for CAT, CPR, Gambit's and MISC were surveyed on 2026-11-07; everything else was read on 2026-11-15. CAT was re-read against 0.1.8 on 2026-11-16.
+Counts are distinct lines or sites; those marked ~ come from pattern searches. Token-set lines for CAT, CPR, Gambit's and MISC were surveyed on 2026-11-07; everything else was read on 2026-11-15. CAT was re-read against 0.1.8 on 2026-11-16. On 2026-11-18, after 14.7.0 was released, this page was checked against the released code, every code citation on the CPR page was checked against CPR 2.1.8 (which 14.7.0's sample item changes rely on) and the Token Cover section against tokencover 14.0.1.
 
 | Module | Breaks in 14.8.0: needs a Token | Must change now: other | Deprecated | Breaks in 14.9.0 (`.document`) |
 |---|---|---|---|---|
 | [CAT 0.1.8](Token-Survey-CAT) | 2 | 2 | 26 | 14 |
-| [CPR 2.1.7](Token-Survey-CPR) | 12 (3 fixed by one CAT change) | 0 | 15 | 154 |
+| [CPR 2.1.8](Token-Survey-CPR) | 12 (3 fixed by one CAT change) | 0 | 14 | 152 |
 | [Gambit's Premades 3.0.5](Token-Survey-Gambits) | 12 | 3 | ~12 | 66 listed, ~130 sites |
 | [MISC 2.0.2](Token-Survey-MISC) | 9 | 6 | 23 | 27 |
 | [ddb-importer 7.5.9](Token-Survey-DDB-Importer) | 2 | 9 (all older) | 9 | 5 |
-| [tokencover 0.10.2](Token-Survey-Other-Modules) | 2 | 1 (older) | 0 | 0 |
+| [tokencover 14.0.1](Token-Survey-Other-Modules) | 2 | 1 (older) | 0 | 0 |
 | [flash-rolls-5e 1.30.8](Token-Survey-Other-Modules) | 0 | 2 (older) | 2 | 0 |
 | [crlngn-ui 4.6.1](Token-Survey-Other-Modules) | 0 | 0 | 3 | 0 |
 | [custom-dnd5e 5.6.0](Token-Survey-Other-Modules) | 0 | 0 | 2 | 0 |

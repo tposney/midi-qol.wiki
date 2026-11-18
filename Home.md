@@ -11,7 +11,7 @@ midi-qol automates attacks, damage, saving throws and effects for the D&D 5e sys
 | 14.0.x | 14 | 5.3 | `v14` |
 | 13.0.x | 13 | 5.2.4 to 5.3 | `v13` |
 
-14.6.13 is the last 14.6 release: from 14.7.0 midi-qol is for dnd5e 6.1 or later.
+14.7.0 was released on 2026-11-18 and needs dnd5e 6.1 and DAE 14.6.10. 14.6.14 is the last 14.6 release: from 14.7.0 midi-qol is for dnd5e 6.1 or later. Foundry's update check offers 14.7.0 to a dnd5e 6.0 world, with a warning that it needs dnd5e 6.1; to stay on dnd5e 6.0, install 14.6.14 from its own manifest: `https://github.com/tposney/midi-qol/releases/download/v14.6.14/module.json`
 
 ## Documents
 
@@ -24,7 +24,7 @@ Each document is kept per version line; pick the one for your midi-qol.
 | **Macros** | The macro writer's reference: onUse macros, the workflow, token sets, damage, the `MidiQOL` API | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/MACROS.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/MACROS.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/MACROS.md) · [13](https://github.com/tposney/midi-qol/blob/v13/MACROS.md) |
 | **Flags** | Every `flags.midi-qol` key an effect can set | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/FLAGS.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/FLAGS.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/FLAGS.md) · [13](https://github.com/tposney/midi-qol/blob/v13/FLAGS.md) |
 | **Workflow flowchart** | The steps of a use, from targeting to effects | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/docs/flowchart.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/docs/flowchart.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/docs/flowchart.md) · [13](https://github.com/tposney/midi-qol/blob/v13/docs/flowchart.md) |
-| **Workflow fields** | What a workflow holds and when each field is set | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/docs/workflowfields-2026-10-30.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/docs/workflowfields-2026-10-30.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/docs/workflowfields-2026-02-01.md) · [13](https://github.com/tposney/midi-qol/blob/v13/docs/workflowfields-2026-02-01.md) |
+| **Workflow fields** | What a workflow holds and when each field is set | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/docs/workflowfields-2026-11-17.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/docs/workflowfields-2026-10-30.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/docs/workflowfields-2026-02-01.md) · [13](https://github.com/tposney/midi-qol/blob/v13/docs/workflowfields-2026-02-01.md) |
 | **Changelog** | What changed in each release | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/Changelog.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/Changelog.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/Changelog.md) · [13](https://github.com/tposney/midi-qol/blob/v13/Changelog.md) |
 
 ## Migrating to 14.7 (macro writers and module authors)

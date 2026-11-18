@@ -35,35 +35,39 @@ Each entry with After code says which it needs:
 
 The labels come from the form of the code, not from running it. What each hook is given in each mode is in [Hook arguments](Token-Sets-Document-Mode#hook-arguments).
 
-## Token Cover (tokencover 0.10.2)
+## Token Cover (tokencover 14.0.1)
+
+Re-read on 2026-11-18 against tokencover 14.0.1, its first Foundry 14 release (0.10.2 was Foundry 13 only). The entries below are unchanged from 0.10.2 apart from line numbers.
+
+On Foundry 14 midi-qol supports it as a cover calculator, within limits its own code sets: `targetCover` (the method midi calls) is cached per attacker and recalculated when the attacker moves, not when walls change; a wall with no level assigned gives no cover in a scene with levels; total cover follows walls that block sight; and `CoverCalculator.createCoverCalculatorForTokenLocation` still measures from the token's real position, so cover for a save against an area is measured from the caster.
 
 **Breaks in 14.8.0: needs a Token**
-- `scripts/Midiqol.js:36, 42` (hook `midi-qol.prePreambleComplete`; `targets` is `workflow.targets`, line 21)
+- `scripts/Midiqol.js:37, 43` (hook `midi-qol.prePreambleComplete`; `targets` is `workflow.targets`, line 22)
 
   **Before:**
 
   ```js
-  // line 36
+  // line 37
   const out = await coverAttackWorkflow(template, targets, { actionType, attacker });
-  // line 42
+  // line 43
   const out = await coverAttackWorkflow(token, targets, { actionType, attacker });
   ```
 
   **After:**
 
   ```js
-  // line 36
+  // line 37
   const out = await coverAttackWorkflow(template, targets.tokens, { actionType, attacker });
-  // line 42
+  // line 43
   const out = await coverAttackWorkflow(token, targets.tokens, { actionType, attacker });
   ```
 
   **Fallback:** works with the fallback on or off.
 
-  **Why:** the cover dialog copies the members and uses them as Tokens (`defender.tokencover`, `CoverDialog.js:703`). `targets.tokens` is an array of the canvas tokens, which the dialog's constructor accepts (`targets.forEach`, `CoverDialog.js:56`).
+  **Why:** the cover dialog copies the members and uses them as Tokens (`defender.tokencover`, `CoverDialog.js:475, 502`). `targets.tokens` is an array of the canvas tokens, which the dialog's constructor accepts (`targets.forEach`, `CoverDialog.js:69`).
 
 **Must change: other (since dnd5e 4)**
-- `scripts/Midiqol.js:25`
+- `scripts/Midiqol.js:26`
 
   **Before:**
 
@@ -77,9 +81,9 @@ The labels come from the form of the code, not from running it. What each hook i
   const actionType = workflow.activity?.actionType;
   ```
 
-  **Why:** lines 27 and 41 compare it with `"rsak"` / `"rwak"`. `actionType` is on activities, so this is always undefined and the handler returns before the cover dialog for every non-template attack.
+  **Why:** lines 28 and 42 compare it with `"rsak"` / `"rwak"`. `actionType` is on activities, so this is always undefined and the handler returns before the cover dialog for every non-template attack.
 
-Optional: `scripts/IgnoresCover.js:178` reads `flags.midi-qol.sharpShooter`; also read `flags.dnd5e.sharpShooter`.
+Optional: `scripts/IgnoresCover.js:160` reads `flags.midi-qol.sharpShooter`; also read `flags.dnd5e.sharpShooter`.
 
 ## Flash Rolls 5e (flash-rolls-5e 1.30.8)
 

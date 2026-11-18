@@ -6,6 +6,8 @@ From midi-qol 14.8.0 a workflow's token sets (`workflow.targets`, `hitTargets`, 
 
 See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the general advice and the other modules.
 
+**Checked against CPR 2.1.8 on 2026-11-18.** The survey was made on CPR 2.1.7. Every entry's file, line and code was compared with 2.1.8: four entries are gone (their code was removed), ten moved, eight changed code (mostly `getDistance(...) <= n` to `isWithinDistance(..., n)`) and are shown as 2.1.8 has them, and two lines new in 2.1.8 are added (`generic/targetCreatureTypes.mjs:21`, `modern/monsters/construct/shieldGuardian/bound.mjs:24`). New lines were found from the 2.1.7 to 2.1.8 differences that mention a token set, a target hook, a damage entry name or a distance call; the *No change needed* count is 2.1.7's.
+
 ## When each group breaks
 
 | Group on this page | Breaks in | Until then |
@@ -37,7 +39,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
 | Token-set lines | Need a change | Break in 14.9.0 (`.document`) | Break in 14.8.0 (needs a Token) | No change needed |
 |---|---|---|---|---|
-| 536 | 164 | 154 | 10 | 372 |
+| 534 | 162 | 152 | 10 | 372 |
 
 ### Breaks in 14.8.0: needs a Token (10)
 
@@ -246,7 +248,7 @@ The labels come from the form of the code, not from running it. What each hook i
   **Why:** `token !== workflow.token` is always true, so a use targeting only the caster still counts as affecting another creature.
 
 
-### Breaks in 14.9.0: works only with `.document` (154)
+### Breaks in 14.9.0: works only with `.document` (152)
 
 - `scripts/macros/all/actions/help.mjs:4`
 
@@ -296,22 +298,6 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/all/classFeatures/barbarian/zealot/zealousPresence.mjs:5`
-
-  **Before:**
-
-  ```js
-  const oldTargets = Array.from(workflow.targets).map(t => t.document);
-  ```
-
-  **After:**
-
-  ```js
-  const oldTargets = workflow.targets.documents;
-  ```
-
-  **Fallback:** works with the fallback on or off.
-
 - `scripts/macros/all/classFeatures/bard/bardicInspiration.mjs:6`
 
   **Before:**
@@ -324,22 +310,6 @@ The labels come from the form of the code, not from running it. What each hook i
 
   ```js
   const target = workflow.targets.documents[0];
-  ```
-
-  **Fallback:** works with the fallback on or off.
-
-- `scripts/macros/all/classFeatures/bard/glamour/mantleOfInspiration.mjs:6`
-
-  **Before:**
-
-  ```js
-  const oldTargets = Array.from(workflow.targets).map(t => t.document);
-  ```
-
-  **After:**
-
-  ```js
-  const oldTargets = workflow.targets.documents;
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -429,13 +399,13 @@ The labels come from the form of the code, not from running it. What each hook i
   **Before:**
 
   ```js
-  if (tokenUtils.getDistance(token, workflow.targets.first().document) <= 60) return;
+  if (tokenUtils.isWithinDistance(token, workflow.targets.first().document, 60)) return;
   ```
 
   **After:**
 
   ```js
-  if (tokenUtils.getDistance(token, workflow.targets.documents[0]) <= 60) return;
+  if (tokenUtils.isWithinDistance(token, workflow.targets.documents[0], 60)) return;
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -472,13 +442,13 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/all/equipment/dancingSword.mjs:36`
+- `scripts/macros/all/equipment/dancingSword.mjs:35`
 
   **Before:**
 
   ```js
   const targetToken = workflow.targets.first();
-  // line 40
+  // line 39
   await animation.macros.play(sword, targetToken.document, {...options, damageType: getDamageType(workflow), ...getTargetResult(workflow, targetToken)});
   ```
 
@@ -486,7 +456,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
   ```js
   const targetToken = workflow.targets.documents[0];
-  // line 40
+  // line 39
   await animation.macros.play(sword, targetToken, {...options, damageType: getDamageType(workflow), ...getTargetResult(workflow, targetToken)});
   ```
 
@@ -517,7 +487,7 @@ The labels come from the form of the code, not from running it. What each hook i
   ```js
   const target = workflow.hitTargets.first();
   // line 35
-  const distance = tokenUtils.getDistance(token, target.document) - token.parent.grid.distance;
+  const distance = tokenUtils.getDistance(token, target.document) - distanceUtils.fromGridSpaces(token.parent, 1);
   // line 38
   await tokenUtils.slideToken(token, {sourceToken: target.document, distance: -distance});
   // line 43
@@ -529,7 +499,7 @@ The labels come from the form of the code, not from running it. What each hook i
   ```js
   const target = workflow.hitTargets.documents[0];
   // line 35
-  const distance = tokenUtils.getDistance(token, target) - token.parent.grid.distance;
+  const distance = tokenUtils.getDistance(token, target) - distanceUtils.fromGridSpaces(token.parent, 1);
   // line 38
   await tokenUtils.slideToken(token, {sourceToken: target, distance: -distance});
   // line 43
@@ -1146,15 +1116,15 @@ The labels come from the form of the code, not from running it. What each hook i
 
   Line 9 passes `invalid` to CAT's `removeTargets`, which matches these members as they are.
 
-- `scripts/macros/generic/damageBonusToOneRoll.mjs:69`
+- `scripts/macros/generic/damageBonusToOneRoll.mjs:73`
 
   **Before:**
 
   ```js
   const targets = narrowed ? workflow.hitTargets.filter(token => token.actor && hasEffect(token.actor) && hasType(token.actor) && inRange(token)) : undefined;
-  // line 67
-  const inRange = token => !config.attackerRange || (workflow.token && tokenUtils.getDistance(workflow.token.document, token.document) <= config.attackerRange);
-  // line 77
+  // line 71
+  const inRange = token => !config.attackerRange || (workflow.token && tokenUtils.isWithinDistance(workflow.token.document, token.document, config.attackerRange));
+  // line 85
   if (targets) bonus.targets = targets.map(token => token.document);
   ```
 
@@ -1162,17 +1132,17 @@ The labels come from the form of the code, not from running it. What each hook i
 
   ```js
   const targets = narrowed ? workflow.hitTargets.filter(token => token.actor && hasEffect(token.actor) && hasType(token.actor) && inRange(token)) : undefined;
-  // line 67
-  const inRange = token => !config.attackerRange || (workflow.token && tokenUtils.getDistance(workflow.token.document, token) <= config.attackerRange);
-  // line 77
+  // line 71
+  const inRange = token => !config.attackerRange || (workflow.token && tokenUtils.isWithinDistance(workflow.token.document, token, config.attackerRange));
+  // line 85
   if (targets) bonus.targets = Array.from(targets);
   ```
 
   **Fallback:** needs the fallback off (TokenDocuments).
 
-  Line 69 itself stays: its `inRange(token)` (line 67) and line 77 read `.document` on the members.
+  Line 73 itself stays: its `inRange(token)` (line 71) and line 85 read `.document` on the members.
 
-- `scripts/macros/generic/extraAttack.mjs:17`
+- `scripts/macros/generic/extraAttack.mjs:18`
 
   **Before:**
 
@@ -1193,13 +1163,13 @@ The labels come from the form of the code, not from running it. What each hook i
   **Before:**
 
   ```js
-  if (!workflow.targets.some(target => tokenUtils.getDistance(token, target.document) > range)) return;
+  if (!workflow.targets.some(target => !tokenUtils.isWithinDistance(token, target.document, range))) return;
   ```
 
   **After:**
 
   ```js
-  if (!workflow.targets.some(target => tokenUtils.getDistance(token, target) > range)) return;
+  if (!workflow.targets.some(target => !tokenUtils.isWithinDistance(token, target, range))) return;
   ```
 
   **Fallback:** needs the fallback off (TokenDocuments).
@@ -1328,7 +1298,23 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/generic/teleport.mjs:42`
+- `scripts/macros/generic/targetCreatureTypes.mjs:21`
+
+  **Before:**
+
+  ```js
+  const candidates = Array.from(workflow.targets).map(t => t.document);
+  ```
+
+  **After:**
+
+  ```js
+  const candidates = workflow.targets.documents;
+  ```
+
+  **Fallback:** works with the fallback on or off.
+
+- `scripts/macros/generic/teleport.mjs:59`
 
   **Before:**
 
@@ -1346,7 +1332,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
   Line 45 reads `target.object.center` on the chosen TokenDocument, which needs its canvas token; that line is the same before and after the change.
 
-- `scripts/macros/generic/teleport.mjs:49`
+- `scripts/macros/generic/teleport.mjs:66`
 
   **Before:**
 
@@ -1362,13 +1348,13 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/generic/teleport.mjs:61`
+- `scripts/macros/generic/teleport.mjs:79`
 
   **Before:**
 
   ```js
   for (const target of workflow.failedSaves) {
-  // line 62
+  // line 80
   await tokenUtils.teleportToken(target.document, {animation, options, range, requireSight: config.requireSight, centerpoint: workflow.token.center});
   ```
 
@@ -1376,13 +1362,13 @@ The labels come from the form of the code, not from running it. What each hook i
 
   ```js
   for (const target of workflow.failedSaves.documents) {
-  // line 62
+  // line 80
   await tokenUtils.teleportToken(target, {animation, options, range, requireSight: config.requireSight, centerpoint: workflow.token.center});
   ```
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/generic/wallSpell.mjs:276`
+- `scripts/macros/generic/wallSpell.mjs:275`
 
   **Before:**
 
@@ -1403,13 +1389,13 @@ The labels come from the form of the code, not from running it. What each hook i
   **Before:**
 
   ```js
-  await animation.macros.attack(workflow.token.document, workflow.targets.map(token => token.document), {...options, switchDistance: workflow.rangeDetails.range});
+  await animation.macros.attack(workflow.token.document, workflow.targets.map(token => token.document), {...options, switchDistance: workflowUtils.getRange(workflow)});
   ```
 
   **After:**
 
   ```js
-  await animation.macros.attack(workflow.token.document, workflow.targets.documents, {...options, switchDistance: workflow.rangeDetails.range});
+  await animation.macros.attack(workflow.token.document, workflow.targets.documents, {...options, switchDistance: workflowUtils.getRange(workflow)});
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -1464,22 +1450,6 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/legacy/classFeatures/barbarian/beast/callTheHunt.mjs:27`
-
-  **Before:**
-
-  ```js
-  const oldTargets = Array.from(workflow.targets).map(t => t.document).filter(t => tokenUtils.canSee(workflow.token.document, t));
-  ```
-
-  **After:**
-
-  ```js
-  const oldTargets = workflow.targets.documents.filter(t => tokenUtils.canSee(workflow.token.document, t));
-  ```
-
-  **Fallback:** works with the fallback on or off.
-
 - `scripts/macros/legacy/classFeatures/barbarian/beast/infectiousFury.mjs:10`
 
   **Before:**
@@ -1517,13 +1487,13 @@ The labels come from the form of the code, not from running it. What each hook i
   **Before:**
 
   ```js
-  if (workflow.targets.every(t => isSmallEnough(t) && tokenUtils.getDistance(t.document, workflow.token.document) <= reach)) return;
+  if (workflow.targets.every(t => isSmallEnough(t) && tokenUtils.isWithinDistance(t.document, workflow.token.document, reach))) return;
   ```
 
   **After:**
 
   ```js
-  if (workflow.targets.documents.every(t => isSmallEnough(t) && tokenUtils.getDistance(t, workflow.token.document) <= reach)) return;
+  if (workflow.targets.documents.every(t => isSmallEnough(t) && tokenUtils.isWithinDistance(t, workflow.token.document, reach))) return;
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -1594,22 +1564,6 @@ The labels come from the form of the code, not from running it. What each hook i
 
   ```js
   const target = data.workflow?.targets.documents[0];
-  ```
-
-  **Fallback:** works with the fallback on or off.
-
-- `scripts/macros/legacy/classFeatures/bard/glamour/enthrallingPerformance.mjs:6`
-
-  **Before:**
-
-  ```js
-  const oldTargets = Array.from(workflow.targets).map(t => t.document);
-  ```
-
-  **After:**
-
-  ```js
-  const oldTargets = workflow.targets.documents;
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -1841,13 +1795,13 @@ The labels come from the form of the code, not from running it. What each hook i
   **Before:**
 
   ```js
-  const validTargets = Array.from(workflow.hitTargets, token => token.document).filter(token => tokenUtils.getDistance(workflow.token.document, token) > 5);
+  const validTargets = Array.from(workflow.hitTargets, token => token.document).filter(token => !tokenUtils.isWithinDistance(workflow.token.document, token, 5));
   ```
 
   **After:**
 
   ```js
-  const validTargets = workflow.hitTargets.documents.filter(token => tokenUtils.getDistance(workflow.token.document, token) > 5);
+  const validTargets = workflow.hitTargets.documents.filter(token => !tokenUtils.isWithinDistance(workflow.token.document, token, 5));
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -2181,13 +2135,13 @@ The labels come from the form of the code, not from running it. What each hook i
   **Before:**
 
   ```js
-  const outOfReach = Array.from(workflow.targets).filter(token => tokenUtils.getDistance(hand, token.document) > range);
+  const outOfReach = Array.from(workflow.targets).filter(token => !tokenUtils.isWithinDistance(hand, token.document, range));
   ```
 
   **After:**
 
   ```js
-  const outOfReach = workflow.targets.documents.filter(token => tokenUtils.getDistance(hand, token) > range);
+  const outOfReach = workflow.targets.documents.filter(token => !tokenUtils.isWithinDistance(hand, token, range));
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -2720,7 +2674,23 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:23`
+- `scripts/macros/modern/monsters/construct/shieldGuardian/bound.mjs:24`
+
+  **Before:**
+
+  ```js
+  const wearer = wearerUuid && [...workflow.targets].find(token => token.actor?.uuid === wearerUuid)?.document;
+  ```
+
+  **After:**
+
+  ```js
+  const wearer = wearerUuid && workflow.targets.documents.find(token => token.actor?.uuid === wearerUuid);
+  ```
+
+  **Fallback:** works with the fallback on or off.
+
+- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:20`
 
   **Before:**
 
@@ -2736,37 +2706,29 @@ The labels come from the form of the code, not from running it. What each hook i
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:32`
+- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:29`
 
   **Before:**
 
   ```js
-  // line 32
+  // line 29
   const first = workflow.targets.first();
-  // line 34
-  const range = genericUtils.convertDistance(first.document.parent, automationUtils.getConfigValue(item, 'autumnRange'));
-  // line 35
-  const limits = getLimits(item, first.document.parent);
-  // line 36
+  // line 33
   const nearby = tokenUtils.findNearby(first.document, range).filter(token => token.actor && token !== workflow.token.document && !canTarget(limits, token, 'autumn'));
   ```
 
   **After:**
 
   ```js
-  // line 32
+  // line 29
   const first = workflow.targets.documents[0];
-  // line 34
-  const range = genericUtils.convertDistance(first.parent, automationUtils.getConfigValue(item, 'autumnRange'));
-  // line 35
-  const limits = getLimits(item, first.parent);
-  // line 36
+  // line 33
   const nearby = tokenUtils.findNearby(first, range).filter(token => token.actor && token !== workflow.token.document && !canTarget(limits, token, 'autumn'));
   ```
 
   **Fallback:** works with the fallback on or off.
 
-- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:46`
+- `scripts/macros/modern/speciesFeatures/mandrake/entanglingVines.mjs:43`
 
   **Before:**
 
@@ -3105,11 +3067,11 @@ Three of the *needs a Token* lines (`generic/teleport.mjs:6, 32` and `legacy/cla
 
 | Pattern | Lines | Until | Use |
 |---|---|---|---|
-| `damageDetail` on a damage entry | 15 lines in 11 files: `all/classFeatures/barbarian/relentlessRage.mjs:19, 20`, `generic/reduceMaxHP.mjs:31, 33`, `legacy/homebrew/dmgCleave.mjs:29`, `legacy/equipment/unarmedItems.mjs:52`, `legacy/equipment/magicWeapons.mjs:13, 43`, `legacy/classFeatures/wizard/schoolOfAbjuration/arcaneWard.mjs:5`, `legacy/classFeatures/wizard/bladeSinging/songOfDefense.mjs:13, 15`, `legacy/classFeatures/druid/wildShape.mjs:5`, `modern/monsters/construct/shieldGuardian/bound.mjs:7`, `modern/speciesFeatures/dhampir/vampiricBite.mjs:10`, `modern/classFeatures/warlock/greatOldOne/thoughtShield.mjs:5` | midi 14.9.0 | `calculatedDamages` |
+| `damageDetail` on a damage entry | 14 lines in 10 files: `all/classFeatures/barbarian/relentlessRage.mjs:19, 20`, `generic/reduceMaxHP.mjs:31, 33`, `legacy/homebrew/dmgCleave.mjs:29`, `legacy/equipment/unarmedItems.mjs:52`, `legacy/equipment/magicWeapons.mjs:13, 43`, `legacy/classFeatures/wizard/schoolOfAbjuration/arcaneWard.mjs:5`, `legacy/classFeatures/wizard/bladeSinging/songOfDefense.mjs:13, 15`, `legacy/classFeatures/druid/wildShape.mjs:5`, `modern/speciesFeatures/dhampir/vampiricBite.mjs:10`, `modern/classFeatures/warlock/greatOldOne/thoughtShield.mjs:5` | midi 14.9.0 | `calculatedDamages` |
 
 Every line is the same rename. One pair per code shape:
 
-- Reading the entry a damage macro is given (`legacy/equipment/magicWeapons.mjs:43`; the same shape at `reduceMaxHP.mjs:31, 33`, `arcaneWard.mjs:5`, `songOfDefense.mjs:13`, `wildShape.mjs:5`, `bound.mjs:7`, `thoughtShield.mjs:5`)
+- Reading the entry a damage macro is given (`legacy/equipment/magicWeapons.mjs:43`; the same shape at `reduceMaxHP.mjs:31, 33`, `arcaneWard.mjs:5`, `songOfDefense.mjs:13`, `wildShape.mjs:5`, `thoughtShield.mjs:5`)
 
   **Before:**
 
@@ -3167,9 +3129,9 @@ Every line is the same rename. One pair per code shape:
   ditem.calculatedDamages.push({value: -damageReduction, type: 'none'});
   ```
 
-### Fixed by 14.7.0
+### Right once sets read as TokenDocuments (14.8.0)
 
-These passed set members where CAT expects TokenDocuments, so they went wrong while sets read as Tokens; they now work unchanged: `legacy/classFeatures/warlock/undead/formOfDread.mjs:24`, `legacy/classFeatures/warlock/invocations/eldritchSmite.mjs:6`, `legacy/classFeatures/fighter/echoKnight/manifestEcho.mjs:51`.
+These pass set members to CAT helpers that read `target.uuid`, which a canvas Token does not have, so they go wrong while sets read as Tokens: on 14.6.x, and on 14.7.0 with the fallback on (the default). They work unchanged with the fallback off, which is always from 14.8.0: `legacy/classFeatures/warlock/undead/formOfDread.mjs:24`, `legacy/classFeatures/warlock/invocations/eldritchSmite.mjs:6`, `legacy/classFeatures/fighter/echoKnight/manifestEcho.mjs:51`. To be right on every version, pass `workflow.hitTargets.documents` (or `workflow.targets.documents`).
 
 ### Optional
 
