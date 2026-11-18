@@ -6,7 +6,7 @@ From midi-qol 14.8.0 a workflow's token sets (`workflow.targets`, `hitTargets`, 
 
 See [Migrating to midi-qol 14.7](Token-Sets-Document-Mode) for what changed, the general advice and the other modules.
 
-**Checked against CPR 2.1.8 on 2026-11-18.** The survey was made on CPR 2.1.7. Every entry's file, line and code was compared with 2.1.8: four entries are gone (their code was removed), ten moved, eight changed code (mostly `getDistance(...) <= n` to `isWithinDistance(..., n)`) and are shown as 2.1.8 has them, and two lines new in 2.1.8 are added (`generic/targetCreatureTypes.mjs:21`, `modern/monsters/construct/shieldGuardian/bound.mjs:24`). New lines were found from the 2.1.7 to 2.1.8 differences that mention a token set, a target hook, a damage entry name or a distance call; the *No change needed* count is 2.1.7's.
+**Redone for CPR 2.1.8 on 2026-11-18** (the survey was made on 2.1.7). Every entry's file, line and code was compared with 2.1.8, and every line that reads a workflow token set was compared between the two versions, files added and removed included. Against 2.1.7: four entries are gone (their code was removed), ten moved, eight changed code (mostly `getDistance(...) <= n` to `isWithinDistance(..., n)`) and are shown as 2.1.8 has them, and five are new: `generic/targetCreatureTypes.mjs:21`, `modern/monsters/construct/shieldGuardian/bound.mjs:24` and, in files new in 2.1.8, `all/actions/checkCover.mjs:6`, `all/actions/underwater.mjs:25` and `modern/spells/steelWindStrike.mjs:4`. The counts in the table are 2.1.8's: eleven lines that needed no change went with removed code, and ten new ones need none (`all/actions/checkCover.mjs:5`, `readySpell.mjs:67`, `underwater.mjs:22`, `modern/actions/influence.mjs:3`, `modern/feats/charmTwister.mjs:10, 47, 51, 53, 57`, `shieldGuardian/bound.mjs:10`).
 
 ## When each group breaks
 
@@ -39,7 +39,7 @@ The labels come from the form of the code, not from running it. What each hook i
 
 | Token-set lines | Need a change | Break in 14.9.0 (`.document`) | Break in 14.8.0 (needs a Token) | No change needed |
 |---|---|---|---|---|
-| 534 | 162 | 152 | 10 | 372 |
+| 536 | 165 | 155 | 10 | 371 |
 
 ### Breaks in 14.8.0: needs a Token (10)
 
@@ -248,7 +248,23 @@ The labels come from the form of the code, not from running it. What each hook i
   **Why:** `token !== workflow.token` is always true, so a use targeting only the caster still counts as affecting another creature.
 
 
-### Breaks in 14.9.0: works only with `.document` (152)
+### Breaks in 14.9.0: works only with `.document` (155)
+
+- `scripts/macros/all/actions/checkCover.mjs:6`
+
+  **Before:**
+
+  ```js
+  const selected = Array.from(workflow.targets).map(target => target.document).filter(target => target !== token);
+  ```
+
+  **After:**
+
+  ```js
+  const selected = workflow.targets.documents.filter(target => target !== token);
+  ```
+
+  **Fallback:** works with the fallback on or off.
 
 - `scripts/macros/all/actions/help.mjs:4`
 
@@ -262,6 +278,22 @@ The labels come from the form of the code, not from running it. What each hook i
 
   ```js
   const targetToken = workflow.targets.documents[0];
+  ```
+
+  **Fallback:** works with the fallback on or off.
+
+- `scripts/macros/all/actions/underwater.mjs:25`
+
+  **Before:**
+
+  ```js
+  if (tokenUtils.isWithinDistance(workflow.token.document, workflow.targets.first().document, range)) return;
+  ```
+
+  **After:**
+
+  ```js
+  if (tokenUtils.isWithinDistance(workflow.token.document, workflow.targets.documents[0], range)) return;
   ```
 
   **Fallback:** works with the fallback on or off.
@@ -2874,6 +2906,22 @@ The labels come from the form of the code, not from running it. What each hook i
   const targetToken = workflow.targets.documents[0];
   // line 5
   const cover = tokenUtils.checkCover(workflow.token.document, targetToken, {activity: workflow.activity});
+  ```
+
+  **Fallback:** works with the fallback on or off.
+
+- `scripts/macros/modern/spells/steelWindStrike.mjs:4`
+
+  **Before:**
+
+  ```js
+  const targets = Array.from(workflow.targets, target => target.document).filter(target => target !== workflow.token.document);
+  ```
+
+  **After:**
+
+  ```js
+  const targets = workflow.targets.documents.filter(target => target !== workflow.token.document);
   ```
 
   **Fallback:** works with the fallback on or off.
