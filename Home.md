@@ -15,7 +15,7 @@ midi-qol automates attacks, damage, saving throws and effects for the D&D 5e sys
 
 ## midi-next (14.20, coming)
 
-The next generation of midi-qol, for dnd5e 6.1: most automation that needed a macro becomes **rules**, data on
+The next generation of midi-qol, for dnd5e 6.1: much automation that needed a macro can become **rules**, data on
 actors, activities, items, effects and world objects. **[Start here](midi-next)**, or go straight to
 [Rules, with worked examples](midi-next-Rules).
 

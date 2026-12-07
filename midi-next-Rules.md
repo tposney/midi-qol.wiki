@@ -5,8 +5,8 @@ What rules can do, with worked examples. Start: [midi-next](midi-next). Moving o
 [rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md), [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md).
 
 A **rule** is a few lines of data saying *when* something happens, *whose* event it is, *whether* it applies, and
-*what* midi then does. midi runs it itself: no macro, no hook, nothing to install. Most automations that needed a macro
-before 14.20 are now one rule, and the rules for every sample item in Midi QOL Content are short enough to read.
+*what* midi then does. midi runs it itself: no macro, no hook, nothing to install. Many automations that needed a macro
+before 14.20 are now a rule or two, and the rules for every sample item in Midi QOL Content are short enough to read.
 
 The entry editor shows each rule as a sentence ("When the bearer is hit, if the attacker is the one who applied this,
 deal 1d6 necrotic damage to the target") and as a form. This guide shows them as their JSON. It is the stored

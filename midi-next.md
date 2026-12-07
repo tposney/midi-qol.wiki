@@ -7,7 +7,7 @@ it runs, it is tested, and it is not finished. Stored formats may still change, 
 
 ## The biggest change: rules
 
-Most of what needed a macro is now a **rule**: a few lines of data on an item, activity, effect, actor or world object
+Much of what needed a macro can now be a **rule**: a few lines of data on an item, activity, effect, actor or world object
 that say *when* something happens, *whose* event it is, *whether* it applies and *what* midi does. midi runs it
 itself. Hex, Sanctuary, Lucky, Spirit Guardians, Sentinel, metamagic and regeneration are each a rule or two, and you
 can read every sample item's automation. The editor shows rules as sentences ("When the bearer is hit, if the attacker
@@ -54,7 +54,7 @@ In the repository (branch `midi-next`):
 
 ## What midi-next is for
 
-1. **Items automated without code.** Most of what needed a macro is a rule, written in an editor that reads like
+1. **Items automated with less code.** Much of what needed a macro can be a rule, written in an editor that reads like
    rules text.
 2. **A turn that midi understands.** midi knows what a creature has spent, what it can still do and what is waiting
    on whom, and shows it.

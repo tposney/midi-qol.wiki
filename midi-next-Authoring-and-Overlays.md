@@ -164,4 +164,4 @@ the world's own and takes precedence.
 
 - A barrier's side and its direction have no fields in the editor yet; the overlay sets them.
 - An overlay can't change part of a list.
-- Stored formats may change during the beta; overlays saved during the alpha may need saving again.
+- Stored formats may change during the beta; overlays saved during the beta may need saving again.

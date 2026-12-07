@@ -6,14 +6,14 @@ What a GM and players see in midi-next that midi-qol 14.7 doesn't do. Start: [mi
 
 | | 14.x | midi-next |
 |---|---|---|
-| A feature with special behaviour | a macro | data on the item, edited as sentences |
+| A feature with special behaviour | usually a macro | often a rule: data on the item, edited as sentences |
 | Automating a book's item | a replacement item to swap in | an overlay: the book's item stays, the difference is added |
 | A player's turn | midi resolves each use | midi tracks the turn: what is spent, what is left, what is legal, and why not |
 | Prompts | one dialog per bonus or reaction | one prompt, with a deadline, answerable from a bar |
 | A reload in the middle of a use | the use is lost | the use carries on from its chat card |
 | A roll's total | the dice and a number | each term named, with where advantage came from |
 
-## 1. Items automated without macros
+## 1. Items automated with less code
 
 - **An Automation section on every item sheet** says in words what midi automates on the item, with **Edit**.
 - **The editor** reads the whole item as rules text. Each changeable part is a chip; clicking it opens only that
@@ -24,15 +24,16 @@ What a GM and players see in midi-next that midi-qol 14.7 doesn't do. Start: [mi
 
 - **No activity types to learn.** The author picks what happens to the target (an attack, a save, a check, damage,
   healing, nothing rolled) and how it is targeted; midi makes the dnd5e activity underneath.
-- **Things that were always macros are data**: metamagic, Ensnaring Strike, Spirit Guardians, Toll the Dead, Mirror
-  Image, Warding Bond, Arcane Ward, Haste, Chain Lightning, Chromatic Orb's leap, Blessed Healer. Legendary
-  Resistance and the Light property's extra attack need no item at all.
+- **Some things that needed macros are now data**: metamagic, Ensnaring Strike, Spirit Guardians, Toll the Dead,
+  Mirror Image, Warding Bond, Arcane Ward, Haste, Chain Lightning, Chromatic Orb's leap, Blessed Healer. Legendary
+  Resistance and the Light property's extra attack need no JavaScript code. Not everything can be written as a rule:
+  how much of the SRD can be has not been measured, and a rule can still run a macro for what data can't say.
 - **Overlays**: midi ships a compendium of overlay items. Each adds automation to the book's item of the same
   identifier, on every copy in the world, without replacing it. A world setting and a switch on each item turn them
   on or off.
-- **An overlay never touches an item that is already automated.** If the item is Cauldron of Plentiful Resources'
+- **An overlay stands down for an item that is already automated.** If the item is Cauldron of Plentiful Resources'
   or Coven's Automation Toolkit's automation, has an item macro or an onUse macro, or has entries of its own, midi
-  leaves it alone: nothing is added to it and the overlay's behaviour doesn't run. The item's Automation section
+  is meant to leave it alone: nothing is added to it and the overlay's behaviour doesn't run. The item's Automation section
   says which automation is in use.
 - **Macros still work**, and show in the editor as phrases ("run ⟨the item's macro⟩").
 
@@ -56,7 +57,7 @@ More: [Rules](midi-next-Rules) (worked examples), [Item specification](midi-next
   picked up.
 - **Interactions** from the token HUD: Hide, Search, Stabilize, Help, Grapple, Shove, Escape, dragging a grappled
   creature, doors, locks and traps, the free object interaction.
-- **Multiattack.** midi reads a creature's Multiattack text into a plan, opens it when Multiattack is used, and
+- **Multiattack.** midi reads a creature's Multiattack text into a plan where it can, opens it when Multiattack is used, and
   counts the attacks made as part of it. The GM can edit a plan.
 - **Legendary and lair actions** are offered to the GM at the right points of the round.
 - **Readied actions.** A use can pay its cost now and wait for its trigger, across turns and reloads.
@@ -95,7 +96,7 @@ the action bar, greyed with midi's reasons, its weapon sets being midi's hands.
 
 ## 5. Understanding what happened
 
-- **Every roll explained** on the card: each term named, the sources of a combined bonus, where advantage came
+- **Rolls explained** on the card: each term named, the sources of a combined bonus, where advantage came
   from, what changed after the roll.
 - **Reveal policy**: what players see of AC, DCs, hit or miss and save results is one policy.
 - **A combat record**: what happened since your last turn, and what your character has learned about a creature (an
@@ -121,7 +122,7 @@ module's version.
 
 ## 8. Robustness
 
-- **A use lives on its chat card**, so it continues after a reload or on another client.
+- **A use lives on its chat card**, so in most cases it continues after a reload or on another client.
 - **Closer to dnd5e.** midi works on dnd5e's own activity classes, applies damage through dnd5e, and posts damage as
   dnd5e damage messages.
 - **Failures are named.** A module's provider that throws is skipped and listed in the TroubleShooter; the
@@ -129,22 +130,24 @@ module's version.
 
 ## Automation you already have keeps working
 
-Automation that works with midi-qol 14.6 or 14.7 works with midi-next. Nothing has to be converted to try the alpha.
+Automation written for midi-qol 14.6 or 14.7 is meant to keep working with midi-next: the old forms are still read,
+and nothing has to be converted to try the beta. This has been tested with midi's own items and tests and some
+third-party modules, not with every module or world.
 
 - **Cauldron of Plentiful Resources (CPR), Coven's Automation Toolkit (CAT)** and other automation modules built
-  on midi's macros, hooks and API run as they do on 14.x. midi-next doesn't replace their items or override them with its own:
+  on midi's macros, hooks and API are expected to run as they do on 14.x. midi-next doesn't replace their items or override them with its own:
   where such a module automates an item, midi's overlay for that item stands down.
-- **Your own macros**: item macros, activity macros, onUse macros with every pass, DamageBonusMacros, macros run
-  from effects.
+- **Your own macros**: item macros, activity macros, onUse macros, DamageBonusMacros, macros run from effects.
 - **Your items and effects**: `flags.midi-qol.*` effect flags, `OverTime` effects, optional bonuses, activity
   settings (other activity, Trigger Activity, region settings, conditions).
 - **Module integrations**: the `midi-qol.*` hooks, the `MidiQOL` API and `MidiQOL.socket()`.
 - **Your settings.**
 
-Where something is on its way out there is a deprecation warning in the console, not a break. A module needs an
-update only to *use* what is new (services, steps, entries).
+Where something is on its way out there is a deprecation warning in the console, and it is removed in a later
+release (14.21, 14.22 or 14.24; see [Deprecations](https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md)).
+Until then a module needs an update only to *use* what is new (services, steps, rules).
 
-If something that works on 14.7 doesn't on the alpha, that is a bug: please report it.
+If something that works on 14.7 doesn't on the beta, please report it.
 
 ## What is gone or different
 

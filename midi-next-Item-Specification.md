@@ -169,7 +169,7 @@ item**. See [Authoring and overlays](midi-next-Authoring-and-Overlays).
 - Anything needing a calculation or a lookup no action offers: use the `macro` action for that part and keep the
   rest as data.
 - A list changed in part (one damage part among several) can't be carried by an overlay's changed fields.
-- The measure of coverage against the SRD has not been run; gaps found in the alpha are wanted as issues.
+- The measure of coverage against the SRD has not been run; gaps found in the beta are wanted as issues.
 
 ## Adding vocabulary
 
