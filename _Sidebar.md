@@ -9,6 +9,14 @@
 - [Architecture](midi-next-Architecture)
 - [Extending midi](midi-next-Extending)
 
+**midi-next reference**
+- [API reference](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/README.md)
+- [Rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md)
+- [Rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md)
+- [Facts](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/facts.md) · [Points](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/points.md)
+- [Services](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/services.md)
+- [Deprecations](https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md)
+
 **Token sets**
 - [Document mode](Token-Sets-Document-Mode)
 - [Survey: CAT](Token-Survey-CAT)

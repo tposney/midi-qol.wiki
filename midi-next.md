@@ -52,6 +52,13 @@ In the repository (branch `midi-next`):
 [deprecations]: https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md
 [api]: https://github.com/tposney/midi-qol/blob/midi-next/docs/api/README.md
 
+## API reference
+
+Generated from midi-next's source and its doc comments: [the API reference][api], with pages for
+[functions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/functions.md), [hooks](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/hooks.md), [facts](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/facts.md),
+[points](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/points.md), [services](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/services.md), [rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md),
+[rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md), [tags](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/tags.md) and [deprecated members](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/deprecated.md).
+
 ## What midi-next is for
 
 1. **Items automated with less code.** Much of what needed a macro can be a rule, written in an editor that reads like
