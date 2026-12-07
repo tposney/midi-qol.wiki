@@ -78,8 +78,15 @@ A bar docked at the bottom or a window, per player. Foundry's hotbar stays the d
 - **Click to attack**: pick an attack, then click its target.
 - Out of combat: light sources with time left, rests, exploration actions.
 
-HUDs are roles (the action bar, the party, the turn order) that modules can fill. Argon Combat HUD is supported as
-the action bar, greyed with midi's reasons, its weapon sets being midi's hands.
+HUDs are roles (the action bar, the party, the turn order) that modules can fill, chosen in midi's **Turn HUD**
+setting. Other options:
+
+- **[Midi QOL DAS HUD](https://github.com/tposney/midi-das-hud)**, a separate module (not released yet): a port of
+  Darshyne's DAS · Combat UI onto midi's turn model, with an action bar (tabbed actions, weapon sets, the d20 panel,
+  end turn with the movement ring), party portraits and an initiative strip. What it shows comes from midi: actions,
+  bonus actions and reactions, movement and attacks left, and why something is greyed out. It is adapted from DAS ·
+  Combat UI under its MIT licence, and is not made or endorsed by Darshyne.
+- **Argon Combat HUD** as the action bar, greyed with midi's reasons, its weapon sets being midi's hands.
 
 ## 4. Prompts and waiting
 
