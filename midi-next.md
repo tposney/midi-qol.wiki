@@ -61,8 +61,9 @@ In the repository (branch `midi-next`):
 3. **An open module.** Every mechanic midi decides can be replaced, extended or switched off by another module
    without patching midi.
 
-A world on midi-qol 14.7 keeps working: settings, effect flags, onUse macros, hooks and API are kept, with deprecation
-warnings where something is on its way out ([Deprecations][deprecations]).
+The aim is that a world on midi-qol 14.7 keeps working: settings, effect flags, onUse macros, hooks and API are
+kept, with deprecation warnings where something is on its way out ([Deprecations][deprecations]). That is the
+intention, not a guarantee: many interactions with other modules and worlds have not been tested, so back up first.
 
 ## Requirements
 
@@ -96,8 +97,9 @@ taken before trying midi-next rather than carrying a world back by hand.
   attack, reminders, the "around me" view. The movement budget is shown but not enforced by default.
 - **English only for the new text.** The editor's and the sentences' strings are not translated yet.
 - **Lightly tested at the table.** Built and covered by automated tests, but hardly used in play yet.
-- **Other modules work as with 14.7** until they use the new services. Adapters for Coven's Automation Toolkit exist
-  on midi's side and are still to be reviewed with its author.
+- **Other modules are meant to work as with 14.7** until they use the new services; most have not been tried with
+  midi-next. Adapters for Coven's Automation Toolkit exist on midi's side and are still to be reviewed with its
+  author.
 
 ## Reporting
 

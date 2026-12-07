@@ -135,26 +135,29 @@ module's version.
 - **Failures are named.** A module's provider that throws is skipped and listed in the TroubleShooter; the
   TroubleShooter's Automation tab lists what automates each item.
 
-## Automation you already have keeps working
+## Automation you already have: the aim is that it keeps working
 
-Automation written for midi-qol 14.6 or 14.7 is meant to keep working with midi-next: the old forms are still read,
-and nothing has to be converted to try the beta. This has been tested with midi's own items and tests and some
-third-party modules, not with every module or world.
+The intention is that automation written for midi-qol 14.6 or 14.7 keeps working with midi-next, with nothing to
+convert before trying the beta. That is a goal, not a promise: midi's own items and tests have been run against it,
+but many interactions with other modules, macros and worlds have not been looked at, and some will behave
+differently.
+
+What midi-next sets out to keep:
 
 - **Cauldron of Plentiful Resources (CPR), Coven's Automation Toolkit (CAT)** and other automation modules built
-  on midi's macros, hooks and API are expected to run as they do on 14.x. midi-next doesn't replace their items or override them with its own:
-  where such a module automates an item, midi's overlay for that item stands down.
+  on midi's macros, hooks and API. midi-next is designed not to replace their items or override them with its own:
+  where such a module automates an item, midi's overlay for that item is meant to stand down.
 - **Your own macros**: item macros, activity macros, onUse macros, DamageBonusMacros, macros run from effects.
 - **Your items and effects**: `flags.midi-qol.*` effect flags, `OverTime` effects, optional bonuses, activity
   settings (other activity, Trigger Activity, region settings, conditions).
 - **Module integrations**: the `midi-qol.*` hooks, the `MidiQOL` API and `MidiQOL.socket()`.
 - **Your settings.**
 
-Where something is on its way out there is a deprecation warning in the console, and it is removed in a later
+Where something is on its way out the plan is a deprecation warning in the console, then removal in a later
 release (14.21, 14.22 or 14.24; see [Deprecations](https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md)).
-Until then a module needs an update only to *use* what is new (services, steps, rules).
+Until then the aim is that a module needs an update only to *use* what is new (services, steps, rules).
 
-If something that works on 14.7 doesn't on the beta, please report it.
+If something that works on 14.7 doesn't on the beta, please report it: reports are how these gaps get found.
 
 ## What is gone or different
 
