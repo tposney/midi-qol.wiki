@@ -1,19 +1,29 @@
 # midi-next: authoring items, and overlays
 
-How to build an automated item in the editor, and how overlay items automate the book's items without replacing
-them. What an item can say: [Item specification](midi-next-Item-Specification). Start: [midi-next](midi-next).
+How to build an automated item, and how overlay items automate the book's items without replacing them. What you
+see when editing depends on whether **[Midi QOL Editor](https://github.com/tposney/midi-qol-editor)** is active
+([companion modules](midi-next-Companion-Modules)). What an item can say: [Item specification](midi-next-Item-Specification). Start: [midi-next](midi-next).
 
 ## Authoring an item
 
-### Where
+### Where you edit
 
-An item's sheet has an **Automation** section. It reads out everything midi automates on the item, and **Edit**
-opens the editor: one window for the whole item, with a part for the item, each activity and each effect.
+| | midi-qol alone | with Midi QOL Editor |
+|---|---|---|
+| What the sheet shows | a summary of the item's rules in words, on dnd5e's item, activity and effect sheets | the same, with a button to open the item view |
+| Where rules are edited | on each document: an activity's **Rules** tab; an item's or effect's **Midi QOL settings** (header menu → Rules). One document at a time, as a form or as sentences | the **item view**: one window for the whole item, a part for the item, each activity and each effect, as sentences, a form or JSON |
+| The activity itself (its roll, targeting, damage, effects) | dnd5e's activity sheet | the activity card in the item view: the activity read as a sentence and edited in place |
+| Recipes, named terms, overlays shown as the item they make, the Automation tab | not available | yes |
 
-The editor is for GMs unless the world allows players (world setting *Players can edit entries*). The view it opens in (Sentences,
-Form, JSON) is remembered.
+Both store the same data: an item made with the Editor runs, and can be edited on the sheets, in a world without it.
 
-### From nothing
+Rules are for GMs unless the world allows players (world setting *Players can edit rules*). The Editor remembers the
+view it opens in (Sentences, Form, JSON).
+
+### From nothing (with Midi QOL Editor)
+
+Without the Editor, make the activity on dnd5e's sheet and add rules on its Rules tab (and the item's and effects'
+Midi QOL settings); the [Rules](midi-next-Rules) page shows the rules to write.
 
 1. **Add what it does.** Pick what happens to the target: an attack, a save, a check, damage, healing, or nothing
    rolled. midi creates the dnd5e activity.
@@ -45,7 +55,7 @@ Form, JSON) is remembered.
 
 ### Checking
 
-- The Automation section on the sheet is the summary a player sees.
+- The rules summary on the sheet is what a player sees.
 - `MidiQOL.preview(activity, targets)` says what a use would do; the card of a real use explains each roll.
 - The TroubleShooter's **Automation** tab lists, per actor, what automates each item and why a rule or overlay
   doesn't apply.
@@ -76,7 +86,7 @@ visible among the item's enchantments, recording the overlay and its version.
 ### Turning overlays on and off
 
 - World setting **Overlay items** (on by default): whether overlays apply at all.
-- On an item's sheet, in the Automation section: **Default**, **Enable** or **Disable** for that item, whatever
+- In an item's Midi QOL settings (or Midi QOL Editor's item view): **Default**, **Enable** or **Disable** for that item, whatever
   the world says.
 
 ### One automation per item
@@ -88,10 +98,10 @@ tab lists them all.
 When several overlays match an item, one stands: the world's own overlay items, then compendiums the GM marked,
 then modules', then midi's. Load order doesn't matter.
 
-### midi's Overlays compendium
+### The Overlays compendium (Midi QOL Content)
 
-*MidiQOL Overlays* holds 33 overlays, in folders as the sample items (Spells by level, Features, Monster Features).
-Among them:
+*MidiQOL Overlays*, in [Midi QOL Content](https://github.com/tposney/midi-qol-content), holds 59 overlays, in folders as
+the sample items (Spells by level, Features, Monster Features). Among them:
 
 - **Barriers**: Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Wall of Fire, Wall of Thorns.
 - **Areas that linger or move**: Moonbeam, Cloud of Daggers, Spirit Guardians.
@@ -99,6 +109,7 @@ Among them:
 - **Chains and leaps**: Chain Lightning, Chromatic Orb, Superior Hunter's Prey, Words of Creation.
 - **Metamagic**: Careful, Distant, Empowered, Extended, Heightened, Quickened, Seeking, Subtle, Transmuted and
   Twinned Spell.
+- **Feats and features**: Weapon Mastery, Sentinel, Polearm Master, War Caster, Protection, Interception.
 - **Others**: Channel Divinity (Turn Undead, Sear Undead), Swallow, Engulf.
 
 Nothing needs importing: with the setting on, the world's matching items are overlaid.

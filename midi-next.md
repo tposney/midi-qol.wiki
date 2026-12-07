@@ -15,12 +15,19 @@ applied this, deal 1d6 necrotic damage to the target"), as a form and as JSON.
 
 → **[Rules: what they can do, with worked examples](midi-next-Rules)**
 
+## Companion modules
+
+midi-next keeps to the engine; separate modules add the rest. The two most worlds want: **Midi QOL Content** (sample
+items and overlays) and, for anyone writing automation, **Midi QOL Editor**, which replaces per-sheet editing with
+one window for the whole item. Also: Midi QOL World (world interactions and objects), Midi QOL DAS HUD (a turn
+HUD), Roll Statistics and the Setup Wizard. What each supplies: **[Companion modules](midi-next-Companion-Modules)**.
+
 ## Where to go next
 
 | You are | Read, in order |
 |---|---|
 | **A GM or player** | [What's new](midi-next-Whats-New) → [Rules](midi-next-Rules) (sections 1–3) → [Authoring and overlays](midi-next-Authoring-and-Overlays) |
-| **Writing items or automations** | [Rules](midi-next-Rules) → [Authoring and overlays](midi-next-Authoring-and-Overlays) → [Item specification](midi-next-Item-Specification) |
+| **Writing items or automations** | [Companion modules](midi-next-Companion-Modules) (install Midi QOL Editor) → [Rules](midi-next-Rules) → [Authoring and overlays](midi-next-Authoring-and-Overlays) → [Item specification](midi-next-Item-Specification) |
 | **Bringing macros across** | [Rules](midi-next-Rules) → [From on-use macros to rules][onuse] → [Which mechanism to use][which] → [Deprecations][deprecations] |
 | **Writing a module** | [Which mechanism to use][which] → [Architecture](midi-next-Architecture) → [Extending midi](midi-next-Extending) → [Facts and points][facts] → [API reference][api] |
 
@@ -34,6 +41,7 @@ applied this, deal 1d6 necrotic damage to the target"), as a form and as JSON.
 | [Item specification](midi-next-Item-Specification) | content authors | Rules, sentences and the other parts of an item that are now data |
 | [Architecture](midi-next-Architecture) | module and macro authors | How a use runs: flows, steps, services, requests |
 | [Extending midi](midi-next-Extending) | module authors | What can be plugged in, wrapped or replaced, and how |
+| [Companion modules](midi-next-Companion-Modules) | everyone | Midi QOL Editor, Content, World, DAS HUD, Roll Statistics, Setup Wizard: what each supplies |
 
 In the repository (branch `midi-next`):
 
@@ -80,7 +88,7 @@ intention, not a guarantee: many interactions with other modules and worlds have
 | dnd5e | 6.1.x |
 | DAE | 14.6.12 or later (the dnd5e 6 line) |
 | Also required | socketlib, libWrapper |
-| Recommended | Midi QOL Content (sample items, overlays, sample effects) |
+| Recommended | [Midi QOL Content](https://github.com/tposney/midi-qol-content) (sample items, overlays, sample effects); [Midi QOL Editor](https://github.com/tposney/midi-qol-editor) for authoring (the whole-item view). Others: [companion modules](midi-next-Companion-Modules) |
 
 ## Installing
 

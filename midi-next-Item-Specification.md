@@ -12,7 +12,9 @@ An item's behaviour has two parts.
 2. **What else it does** (at other times, to other creatures, under conditions) is a list of **entries**: midi's
    data, stored on the item, its activities and its effects.
 
-Both are shown in one editor, as sentences, a form, or JSON. dnd5e's sheets, DAE and other modules see the same
+With [Midi QOL Editor](https://github.com/tposney/midi-qol-editor) both are shown in one window, as sentences, a form,
+or JSON; with midi-qol alone, rules are edited on each sheet and the activity on dnd5e's sheet
+([where you edit](midi-next-Authoring-and-Overlays#where-you-edit)). dnd5e's sheets, DAE and other modules see the same
 item.
 
 ## Entries (rules)
@@ -116,7 +118,8 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 
 ## Sentences
 
-The editor reads the stored data aloud. Every changeable part is a chip that opens only that part.
+Rules read as sentences everywhere. In Midi QOL Editor's item view the activity does too, and every changeable part
+is a chip that opens only that part.
 
 An activity:
 

@@ -8,6 +8,7 @@
 - [Item specification](midi-next-Item-Specification)
 - [Architecture](midi-next-Architecture)
 - [Extending midi](midi-next-Extending)
+- [Companion modules](midi-next-Companion-Modules)
 
 **midi-next reference**
 - [API reference](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/README.md)

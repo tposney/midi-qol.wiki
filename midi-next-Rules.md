@@ -44,8 +44,11 @@ An item's rules count only while it is in use (a weapon or armour equipped, an a
 count only while the effect is active. An item's effects carry their rules to whoever they are applied to: Hex's
 "Hexed" effect brings its rules onto the target.
 
-In the editor: an activity's rules are on its **Rules** tab; an item's and an effect's are in the sheet's Midi QOL
-settings window (header menu → Rules). Midi QOL World shows an object's rules in the object's own settings.
+Where to edit them: with midi-qol alone, an activity's rules are on its **Rules** tab, and an item's and an effect's
+in the sheet's Midi QOL settings window (header menu → Rules). With
+**[Midi QOL Editor](https://github.com/tposney/midi-qol-editor)** active they are all in its item view, one window for
+the whole item ([where you edit](midi-next-Authoring-and-Overlays#where-you-edit)). Midi QOL World's objects keep
+their rules in the object's own settings, or in the item view with the Editor.
 
 ## 2. A rule's parts
 

@@ -15,25 +15,28 @@ What a GM and players see in midi-next that midi-qol 14.7 doesn't do. Start: [mi
 
 ## 1. Items automated with less code
 
-- **An Automation section on every item sheet** says in words what midi automates on the item, with **Edit**.
-- **The editor** reads the whole item as rules text. Each changeable part is a chip; clicking it opens only that
-  part. The same data can be shown as a form or as JSON.
+- **Rules in words on every sheet**: dnd5e's item, activity and effect sheets show what midi automates as sentences.
+  Rules are edited on each document (an activity's Rules tab, an item's or effect's Midi QOL settings) as a form or
+  sentences.
+- **[Midi QOL Editor](https://github.com/tposney/midi-qol-editor)** (a companion module) changes what an author sees
+  most: one window reads the whole item as rules text, the activities included. Each changeable part is a chip;
+  clicking it opens only that part. The same data can be shown as a form or as JSON.
 
   > **When used** (an action), **target** ⟨one creature⟩ within ⟨60 ft⟩, who makes a ⟨Wisdom⟩ save against ⟨your spell DC⟩.
   > **If it fails:** deal ⟨1d8⟩ ⟨necrotic⟩ damage · ⟨+ effect⟩   **If it succeeds:** ⟨nothing⟩
 
-- **No activity types to learn.** The author picks what happens to the target (an attack, a save, a check, damage,
+- **No activity types to learn** (in Midi QOL Editor). The author picks what happens to the target (an attack, a save, a check, damage,
   healing, nothing rolled) and how it is targeted; midi makes the dnd5e activity underneath.
 - **Some things that needed macros are now data**: metamagic, Ensnaring Strike, Spirit Guardians, Toll the Dead,
   Mirror Image, Warding Bond, Arcane Ward, Haste, Chain Lightning, Chromatic Orb's leap, Blessed Healer. Legendary
   Resistance and the Light property's extra attack need no JavaScript code. Not everything can be written as a rule:
   how much of the SRD can be has not been measured, and a rule can still run a macro for what data can't say.
-- **Overlays**: midi ships a compendium of overlay items. Each adds automation to the book's item of the same
+- **Overlays**: [Midi QOL Content](https://github.com/tposney/midi-qol-content) ships a compendium of overlay items. Each adds automation to the book's item of the same
   identifier, on every copy in the world, without replacing it. A world setting and a switch on each item turn them
   on or off.
 - **An overlay stands down for an item that is already automated.** If the item is Cauldron of Plentiful Resources'
   or Coven's Automation Toolkit's automation, has an item macro or an onUse macro, or has entries of its own, midi
-  is meant to leave it alone: nothing is added to it and the overlay's behaviour doesn't run. The item's Automation section
+  is meant to leave it alone: nothing is added to it and the overlay's behaviour doesn't run. The TroubleShooter's Automation tab
   says which automation is in use.
 - **Macros still work**, and show in the editor as phrases ("run ⟨the item's macro⟩").
 
