@@ -37,8 +37,9 @@ What a GM and players see in midi-next that midi-qol 14.7 doesn't do. Start: [mi
   says which automation is in use.
 - **Macros still work**, and show in the editor as phrases ("run ⟨the item's macro⟩").
 
-- **Rules can live on actors, activities, items, effects and world objects**, and each hears the events of its own
-  creature: an effect's rules travel with it to whoever it is applied to.
+- **Rules can be put on an actor, an item, an activity, an effect or a world object.** By default a rule responds to
+  events about what it is on: an item's or activity's rules to its uses, an effect's to the creature that has the
+  effect, an object's to what is done to it. When an effect is applied to a creature, its rules go with it.
 
 More: [Rules](midi-next-Rules) (worked examples), [Item specification](midi-next-Item-Specification), [Authoring and overlays](midi-next-Authoring-and-Overlays).
 
