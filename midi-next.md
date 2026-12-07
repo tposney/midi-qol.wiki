@@ -26,7 +26,7 @@ HUD), Roll Statistics and the Setup Wizard. What each supplies: **[Companion mod
 
 | You are | Read, in order |
 |---|---|
-| **A GM or player** | [What's new](midi-next-Whats-New) → [Rules](midi-next-Rules) (sections 1–3) → [Authoring and overlays](midi-next-Authoring-and-Overlays) |
+| **A GM or player** | [What's new](midi-next-Whats-New) → [Settings](https://github.com/tposney/midi-qol/blob/midi-next/docs/Settings-2026-12-08.md) (the reorganised settings window, profiles) → [Rules](midi-next-Rules) (sections 1–3) → [Authoring and overlays](midi-next-Authoring-and-Overlays) |
 | **Writing items or automations** | [Companion modules](midi-next-Companion-Modules) (install Midi QOL Editor) → [Rules](midi-next-Rules) → [Authoring and overlays](midi-next-Authoring-and-Overlays) → [Item specification](midi-next-Item-Specification) |
 | **Bringing macros across** | [Rules](midi-next-Rules) → [From on-use macros to rules][onuse] → [Which mechanism to use][which] → [Deprecations][deprecations] |
 | **Writing a module** | [Which mechanism to use][which] → [Architecture](midi-next-Architecture) → [Extending midi](midi-next-Extending) → [Facts and points][facts] → [API reference][api] |
@@ -49,7 +49,8 @@ In the repository (branch `midi-next`):
 |---|---|
 | [From on-use macros to rules][onuse] | The on-use macro table's replacement, each old form and its rule, what is not the same |
 | [Which mechanism to use][which] | Hooks, steps, services, rules, macros: which to reach for |
-| [Facts and points][facts] | Reacting to what midi does from module code, in place of hooks |
+| [Settings](https://github.com/tposney/midi-qol/blob/midi-next/docs/Settings-2026-12-08.md) | The Table settings window's tabs, the Overview's profiles, Player settings, where each 14.7 tab went |
+| [Facts and points][facts] | Reacting to what midi does from module code, in place of hooks, with worked examples |
 | [Deprecations][deprecations] | What is going and in which release (14.21, 14.22, 14.24) |
 | [README](https://github.com/tposney/midi-qol/blob/midi-next/README.md), [Macros](https://github.com/tposney/midi-qol/blob/midi-next/MACROS.md), [Flags](https://github.com/tposney/midi-qol/blob/midi-next/FLAGS.md) | Settings, macro API, effect flags |
 | [API reference][api] | Every public function, hook, fact, point, service, rule event and rule action |
