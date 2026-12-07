@@ -13,6 +13,12 @@ midi-qol automates attacks, damage, saving throws and effects for the D&D 5e sys
 
 14.7.0 was released on 2026-11-18 and needs dnd5e 6.1 and DAE 14.6.10. 14.6.14 is the last 14.6 release: from 14.7.0 midi-qol is for dnd5e 6.1 or later. Foundry's update check offers 14.7.0 to a dnd5e 6.0 world, with a warning that it needs dnd5e 6.1; to stay on dnd5e 6.0, install 14.6.14 from its own manifest: `https://github.com/tposney/midi-qol/releases/download/v14.6.14/module.json`
 
+## midi-next (14.20, coming)
+
+The next generation of midi-qol, for dnd5e 6.1: most automation that needed a macro becomes **rules**, data on
+actors, activities, items, effects and world objects. **[Start here](midi-next)**, or go straight to
+[Rules, with worked examples](midi-next-Rules).
+
 ## Documents
 
 Each document is kept per version line; pick the one for your midi-qol.

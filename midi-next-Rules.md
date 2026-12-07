@@ -1,0 +1,400 @@
+# midi-next: rules
+
+What rules can do, with worked examples. Start: [midi-next](midi-next). Moving on-use macros across:
+[From on-use macros to rules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md). Every event and action:
+[rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md), [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md).
+
+A **rule** is a few lines of data saying *when* something happens, *whose* event it is, *whether* it applies, and
+*what* midi then does. midi runs it itself: no macro, no hook, nothing to install. Most automations that needed a macro
+before 14.20 are now one rule, and the rules for every sample item in Midi QOL Content are short enough to read.
+
+The entry editor shows each rule as a sentence ("When the bearer is hit, if the attacker is the one who applied this,
+deal 1d6 necrotic damage to the target") and as a form. This guide shows them as their JSON. It is the stored
+form, it is short, and it is exactly what you paste into a rule or write in a module.
+
+## Contents
+
+1. [Where rules live](#1-where-rules-live)
+2. [A rule's parts](#2-a-rules-parts)
+3. [Worked examples](#3-worked-examples)
+4. [Events](#4-events)
+5. [Actions](#5-actions)
+6. [Conditions](#6-conditions)
+7. [Offers, costs, limits and choices](#7-offers-costs-limits-and-choices)
+8. [Rules from a module: registered rules and overlays](#8-rules-from-a-module-registered-rules-and-overlays)
+9. [Checking a rule](#9-checking-a-rule)
+
+## 1. Where rules live
+
+A rule is kept on the document it belongs to, and that document decides whose events it hears by default. This
+is new: before 14.20 automation hung off an item's use (on-use macros) or an effect's change keys. Now an actor, an
+activity, an effect or a placed object can each carry its own rules.
+
+| Home | Stored at | Default `who` | Typical use |
+|---|---|---|---|
+| **Activity** | the activity's `midiEntries` | `this`: uses of this activity | a save with advantage for Large targets; a damage retype for one activity; an area's turn-end save |
+| **Item** | `flags.midi-qol.entries` | `this`: uses of this item | a weapon's bonus damage against dragons; a feat (`who: self`) that watches every use its owner makes |
+| **Effect** | `flags.midi-qol.entries` on the effect | `bearer`: the creature the effect is on | Hex on the target; Sanctuary's ward; Regeneration at turn start; the save to end a condition |
+| **Enchantment** | `flags.midi-qol.entries` on the enchantment | as the enchanted item's | a spell that enchants a weapon: its rules belong to the weapon while the enchantment lasts |
+| **Actor** | `flags.midi-qol.entries` on the actor | `owner`: the creature itself | creature-wide behaviour set by a module or script (there is no sheet editor for an actor's rules yet) |
+| **Object** | a module's own field (Midi QOL World: `flags.midi-qol-world.interactable.entries` on a tile, door, region...) | the creature acting | a lever that opens a door; a chest's trap; an inscription to read; a pressure plate |
+| **Registry / overlay** | `MidiQOL.rules.register`, or an overlay item in a compendium | as the home it names | a module automating an item it doesn't ship: matched by the item's identifier (section 8) |
+
+An item's rules count only while it is in use (a weapon or armour equipped, an attuned item attuned). An effect's rules
+count only while the effect is active. An item's effects carry their rules to whoever they are applied to: Hex's
+"Hexed" effect brings its rules onto the target.
+
+In the editor: an activity's rules are on its **Rules** tab; an item's and an effect's are in the sheet's Midi QOL
+settings window (header menu → Rules). Midi QOL World shows an object's rules in the object's own settings.
+
+## 2. A rule's parts
+
+```json
+{
+  "id": "hex.damage",
+  "on": "hit",
+  "who": { "is": "bearer" },
+  "if": "source.actor?.uuid === origin.actor?.uuid",
+  "label": "Hex",
+  "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target" }]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique on its document. No dots in a new id: a rule's counts are stored under it |
+| `on` | The event, or a list of events. Section 4 |
+| `who` | Whose event: `this` (this item's/activity's uses), `self` / `owner` / `bearer` (the creature that has the rule), `origin` (the creature whose use applied the effect), or `{ "is": "near", "within": 5, "of": "self" }` (a creature within 5 ft, or `"reach"`). Left out: the home's default |
+| `if` | A condition (section 6). Left out: always |
+| `label`, `description` | What cards and prompts call it |
+| `do` | The actions, run in order. Section 5. Each action may have its own `if`, and an `on` when the rule has several events |
+| `offer`, `activity`, `cost`, `limit`, `choose`, `group` | How it is offered and paid for: section 7 |
+
+Actions that roll (`save`, `check`, `use`) take `then` (on a success / a hit) and `else` lists of further actions.
+
+## 3. Worked examples
+
+Each of these is the complete automation of the item: the rule is all there is. They are taken from Midi QOL
+Content's sample items unless marked otherwise.
+
+### A weapon: extra damage against one creature type (Dragon Slayer, item)
+
+```json
+{ "id": "dragon-slayer", "on": "use.target.hit", "label": "Dragon Slayer",
+  "if": "isA(target, 'dragon')",
+  "do": [{ "type": "damage", "formula": "3d6", "to": "target" }] }
+```
+
+`use.target.hit` runs once for each target the item's attack hit, with that target as `target`.
+
+### A curse that follows its target (Hex, on the effect it applies)
+
+```json
+[
+  { "id": "hex.damage", "on": "hit",
+    "if": "source.actor?.uuid === origin.actor?.uuid",
+    "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target", "label": "Hex" }] },
+  { "id": "hex.drop", "on": "droppedToZero", "do": [{ "type": "end" }] }
+]
+```
+
+The rules are on the *Hexed* effect, so they hear the hexed creature's events: `hit` is "the bearer is hit". `source`
+is the attacker, `origin` the caster who applied Hex, so only the caster's hits add the damage. `end` ends the effect
+that holds the rule. That leaves the caster free to move Hex to a new target.
+
+### A ward that makes attackers save (Sanctuary, on the effect)
+
+```json
+[
+  { "id": "ward", "on": "targeted", "label": "Sanctuary",
+    "if": "(!!tags.use.attack || (tags.use.kind === 'spell' && !!event.use?.activity?.hasDamage)) && !tags.use.area",
+    "do": [{ "type": "save", "ability": "wis", "dc": "@entry.origin.dc", "by": "source",
+             "else": [{ "type": "retarget", "to": "choose", "orLose": true }] }] },
+  { "id": "ward.end", "on": ["attacks", "casts", "dealsDamage"], "do": [{ "type": "end" }] }
+]
+```
+
+The attacker (`by: "source"`) saves against the caster's spell DC; on a failure it must choose a new target or lose the
+attack. The ward ends as soon as the bearer attacks, casts or deals damage.
+
+### An area: save on entering and at turn end (Spirit Guardians, on the casting activity)
+
+```json
+[
+  { "id": "area-1", "on": "area.entered", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] },
+  { "id": "area-2", "on": "area.turnEnd", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] }
+]
+```
+
+and on the save activity, the caster's alignment changes the damage type:
+
+```json
+{ "id": "necrotic", "on": "use.configure", "if": "/evil/i.test(details.alignment ?? '')",
+  "do": [{ "type": "change", "retype": { "from": ["radiant"], "to": "necrotic" } }] }
+```
+
+`use` runs another activity of the item, with its normal card, save and damage. Rules on an activity that places an
+area hear that area's events (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.ended`).
+
+### Regeneration that fire and acid stop (a Troll's, on its Regeneration effect)
+
+```json
+{ "id": "regeneration", "on": "turnStart", "label": "Regeneration",
+  "if": "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
+  "do": [{ "type": "use", "activity": "5cGvjZJIJVicjJ3d", "to": "self" }] }
+```
+
+`takenSinceTurn` is the damage the creature has taken, by type, since its last turn started. midi records it as part
+of the damage's own update, so it costs no extra database write.
+
+### A condition you end with a save (Sword of Wounding, on the wound effect)
+
+```json
+[
+  { "id": "cannot-heal", "on": "healing",
+    "do": [{ "type": "damageChange", "stage": "complete", "multiplier": 0, "damageTypes": ["healing"] }] },
+  { "id": "close-wound", "on": "turnEnd",
+    "do": [{ "type": "save", "ability": ["con"], "dc": "15", "then": [{ "type": "end" }] }] }
+]
+```
+
+### Damage each turn, and an action to break free (Ensnaring Strike, on the Ensnared effect)
+
+```json
+[
+  { "id": "vines", "on": "turnStart",
+    "do": [{ "type": "damage", "formula": "(@entry.origin.spellLevel)d6", "damageType": "piercing" }] },
+  { "id": "free", "label": "Break free (Athletics)", "on": "action",
+    "who": [{ "is": "self" }, { "is": "near", "within": "reach", "of": "self" }],
+    "do": [{ "type": "check", "ability": "str", "skill": ["ath"], "dc": "@entry.origin.dc", "then": [{ "type": "end" }] }] }
+]
+```
+
+An `action` rule is offered as an action the bearer, or anyone within reach, can take on their turn. `@entry.origin`
+reads the use that applied the effect: its spell level and DC.
+
+### Advantage on some saves (Necklace of Adaptation, item)
+
+```json
+{ "id": "adaptation", "on": "roll.preRoll", "who": { "is": "self" },
+  "if": "event.kind === 'save' && !!tags.use?.statuses?.has('poisoned')",
+  "do": [{ "type": "modifier", "mode": "advantage", "rolls": "save" }] }
+```
+
+### A reaction that reduces damage (Song of Defense, item)
+
+```json
+{ "id": "song", "on": "damaging", "offer": "reaction", "activity": "mqeSongDefense00",
+  "if": "self.actor.appliedEffects.some(e => e.name === 'Bladesong')",
+  "do": [{ "type": "damageChange", "stage": "flatReduction", "amount": "-5" }] }
+```
+
+`damaging` is "about to take damage": the damage is worked out and not yet applied, so the change still counts.
+`offer: "reaction"` puts it in the bearer's reaction prompt and spends the reaction; `activity` is the item's activity
+that pays (its spell slot or uses).
+
+### A choice on every use (Lucky, item)
+
+```json
+[
+  { "id": "advantage", "on": ["roll.preRoll", "roll.preResult"], "offer": "ask", "activity": "luckyAdvantage00",
+    "if": "['attack', 'check', 'save'].includes(event.kind)",
+    "do": [{ "type": "bonus", "kind": "mode", "mode": "advantage" }] },
+  { "id": "disadvantage", "on": "attacked", "offer": "ask", "activity": "luckyDisadvanta0",
+    "do": [{ "type": "bonus", "kind": "mode", "mode": "disadvantage", "rolls": "attack" }] }
+]
+```
+
+### A feat that watches its owner's uses (Blessed Healer, item)
+
+```json
+{ "id": "blessed-healer", "on": "use.end", "who": { "is": "self" },
+  "if": "!!tags.use.spellSlot && tags.use.healedOthers > 0",
+  "do": [{ "type": "heal", "formula": "2 + @tags.use.spellSlot", "to": "self" }] }
+```
+
+`who: self` makes an item's rule hear every use its owner makes, not only the item's own.
+
+### Once a turn (Slayer's Prey, on the Marked effect)
+
+```json
+{ "id": "prey", "on": "hit", "limit": { "per": "turn" },
+  "if": "source.actor?.uuid === origin.actor?.uuid && use.activity?.attack?.type?.classification !== 'spell'",
+  "do": [{ "type": "damage", "formula": "1d6", "to": "target" }] }
+```
+
+### Someone else's event (Sentinel, overlay)
+
+```json
+[
+  { "id": "guardian-hit", "on": "use.hit",
+    "who": { "is": "near", "within": 5, "of": "self", "filter": "event.creature?.uuid !== self.actor?.uuid" },
+    "if": "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== self.actor?.uuid)",
+    "do": [{ "type": "opportunityAttack" }] },
+  { "id": "halt", "on": "use.target.hit", "who": { "is": "self" },
+    "if": "tags.use.reaction === 'isOpportunity'",
+    "do": [{ "type": "effect", "mode": "apply", "what": "Halted", "to": "target" }] }
+]
+```
+
+A `near` rule hears events about creatures within the distance: here, a creature within 5 ft that hits someone else.
+
+### A pick and a follow-up (Elemental Attunement's strike, on its effect)
+
+```json
+{ "id": "element", "on": "use.damageRolled", "if": "tags.use.attack",
+  "choose": { "kind": "damageType", "options": ["acid", "cold", "fire", "lightning", "thunder"] },
+  "do": [{ "type": "change", "retype": { "to": "@choices.element" } }] }
+```
+
+`choose` asks the player as the rule is taken; the answer is `choices.<id>` for this rule's actions and the use's later
+rules.
+
+### Metamagic: offered when casting, paid in sorcery points (Quickened Spell, overlay)
+
+```json
+{ "id": "quickened", "label": "Quickened Spell", "who": { "is": "self" },
+  "offer": "casting", "group": "metamagic",
+  "cost": { "amount": 2, "from": ["metamagic-adept", "font-of-magic"], "label": "midi-qol.Metamagic.SorceryPoints" },
+  "on": "use.configure",
+  "if": "tags.use.kind === 'spell' && tags.use.activation === 'action'",
+  "do": [{ "type": "change", "activation": "bonus" }] }
+```
+
+`offer: "casting"` adds it to dnd5e's casting dialog; `cost` takes the points from the first of those items with uses
+left; `group` with `groupLimit` limits how many metamagic options one cast takes.
+
+### Counted results (Mirror Image, on its effect)
+
+```json
+{ "id": "duplicates", "on": "hit",
+  "do": [{ "type": "table", "formula": "(3 - @entry.counts.destroyed)d6kh",
+           "rows": [{ "range": [3, 6], "label": "A duplicate is hit and destroyed",
+                      "do": [{ "type": "retarget", "to": "none" },
+                             { "type": "state", "values": { "destroyed": "+1" } },
+                             { "type": "end", "if": "(entry.counts.destroyed ?? 0) >= 3" }] }] }] }
+```
+
+`state` keeps counts on the effect (`entry.counts`), per rule; `table` rolls and runs the matching row's actions.
+
+### An object in the world (Midi QOL World: a lever)
+
+```json
+[
+  { "id": "toggle", "on": "object.used", "label": "Pull the lever", "do": [{ "type": "objectState", "step": "next" }] },
+  { "id": "door", "on": "object.state", "do": [{ "type": "door", "door": "<door id>", "state": "follow" }] }
+]
+```
+
+Objects use the same engine, actions and conditions as items, plus the events and actions their module registers.
+
+## 4. Events
+
+The full list with descriptions is [rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md). The main groups:
+
+| Group | Events |
+|---|---|
+| A use of this item or activity | `use.configure` (before checks and costs), `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.completed`, `use.end`; per target `use.target.each`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed` |
+| Something happening to the bearer | `targeted`, `attacked`, `hit`, `missed`, `saveRequested`, `saveSucceeded`, `saveFailed`, `damaging`, `damaged`, `healing`, `bloodied`, `droppedToZero`, `dies`, `gainsCondition` |
+| The bearer acting | `attacks`, `casts`, `dealsDamage`, `roll.preRoll`, `roll.preResult`, `roll.postResult` |
+| Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` (the turn of whoever applied the effect) |
+| The effect itself | `started`, `ended` |
+| Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered` |
+| Areas | `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.ended` |
+| Offered | `action` (an action to take on a turn), `reactionOffers` (change what a reaction prompt offers) |
+| Questions midi asks | `cover`, `perception` (a rule answers: Sacred Flame ignores cover; Shining Smite denies Invisible) |
+| Anything else | `point:<id>` (a step of a use) and `fact:<id>` (something that happened): [FactsAndPoints](https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md) |
+
+`damaged` runs as soon as damage is applied, however it was applied: a use, a damage card's Apply, another module's
+`applyDamage`. `event.damage` / `taken.<type>` hold what was taken.
+
+## 5. Actions
+
+The full list is [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md); the form in the entry editor shows each action's fields.
+
+| Action | Does |
+|---|---|
+| `damage`, `heal` | Roll and apply damage or healing (`formula`, `damageType`, `to`) |
+| `save`, `check` | Someone rolls (`ability`, `skill`, `dc`, or an `activity`'s); `then` / `else` on the result |
+| `use` | Use an activity (`activity`, `item`, `to`): its own card, rolls and effects |
+| `effect` | Apply or remove an effect or status (`mode`, `what`, `to`, `expiry`, `dependsOn`) |
+| `end` | End the effect holding the rule |
+| `modifier` | Advantage, disadvantage, auto-success, minimums, criticals on rolls |
+| `bonus` | Add to, reroll, or change the mode of a roll as it is made |
+| `damageChange` | Change damage about to be taken (flat, percent, multiplier; by type) |
+| `change` | Change the use: activation, range, duration, components, spell level, damage type, damage die |
+| `retarget`, `fails` | Redirect an attack; make a use or its trigger fail (Counterspell) |
+| `transfer` | Pass damage taken to someone else (Warding Bond) |
+| `move`, `moveArea` | Push, pull, slide, place beside; move an area |
+| `opportunityAttack`, `grantAttacks` | Offer a reaction attack; grant extra attacks |
+| `state`, `count`, `tally` | Keep counts on the effect or creature |
+| `roll`, `table`, `ask` | Roll a value, draw from a table, ask the player |
+| `enchant`, `restoreSlots`, `hide`, `search`, `hideToken` | As named |
+| `macro` | Run a macro when nothing above says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
+| `abort` | Stop the use before anything is spent |
+
+Modules add their own actions (`MidiQOL.entries.registerAction`); they appear in the editor beside midi's.
+
+## 6. Conditions
+
+`if` (on a rule, or on any action) is a midi condition: the same expressions as activity use conditions, with these
+names besides the actor's roll data (`attributes`, `abilities`, `details`...):
+
+| Name | Is |
+|---|---|
+| `self` | the creature that has the rule |
+| `source` | the creature acting: the attacker, the caster |
+| `target` | the target in question |
+| `origin` | the creature whose use applied the effect |
+| `event` | the event's own data: `event.kind`, `event.status`, `event.damage`, `event.creature`... |
+| `tags.use`, `tags.target` | facts about the use and the target: `kind`, `attack`, `school`, `spellSlot`, `area`, `sizeRank`... |
+| `taken.<type>`, `taken.total` | damage taken in this event |
+| `takenSinceTurn.<type>`, `.total` | damage taken since the creature's last turn started |
+| `entry.counts`, `entry.origin` | this rule's `state` counts; the use that applied its effect (`dc`, `spellLevel`) |
+| `choices.<id>` | answers to `choose` / `ask` |
+| `isA(creature, type)` | creature type checks |
+
+Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@choices.element`.
+
+## 7. Offers, costs, limits and choices
+
+| Field | Meaning |
+|---|---|
+| `offer: "ask"` | The player is asked whether to use it (Lucky, Menacing Attack) |
+| `offer: "reaction"` | In the reaction prompt; spends the reaction (Song of Defense) |
+| `offer: "toggle"` | A switch on the sheet's Toggles control: on, it runs every time (a stance) |
+| `offer: "casting"` | A checkbox in dnd5e's casting dialog (metamagic) |
+| `activity` | The item's activity that is spent when the rule is taken (its uses, slot, resources) |
+| `cost` | Uses taken from other items: `{ "amount": 2, "from": ["font-of-magic"] }` |
+| `limit` | `{ "per": "turn" \| "round" \| "use" \| "effect" \| "day" \| "total", "max": 1 }` |
+| `choose` | A choice made as the rule is taken: `kind` option, damageType, ability, skill, creatureType, number, targets... |
+| `group`, `groupLimit` | Rules that share a group: how many one use may take (Battle Master manoeuvres, metamagic) |
+
+## 8. Rules from a module: registered rules and overlays
+
+A module or world can automate items it doesn't own, with nothing written to them:
+
+```js
+MidiQOL.rules.register("my-module", {
+  identifier: "dragon-slayer-longsword", rules: "2024",
+  entries: [{ id: "dragon-slayer", on: "use.target.hit", if: "isA(target, 'dragon')",
+              do: [{ type: "damage", formula: "3d6", to: "target" }] }],
+  effects: [{ match: { name: "Hexed" }, entries: [/* the effect's rules */] }],
+  activities: [{ match: { type: "save" }, entries: [/* an activity's rules */] }]
+});
+```
+
+Every item with that identifier (and ruleset) gets the rules: its own rules, its activities' by `match`, and its
+effects' by `match`, wherever the effect is applied. An item that has rules of its own keeps them.
+
+An **overlay** is the same as an item in a compendium (`flags.midi-qol.overlay: { identifier, rules, version }`): its
+rules, plus any activities and effects the base item lacks, which midi adds once, recorded by a marker enchantment
+(delete it to undo). Midi QOL Content's overlays automate many SRD items this way. When several sources match one item,
+the GM's priorities in the Rule Sources setting decide which one stands. An item's sheet can turn overlays off.
+
+## 9. Checking a rule
+
+- The entry editor's sentence view reads the rule back in words. If the sentence is wrong, the rule is wrong.
+- `MidiQOL.entries.of(item)`: every rule an item has, with its source (its own, an overlay's, a module's).
+- `MidiQOL.entries.problems(document)`: rules the schema can't hold (an unknown action, a bad field).
+- `MidiQOL.entries.listening(actor)`: which of a creature's items and effects answer which events.

@@ -1,0 +1,105 @@
+# midi-next (midi-qol 14.20): start here
+
+midi-next is the next generation of midi-qol, for Foundry 14 and dnd5e 6.1, to be released as 14.20.0. It is a **beta**:
+it runs, it is tested, and it is not finished. Stored formats may still change, so back up a world before trying it.
+
+**This page is the place to start.** Everything about midi-next is linked from here, in the order to read it.
+
+## The biggest change: rules
+
+Most of what needed a macro is now a **rule**: a few lines of data on an item, activity, effect, actor or world object
+that say *when* something happens, *whose* event it is, *whether* it applies and *what* midi does. midi runs it
+itself. Hex, Sanctuary, Lucky, Spirit Guardians, Sentinel, metamagic and regeneration are each a rule or two, and you
+can read every sample item's automation. The editor shows rules as sentences ("When the bearer is hit, if the attacker
+applied this, deal 1d6 necrotic damage to the target"), as a form and as JSON.
+
+→ **[Rules: what they can do, with worked examples](midi-next-Rules)**
+
+## Where to go next
+
+| You are | Read, in order |
+|---|---|
+| **A GM or player** | [What's new](midi-next-Whats-New) → [Rules](midi-next-Rules) (sections 1–3) → [Authoring and overlays](midi-next-Authoring-and-Overlays) |
+| **Writing items or automations** | [Rules](midi-next-Rules) → [Authoring and overlays](midi-next-Authoring-and-Overlays) → [Item specification](midi-next-Item-Specification) |
+| **Bringing macros across** | [Rules](midi-next-Rules) → [From on-use macros to rules][onuse] → [Which mechanism to use][which] → [Deprecations][deprecations] |
+| **Writing a module** | [Which mechanism to use][which] → [Architecture](midi-next-Architecture) → [Extending midi](midi-next-Extending) → [Facts and points][facts] → [API reference][api] |
+
+## All pages
+
+| Page | For | What it covers |
+|---|---|---|
+| [What's new](midi-next-Whats-New) | everyone | What a GM and players see that 14.7 doesn't do |
+| [Rules](midi-next-Rules) | everyone who automates | Where rules live (actors, activities, items, effects, objects, overlays), their parts, worked examples, events, actions, conditions, offers |
+| [Authoring and overlays](midi-next-Authoring-and-Overlays) | content authors, GMs | Building an item in the editor; overlay items and compendiums |
+| [Item specification](midi-next-Item-Specification) | content authors | Rules, sentences and the other parts of an item that are now data |
+| [Architecture](midi-next-Architecture) | module and macro authors | How a use runs: flows, steps, services, requests |
+| [Extending midi](midi-next-Extending) | module authors | What can be plugged in, wrapped or replaced, and how |
+
+In the repository (branch `midi-next`):
+
+| Document | What it covers |
+|---|---|
+| [From on-use macros to rules][onuse] | The on-use macro table's replacement, each old form and its rule, what is not the same |
+| [Which mechanism to use][which] | Hooks, steps, services, rules, macros: which to reach for |
+| [Facts and points][facts] | Reacting to what midi does from module code, in place of hooks |
+| [Deprecations][deprecations] | What is going and in which release (14.21, 14.22, 14.24) |
+| [README](https://github.com/tposney/midi-qol/blob/midi-next/README.md), [Macros](https://github.com/tposney/midi-qol/blob/midi-next/MACROS.md), [Flags](https://github.com/tposney/midi-qol/blob/midi-next/FLAGS.md) | Settings, macro API, effect flags |
+| [API reference][api] | Every public function, hook, fact, point, service, rule event and rule action |
+
+[onuse]: https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md
+[which]: https://github.com/tposney/midi-qol/blob/midi-next/docs/WhichMechanism-2026-11-20.md
+[facts]: https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md
+[deprecations]: https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md
+[api]: https://github.com/tposney/midi-qol/blob/midi-next/docs/api/README.md
+
+## What midi-next is for
+
+1. **Items automated without code.** Most of what needed a macro is a rule, written in an editor that reads like
+   rules text.
+2. **A turn that midi understands.** midi knows what a creature has spent, what it can still do and what is waiting
+   on whom, and shows it.
+3. **An open module.** Every mechanic midi decides can be replaced, extended or switched off by another module
+   without patching midi.
+
+A world on midi-qol 14.7 keeps working: settings, effect flags, onUse macros, hooks and API are kept, with deprecation
+warnings where something is on its way out ([Deprecations][deprecations]).
+
+## Requirements
+
+| | |
+|---|---|
+| Foundry | 14.369 or later |
+| dnd5e | 6.1.x |
+| DAE | 14.6.12 or later (the dnd5e 6 line) |
+| Also required | socketlib, libWrapper |
+| Recommended | Midi QOL Content (sample items, overlays, sample effects) |
+
+## Installing
+
+**Not released yet.** The first release, 14.20.0, will be published on its own update channel, `latest-next-beta`.
+It is never offered as an update to a 14.7 world, and is not listed on foundryvtt.com. Once it is out, install by
+manifest:
+
+```
+https://github.com/tposney/midi-qol/releases/download/latest-next-beta/module.json
+```
+
+Until then the source is on the [`midi-next` branch](https://github.com/tposney/midi-qol/tree/midi-next). To go back
+after trying it, install the 14.7 line again by its manifest. Stored formats are not frozen, so restore the backup
+taken before trying midi-next rather than carrying a world back by hand.
+
+## Status and limits
+
+- **Formats may change.** Rules, plans, overlays and the new settings can change shape during the beta; migrations
+  begin once they are fixed.
+- **Several features are off by default** or chosen per player: the hub (Foundry's hotbar is the default), click to
+  attack, reminders, the "around me" view. The movement budget is shown but not enforced by default.
+- **English only for the new text.** The editor's and the sentences' strings are not translated yet.
+- **Lightly tested at the table.** Built and covered by automated tests, but hardly used in play yet.
+- **Other modules work as with 14.7** until they use the new services. Adapters for Coven's Automation Toolkit exist
+  on midi's side and are still to be reviewed with its author.
+
+## Reporting
+
+Issues: <https://github.com/tposney/midi-qol/issues>, saying "midi-next" and the build. The TroubleShooter's export
+includes the providers and step changes in use, and what automates each item.
