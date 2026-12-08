@@ -291,6 +291,8 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
 
 Objects use the same engine, actions and conditions as items, plus the events and actions their module registers.
 
+For smaller pieces that recur across items (ending a concentration spell, a remembered choice, who the caster's allies are...), see [Rule techniques](midi-next-Rule-Techniques).
+
 ## 4. Events
 
 The full list with descriptions is [rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md). The main groups:

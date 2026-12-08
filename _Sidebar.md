@@ -4,6 +4,7 @@
 - [Start here](midi-next)
 - [What's new](midi-next-Whats-New)
 - [Rules](midi-next-Rules)
+  - [Rule techniques](midi-next-Rule-Techniques)
 - [Authoring and overlays](midi-next-Authoring-and-Overlays)
 - [Item specification](midi-next-Item-Specification)
 - [Architecture](midi-next-Architecture)
