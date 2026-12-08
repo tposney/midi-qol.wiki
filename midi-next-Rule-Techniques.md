@@ -14,6 +14,10 @@ each entry here has been tried in a running world. Add to it whenever a new item
 - [Is this creature the caster's ally?](#is-this-creature-the-casters-ally)
 - [Was a target given this spell's effect?](#was-a-target-given-this-spells-effect)
 - [Ending the spell when nobody failed the save](#ending-the-spell-when-nobody-failed-the-save)
+- [Removing a condition as it lands](#removing-a-condition-as-it-lands)
+- [Stopping a creature's own move at a distance](#stopping-a-creatures-own-move-at-a-distance)
+- [An overlay's rules name its effects](#an-overlays-rules-name-its-effects)
+- [Testing an overlay on a new item](#testing-an-overlay-on-a-new-item)
 - [Once per combat](#once-per-combat)
 - [Changing the use's save DC](#changing-the-uses-save-dc)
 - [A lower critical threshold against one target](#a-lower-critical-threshold-against-one-target)
@@ -127,6 +131,55 @@ from another caster's. An enemy only: add `t.disposition * (use.token?.dispositi
   "do": [{ "type": "effect", "mode": "remove", "what": "concentrating", "to": "self" }] }
 ```
 
+## Removing a condition as it lands
+
+*Resolute Legacy: the first Frightened from a chosen creature type.*
+
+`gainsCondition` fires after the condition is applied (it can't cancel it), for the effect that brought it, and only
+when the creature didn't already have it, so removing it there takes off just the new one. `end` then ends the
+protection holding the rule. The creature type is a setting (`{ "list": "creatureTypes" }`).
+
+```json
+{ "id": "resolute", "on": "gainsCondition",
+  "if": "event.status === 'frightened' && !!config.creatureType && (fromUuidSync(event.effect?.origin ?? '')?.actor ?? fromUuidSync(event.effect?.origin ?? ''))?.system?.details?.type?.value === config.creatureType",
+  "do": [{ "type": "effect", "mode": "remove", "what": "frightened", "to": "self" }, { "type": "end" }] }
+```
+
+`event.effect.origin` is the item that frightened it; `fromUuidSync(...).actor` its creature.
+
+## Stopping a creature's own move at a distance
+
+*Compelled Duel: the target can't willingly move more than 30 feet away from the caster.*
+
+A rule on the creature's effect watches a distance from its origin. When the creature's own move crosses it, the move
+is split at the last space within it and the rule runs there; `abort` ends the move.
+
+```json
+{ "id": "leash", "on": "leavesDistance", "distance": { "within": 30, "of": "origin" }, "do": [{ "type": "abort" }] }
+```
+
+- Forced movement and teleports are not checked.
+- Already beyond the distance (pushed there), a step farther away is stopped; moving closer is allowed.
+- Every space of the path counts: a route out past the distance and back is stopped at the edge.
+- `entersDistance` is the other direction (raised at the first space within it). `event.within` and
+  `event.creatureToken` (the anchor) are in the rule's condition data.
+
+## An overlay's rules name its effects
+
+*Compelled Duel's overlay.*
+
+An overlay's effects are added to the item it overlays with new ids, so an `effect` action in the overlay names the
+effect (`"what": "Compelled Duel: Compelled"`), never its id. Effects written on the item itself can use either.
+
+## Testing an overlay on a new item
+
+The overlay's effects are added to an item shortly after it is created. A test that creates the item and uses it at
+once finds them missing; wait for them first:
+
+```js
+await waitFor(() => item.effects.some(e => e.name === "Compelled Duel: Compelled"), 5000);
+```
+
 ## Once per combat
 
 ```json
@@ -201,5 +254,4 @@ reroll that should always be considered.
   nothing). Read what you need from `use`, `target`, `event` and the helpers.
 - Array and string methods such as `flat`, `map`, `some`, `join`, `split` are allowed; methods that change an array
   (`push`, `sort`, `splice`) are not.
-- Not yet possible as a rule: stopping a creature's own movement (Compelled Duel's "can't willingly move more than 30
-  feet away"). `moved` tells forced movement apart (`event.forced`), but only after the move.
+- `moved` comes after a move (`event.forced` tells forced movement apart); to stop a move, use `leavesDistance`.
