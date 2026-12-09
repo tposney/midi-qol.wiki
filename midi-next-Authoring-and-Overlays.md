@@ -98,6 +98,25 @@ tab lists them all.
 When several overlays match an item, one stands: the world's own overlay items, then compendiums the GM marked,
 then modules', then midi's. Load order doesn't matter.
 
+### Overlays and CAT's Mass Apply
+
+CAT doesn't know an overlay automates an item, so its Mass Apply would count an overlaid item as one with an
+automation *available* and replace it (with CPR's, say), and the overlay would stand down. midi guards against that:
+
+- An item an overlay automates is marked **Ignore item** in CAT (CAT's own flag, shown in its medkit). Mass Apply
+  leaves it alone.
+- Applying an automation to that one item from CAT's medkit still works: the item becomes CAT's, the overlay stands
+  down, and midi's mark goes.
+- Untick **Ignore item** on an item to let Mass Apply replace it: midi doesn't tick it again.
+- The world setting **Protect overlaid items from CAT's Mass Apply** (on by default) turns the guard off; midi then
+  unticks the items it ticked (not ones you ticked yourself).
+
+What would make this CAT's own (for CAT's author): a registered automation that names the document to apply apart from
+its registry key (an `applyUuid` that `prepareItemUpdate` uses when present). midi could then register each overlay as
+a CAT automation of the base item it overlays: CAT would count overlaid items as automated (current until the
+overlay's version changes), offer the overlay next to other sources by priority, and switch an item between an overlay
+and another automation in its medkit.
+
 ### The Overlays compendium (Midi QOL Content)
 
 *MidiQOL Overlays*, in [Midi QOL Content](https://github.com/tposney/midi-qol-content), holds 59 overlays, in folders as
