@@ -16,7 +16,7 @@ midi-qol automates attacks, damage, saving throws and effects for the D&D 5e sys
 ## midi-next (14.20, coming)
 
 The next generation of midi-qol, for dnd5e 6.1: much automation that needed a macro can become **rules**, data on
-actors, activities, items, effects and world objects. **[Start here](midi-next)**, or go straight to
+actors, activities, items, effects and world objects. Setting it up: [Getting Started](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md) and the [README](https://github.com/tposney/midi-qol/blob/midi-next/README.md) (every setting, by the new settings window's tabs). **[Start here](midi-next)**, or go straight to
 [Rules, with worked examples](midi-next-Rules), or the [API reference](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/README.md).
 
 ## Documents
@@ -25,8 +25,8 @@ Each document is kept per version line; pick the one for your midi-qol.
 
 | Document | What it covers | By version |
 |---|---|---|
-| **README** | Installing, the settings reference, the features guide, optional rules, troubleshooting | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/README.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/README.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/README.md) · [13](https://github.com/tposney/midi-qol/blob/v13/README.md) |
-| **Getting Started** | A first setup, step by step | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/Getting%20Started.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/Getting%20Started.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/Getting%20Started.md) · [13](https://github.com/tposney/midi-qol/blob/v13/Getting%20Started.md) |
+| **README** | Installing, the settings reference, the features guide, optional rules, troubleshooting | [midi-next](https://github.com/tposney/midi-qol/blob/midi-next/README.md) · [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/README.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/README.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/README.md) · [13](https://github.com/tposney/midi-qol/blob/v13/README.md) |
+| **Getting Started** | A first setup, step by step | [midi-next](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md) · [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/Getting%20Started.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/Getting%20Started.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/Getting%20Started.md) · [13](https://github.com/tposney/midi-qol/blob/v13/Getting%20Started.md) |
 | **Macros** | The macro writer's reference: onUse macros, the workflow, token sets, damage, the `MidiQOL` API | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/MACROS.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/MACROS.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/MACROS.md) · [13](https://github.com/tposney/midi-qol/blob/v13/MACROS.md) |
 | **Flags** | Every `flags.midi-qol` key an effect can set | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/FLAGS.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/FLAGS.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/FLAGS.md) · [13](https://github.com/tposney/midi-qol/blob/v13/FLAGS.md) |
 | **Workflow flowchart** | The steps of a use, from targeting to effects | [14.7](https://github.com/tposney/midi-qol/blob/dnd5e-6.1/docs/flowchart.md) · [14.6](https://github.com/tposney/midi-qol/blob/dnd6/docs/flowchart.md) · [14.0](https://github.com/tposney/midi-qol/blob/v14/docs/flowchart.md) · [13](https://github.com/tposney/midi-qol/blob/v13/docs/flowchart.md) |
