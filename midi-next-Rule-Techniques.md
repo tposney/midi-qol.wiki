@@ -6,6 +6,7 @@ each entry here has been tried in a running world. Add to it whenever a new item
 
 ## Contents
 
+- [Identifiers and ids, never names](#identifiers-and-ids-never-names)
 - [A player's choice, remembered](#a-players-choice-remembered)
 - [Ending a concentration spell](#ending-a-concentration-spell)
 - [An effect on the target that lasts while the caster concentrates](#an-effect-on-the-target-that-lasts-while-the-caster-concentrates)
@@ -26,6 +27,27 @@ each entry here has been tried in a running world. Add to it whenever a new item
 - [A bonus to one skill](#a-bonus-to-one-skill)
 - [Rerolling only the 1s](#rerolling-only-the-1s)
 - [Conditions: what is not available](#conditions-what-is-not-available)
+
+## Identifiers and ids, never names
+
+Names change with the world's language (Babele translates items and their effects) and with whoever edited the item.
+A rule that compares names quietly stops working. Name things the way that doesn't change:
+
+| To name | Use | Example |
+|---|---|---|
+| an item | its `system.identifier` | `use.item?.system?.identifier === 'magic-missile'` |
+| one of the rule's own item's effects | its id (`what`, `dependsOn`) | `"what": "mqeCdCompelled00"` |
+| a base item's effect (an overlay's, a feat's) | its id in dnd5e's or the PHB's pack (the same id in both) | `"what": "B0d2x2p98X9D3vRh"` (Sentinel's Halted) |
+| a condition | its status id | `"what": "prone"`, `actor.statuses.has('prone')` |
+| an effect a creature has | `hasEffect(creature, ref)` | below |
+
+`hasEffect(creature, ref)` (a token, an actor, or a condition's `target` / `source` / `self`) is true when the creature
+has an effect that came from an item, read from what dnd5e, DAE and midi record on the copy, not from its name:
+
+- `hasEffect(self.actor, 'bladesong')`: an effect from the item whose identifier is `bladesong`.
+- `hasEffect(t, { effect: '<effect id>' })`: a copy of that item effect (or the effect itself).
+- `hasEffect(t, { effect: '<effect id>', origin: entry.origin.uuid })`: this casting's copy, not another caster's.
+- `{ item, effect, origin }` combine: every one given must match.
 
 ## A player's choice, remembered
 
@@ -68,7 +90,7 @@ From an effect on someone else, `"to": "origin"` ends the caster's.
 ```json
 { "id": "duel", "on": "use.target.saveFailed", "do": [
   { "type": "effect", "mode": "apply", "what": "<the Dueling effect's id>", "to": "self", "dependsOn": "concentration" },
-  { "type": "effect", "mode": "apply", "what": "<the Compelled effect's id>", "to": "target", "dependsOn": "concentration" }] }
+  { "type": "effect", "mode": "apply", "what": "mqeCdCompelled00", "to": "target", "dependsOn": "concentration" }] }
 ```
 
 `dependsOn: "concentration"` makes the copy depend on the caster's concentration on this item, whoever it is applied
@@ -116,11 +138,11 @@ never counted as an ally's.
 *Compelled Duel: the caster attacks a creature other than the duelled one.*
 
 ```
-use.targets.some(t => !t.actor?.appliedEffects?.some(e => e.name === 'Compelled Duel: Compelled' && e.origin === entry.origin?.uuid))
+use.targets.some(t => !hasEffect(t, { effect: 'mqeCdCompelled00', origin: entry.origin?.uuid }))
 ```
 
-`use.targets` is the use's target tokens. Matching the effect's `origin` as well as its name tells this casting's copy
-from another caster's. An enemy only: add `t.disposition * (use.token?.disposition ?? 0) < 0`.
+`use.targets` is the use's target tokens. Matching the copy's `origin` as well as its source effect tells this casting's
+copy from another caster's. An enemy only: add `t.disposition * (use.token?.disposition ?? 0) < 0`.
 
 ## Ending the spell when nobody failed the save
 
@@ -164,12 +186,15 @@ is split at the last space within it and the rule runs there; `abort` ends the m
 - `entersDistance` is the other direction (raised at the first space within it). `event.within` and
   `event.creatureToken` (the anchor) are in the rule's condition data.
 
-## An overlay's rules name its effects
+## An overlay's rules name its effects by id
 
-*Compelled Duel's overlay.*
+*Compelled Duel's, Sentinel's and Haste's overlays.*
 
-An overlay's effects are added to the item it overlays with new ids, so an `effect` action in the overlay names the
-effect (`"what": "Compelled Duel: Compelled"`), never its id. Effects written on the item itself can use either.
+An overlay's effects are added to the item it overlays with their own ids, so an `effect` action in the overlay names
+them by id (`"what": "mqeCdCompelled00"`). The overlaid item's own effects keep the ids of the pack it was
+taken from (dnd5e's SRD and the PHB share them): Haste's overlay names dnd5e's Lethargy as `S5XcFawnnNHO8bUr`. An
+overlay effect that adds rules to one of the base item's effects carries that effect's id. `what` and `dependsOn` take
+ids and status ids only: a name is not looked up.
 
 ## Testing an overlay on a new item
 
@@ -177,7 +202,7 @@ The overlay's effects are added to an item shortly after it is created. A test t
 once finds them missing; wait for them first:
 
 ```js
-await waitFor(() => item.effects.some(e => e.name === "Compelled Duel: Compelled"), 5000);
+await waitFor(() => item.effects.has("mqeCdCompelled00"), 5000);
 ```
 
 ## Once per combat

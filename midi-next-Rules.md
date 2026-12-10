@@ -188,13 +188,14 @@ reads the use that applied the effect: its spell level and DC.
 
 ```json
 { "id": "song", "on": "damaging", "offer": "reaction", "activity": "mqeSongDefense00",
-  "if": "self.actor.appliedEffects.some(e => e.name === 'Bladesong')",
+  "if": "hasEffect(self.actor, 'bladesong')",
   "do": [{ "type": "damageChange", "stage": "flatReduction", "amount": "-5" }] }
 ```
 
 `damaging` is "about to take damage": the damage is worked out and not yet applied, so the change still counts.
 `offer: "reaction"` puts it in the bearer's reaction prompt and spends the reaction; `activity` is the item's activity
-that pays (its spell slot or uses).
+that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an effect from the item whose identifier is
+`bladesong` (see [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names)).
 
 ### A choice on every use (Lucky, item)
 
@@ -236,11 +237,12 @@ that pays (its spell slot or uses).
     "do": [{ "type": "opportunityAttack" }] },
   { "id": "halt", "on": "use.target.hit", "who": { "is": "self" },
     "if": "tags.use.reaction === 'isOpportunity'",
-    "do": [{ "type": "effect", "mode": "apply", "what": "Halted", "to": "target" }] }
+    "do": [{ "type": "effect", "mode": "apply", "what": "B0d2x2p98X9D3vRh", "to": "target" }] }
 ]
 ```
 
 A `near` rule hears events about creatures within the distance: here, a creature within 5 ft that hits someone else.
+`B0d2x2p98X9D3vRh` is the Halted effect's id on the Sentinel feat (the same id in the SRD and the PHB's packs).
 
 ### A pick and a follow-up (Elemental Attunement's strike, on its effect)
 

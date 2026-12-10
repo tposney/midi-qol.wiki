@@ -69,7 +69,7 @@ MidiQOL.steps.register({
 
 // Every use, or the uses `when` picks
 MidiQOL.steps.insert({ step: "my-module.drain", after: "midi-qol.AllRollsComplete", source: "my-module",
-  when: workflow => workflow.item?.name === "Vampire Bite" });
+  when: workflow => workflow.item?.system.identifier === "vampire-bite" });   // by identifier: names are translated
 MidiQOL.steps.replace({ target: "midi-qol.ApplyDynamicEffects", step: "my-module.myEffects", source: "my-module" });
 MidiQOL.steps.wrap({ target: "midi-qol.WaitForSaves", wrapper: "my-module.timer", source: "my-module" });   // calls next()
 MidiQOL.steps.remove({ target: "midi-qol.ConfirmRoll", source: "my-module" });
