@@ -19,8 +19,9 @@ applied this, deal 1d6 necrotic damage to the target"), as a form and as JSON.
 
 midi-next keeps to the engine; separate modules add the rest. The two most worlds want: **Midi QOL Content** (sample
 items and overlays) and, for anyone writing automation, **Midi QOL Editor**, which replaces per-sheet editing with
-one window for the whole item. Also: Midi QOL World (world interactions and objects), Midi QOL DAS HUD (a turn
-HUD), Roll Statistics and the Setup Wizard. What each supplies: **[Companion modules](midi-next-Companion-Modules)**.
+one window for the whole item. Midi QOL Content also has an SRD Items compendium: SRD spells up to 3rd level,
+many automated with rules only, a proof of concept to look at. Also: Midi QOL World (world interactions and objects), Midi
+QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), Readied Actions and the Setup Wizard. What each supplies: **[Companion modules](midi-next-Companion-Modules)**.
 
 ## Where to go next
 
@@ -37,11 +38,12 @@ HUD), Roll Statistics and the Setup Wizard. What each supplies: **[Companion mod
 |---|---|---|
 | [What's new](midi-next-Whats-New) | everyone | What a GM and players see that 14.7 doesn't do |
 | [Rules](midi-next-Rules) | everyone who automates | Where rules live (actors, activities, items, effects, objects, overlays), their parts, worked examples, events, actions, conditions, offers |
+| [Rule techniques](midi-next-Rule-Techniques) | everyone who automates | Small solutions that recur (smites, strikes, attack limits, drops, role effects...), many from an item in Midi QOL Content |
 | [Authoring and overlays](midi-next-Authoring-and-Overlays) | content authors, GMs | Building an item in the editor; overlay items and compendiums |
 | [Item specification](midi-next-Item-Specification) | content authors | Rules, sentences and the other parts of an item that are now data |
 | [Architecture](midi-next-Architecture) | module and macro authors | How a use runs: flows, steps, services, requests |
 | [Extending midi](midi-next-Extending) | module authors | What can be plugged in, wrapped or replaced, and how |
-| [Companion modules](midi-next-Companion-Modules) | everyone | Midi QOL Editor, Content, World, DAS HUD, Roll Statistics, Setup Wizard: what each supplies |
+| [Companion modules](midi-next-Companion-Modules) | everyone | Midi QOL Editor, Content, World, DAS HUD, Roll Statistics, Encounter Chronicle, Readied Actions, Setup Wizard: what each supplies |
 
 In the repository (branch `midi-next`):
 
@@ -51,6 +53,7 @@ In the repository (branch `midi-next`):
 | [Which mechanism to use][which] | Hooks, steps, services, rules, macros: which to reach for |
 | [Getting Started](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md) | A first setup: the modules, the Overview (front page) and its profiles, each settings tab in setup order with screenshots, player settings, the TroubleShooter, where automations come from |
 | [Settings](https://github.com/tposney/midi-qol/blob/midi-next/docs/Settings-2026-12-08.md) | The Table settings window's tabs, the Overview's profiles, Player settings, where each 14.7 tab went |
+| [Rule recipes](https://github.com/tposney/midi-qol/blob/midi-next/docs/RuleRecipes-2026-12-10.md) | Short notes on how existing rule actions and events do common item needs, each naming its item |
 | [Facts and points][facts] | Reacting to what midi does from module code, in place of hooks, with worked examples |
 | [Deprecations][deprecations] | What is going and in which release (14.21, 14.22, 14.24) |
 | [README](https://github.com/tposney/midi-qol/blob/midi-next/README.md) | Installing and the companion modules; the Configuration Reference: every setting by tab with screenshots, the Overview, player settings; features, optional rules, troubleshooting |

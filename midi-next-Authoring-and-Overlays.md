@@ -10,7 +10,7 @@ see when editing depends on whether **[Midi QOL Editor](https://github.com/tposn
 
 | | midi-qol alone | with Midi QOL Editor |
 |---|---|---|
-| What the sheet shows | a summary of the item's rules in words, on dnd5e's item, activity and effect sheets | the same, with a button to open the item view |
+| What the sheet shows | a summary of the item's rules in words, on dnd5e's item, activity and effect sheets; on item and container sheets a **Midi rules** tab, where a rule clicked opens it for editing | the same; the Midi rules tab's Edit, or a rule clicked, opens the item view at that rule |
 | Where rules are edited | on each document: an activity's **Rules** tab; an item's or effect's **Midi QOL settings** (header menu → Rules). One document at a time, as a form or as sentences | the **item view**: one window for the whole item, a part for the item, each activity and each effect, as sentences, a form or JSON |
 | The activity itself (its roll, targeting, damage, effects) | dnd5e's activity sheet | the activity card in the item view: the activity read as a sentence and edited in place |
 | Recipes, named terms, overlays shown as the item they make, the Automation tab | not available | yes |
@@ -119,8 +119,8 @@ and another automation in its medkit.
 
 ### The Overlays compendium (Midi QOL Content)
 
-*MidiQOL Overlays*, in [Midi QOL Content](https://github.com/tposney/midi-qol-content), holds 59 overlays, in folders as
-the sample items (Spells by level, Features, Monster Features). Among them:
+*MidiQOL Overlays*, in [Midi QOL Content](https://github.com/tposney/midi-qol-content), holds 70 overlays, in folders as
+the sample items (Spells by level, Classes, Feats, Equipment, Monster Features). Among them:
 
 - **Barriers**: Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Wall of Fire, Wall of Thorns.
 - **Areas that linger or move**: Moonbeam, Cloud of Daggers, Spirit Guardians.
@@ -128,10 +128,22 @@ the sample items (Spells by level, Features, Monster Features). Among them:
 - **Chains and leaps**: Chain Lightning, Chromatic Orb, Superior Hunter's Prey, Words of Creation.
 - **Metamagic**: Careful, Distant, Empowered, Extended, Heightened, Quickened, Seeking, Subtle, Transmuted and
   Twinned Spell.
-- **Feats and features**: Weapon Mastery, Sentinel, Polearm Master, War Caster, Protection, Interception.
-- **Others**: Channel Divinity (Turn Undead, Sear Undead), Swallow, Engulf.
+- **Class features**: Extra Attack, Two Extra Attacks, Three Extra Attacks (each raises the Attack action's attacks),
+  the Monk's Focus (Flurry of Blows grants its Unarmed Strikes), Stunning Strike, Empowered Strikes, Agonizing Blast
+  (the cantrips it improves, a setting).
+- **Feats and features**: Weapon Mastery, Sentinel, Polearm Master, War Caster, Protection, Interception, Speedy.
+- **Spells and items**: Compelled Duel, Haste, Counterspell, Dispel Magic, Remove Curse, Dimension Door, Dispel Evil
+  and Good, Cloak of Displacement, Shield of the Cavalier.
+- **Monster features**: Swallow and Engulf (one overlay for every creature, with creature settings), the Flames of
+  Flaming Sphere's sphere, lycanthrope bites, Ghoul claws and others.
+- **Others**: Channel Divinity (Turn Undead, Sear Undead).
 
 Nothing needs importing: with the setting on, the world's matching items are overlaid.
+
+The same module's *MidiQOL SRD Items* compendium (a proof of concept) keeps dnd5e's own item for a spell an overlay
+already automates (Moonbeam, Lesser Restoration), and its Class Features are dnd5e's 2024 features with this module's
+overlays made part of them (whole items; the overlay is switched off for them). Midi QOL Content's overlays have
+priority 100, below other modules' (200), compendiums the GM marked (300) and the world's own overlay items (400).
 
 ### Making an overlay
 
@@ -167,6 +179,14 @@ same identifier updates that overlay and raises its version.
   (`wall-of-fire-overlay`), so it never matches itself.
 - `version`: raise it and the items already overlaid are brought up to date.
 - `changes`: `name`, `system.<path>` or `system.activities.<id>.<path>`; values that are text, numbers or yes/no.
+- `itemIds` (an item's id, or `<actor id>.<item id>`) or `hasActivities` (activity ids) narrow it to particular items:
+  the Flames overlay applies only to Flaming Sphere's sphere. An identifier that is a copy leftover (`feature`,
+  `new-item`) is matched only by an overlay narrowed this way.
+- An overlay effect flagged `overlayRole: true`, with the id of the base item's effect, adds its rules to that effect
+  rather than adding an effect (Swallow, Engulf).
+- Settings that differ by creature: a `configSpec` field's `byCreature` values (by the creature's id or identifier);
+  another source's creatures: `MidiQOL.rules.registerCreatureSettings`, or an overlay-pack item with
+  `flags.midi-qol.creatureSettings`.
 - Name it "⟨item⟩ (overlay)".
 
 ### Overlay compendiums

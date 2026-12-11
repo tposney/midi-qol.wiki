@@ -42,7 +42,7 @@ interface Entry {
   activity?: string;            // the item's activity spent when taken
   cost?: { amount: number | string, from: string[] };
   choose?: {...};               // ask for targets or a value first
-  limit?: { per: "turn" | "round" | "use" | "effect" | "day" | "total", max?: number };
+  limit?: { per: "turn" | "round" | "combat" | "use" | "effect" | "day" | "total", max?: number };
   group?: string;               // one per group per use ("metamagic"); groupLimit: how many
   do: Action[];                 // { type, ...fields }; each may have its own `if`, and `then` / `else` on a save, check or use
 }
@@ -70,33 +70,35 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
            "if": "use.activity.damage?.onSave === 'half'" }] }
 ```
 
-### Events (48)
+### Events (57)
 
 | Group | Events |
 |---|---|
 | A use, as a whole | `use.configure`, `use.targeted`, `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.end`, `use.completed` |
 | A use, per target | `use.target.each`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed`, `use.target.saveSucceeded` |
-| What happens to a creature | `targeted`, `attacked`, `hit`, `missed`, `damaging`, `damaged`, `healing`, `bloodied`, `droppedToZero`, `dies`, `saveRequested`, `saveFailed`, `saveSucceeded` |
-| What it does | `attacks`, `casts`, `dealsDamage` |
+| What happens to a creature | `targeted`, `attacked`, `hit`, `missed`, `damaging`, `damaged`, `healing`, `bloodied`, `droppedToZero`, `dies`, `gainsCondition`, `saveRequested`, `saveFailed`, `saveSucceeded` |
+| What it does | `attacks`, `casts`, `dealsDamage`, `spendingReaction` |
 | Rolls | `roll.preRoll`, `roll.preResult`, `roll.postResult` |
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` |
-| Movement | `moved`, `entersReach`, `leavesReach` |
+| Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` |
 | Questions midi asks | `cover`, `perception` |
-| Others | `ended` (the effect ends), `action` (a button of the entry's own, on the sheet and card), `overtime.actionRoll` |
+| Areas | `area.ended` (with `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd` on an activity that places an area) |
+| Others | `started`, `ended` (the effect starts, ends), `action` (a button of the entry's own, on the sheet and card), `reactionOffers`, `overtime.actionRoll` |
 
-### Actions (28)
+### Actions (37)
 
 | Group | Actions |
 |---|---|
 | Damage and healing | `damage`, `heal`, `damageChange` (reduce, multiply, by type), `transfer` (to someone else) |
-| Rolls | `bonus`, `modifier` (advantage, success, and the rest), `roll` (dice later actions test), `table` |
+| Rolls | `bonus`, `modifier` (advantage, success, and the rest), `roll` (dice later actions test), `table`, `ask` (a question after earlier actions) |
 | Saves and checks | `save`, `check`, `actionSave`, each with `then` / `else` |
-| Other activities | `use` (another activity, on chosen or nearby creatures, chaining), `grantAttacks`, `opportunityAttack` |
+| Other activities | `use` (another activity, on chosen or nearby creatures, chaining), `grantAttacks`, `opportunityAttack`, `reactionOffers` |
 | Effects | `effect` (apply or remove, a condition included), `end` (this effect) |
-| The use itself | `change` (range, duration, components, damage type or die), `retarget`, `abort` |
+| The use itself | `change` (range, duration, components, save DC, spell level, damage type or die), `retarget`, `fails`, `abort` |
 | Position and areas | `move` (push, pull, into or beside a creature), `moveArea` |
+| Hiding and items | `hide`, `search`, `hideToken`, `drop` (the subject drops chosen items), `enchant` |
 | Rules answers | `cover`, `perception` |
-| Resources and state | `restoreSlots`, `count`, `tally` (a running total for the turn or round), `state` |
+| Resources and state | `restoreSlots`, `count`, `tally` (a running total for the turn or round), `state`, `update` (one stored field of an actor or token) |
 | Code | `macro`, for what data can't say |
 
 ### The other fields
@@ -106,14 +108,18 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 - **Conditions** (`if`): expressions over `tags.*`, `event.*`, `use.*`, `targets`, `choices.<id>`, `tallies.<name>`,
   `taken.<type>` / `takenSinceTurn.<type>` and `entry.origin.*` (the use that applied the effect). Formulas read the same through `@entry.origin.spellLevel`,
   `@entry.origin.dc`.
-- **Tags** (43): named facts about a use, its targets and its results: `use.kind`, `use.spellLevel`, `use.mastery`,
+- **Tags** (48): named facts about a use, its targets and its results: `use.kind`, `use.spellLevel`, `use.mastery`,
   `target.size`, `target.cover`, `target.bloodied`, `target.charge`, `relation.distance`, `result.hit`,
   `result.critical`… A module registers more.
 - **Offers** (`offer`): always, ask the player, costs the reaction, a toggle on the sheet, or a choice in the casting dialog. Asked offers go into
   the one prompt, and can carry controls of their own (which dice to reroll).
 - **Limits and costs**: once per turn, round, use, effect, day or in total; one of a group per use; a cost in uses or resources.
 - **Choices** (`choose`, and an activity's own choices): a damage type, an option, an ability, targets, conditions
-  the target has, an allocation; asked once before any roll.
+  the target has, a creature's items, an allocation among targets; asked of the user, or of the creature the choice is
+  about (`ask: "subject"`). Answers are remembered and offered first. Sources and kinds of choice are a registry
+  (`MidiQOL.choices`).
+- **Settings** (`flags.midi-qol.configSpec`): values the owner sets on the item, read by its rules as `config.<key>`;
+  `byCreature` gives a creature's own default.
 - **State**: counters kept on the effect (`flags.midi-qol.entryState`).
 
 ## Sentences

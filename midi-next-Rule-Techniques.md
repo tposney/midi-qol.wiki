@@ -1,6 +1,6 @@
 # midi-next: rule techniques
 
-Small solutions that come up again and again when writing rules, each with the item it was worked out on. The
+Small solutions that come up again and again when writing rules, most with the item they were worked out on. The
 [Rules](midi-next-Rules) page explains rules; its worked examples show whole items. This page is the library of pieces:
 each entry here has been tried in a running world. Add to it whenever a new item needs a new trick.
 
@@ -17,7 +17,7 @@ each entry here has been tried in a running world. Add to it whenever a new item
 - [Ending the spell when nobody failed the save](#ending-the-spell-when-nobody-failed-the-save)
 - [Removing a condition as it lands](#removing-a-condition-as-it-lands)
 - [Stopping a creature's own move at a distance](#stopping-a-creatures-own-move-at-a-distance)
-- [An overlay's rules name its effects](#an-overlays-rules-name-its-effects)
+- [An overlay's rules name its effects by id](#an-overlays-rules-name-its-effects-by-id)
 - [Testing an overlay on a new item](#testing-an-overlay-on-a-new-item)
 - [Once per combat](#once-per-combat)
 - [Changing the use's save DC](#changing-the-uses-save-dc)
@@ -26,7 +26,36 @@ each entry here has been tried in a running world. Add to it whenever a new item
 - [Keeping a reaction](#keeping-a-reaction)
 - [A bonus to one skill](#a-bonus-to-one-skill)
 - [Rerolling only the 1s](#rerolling-only-the-1s)
+- [Offering a spell on the owner's melee hit](#offering-a-spell-on-the-owners-melee-hit)
+- [Damage added to the whole use](#damage-added-to-the-whole-use)
+- [A triggered use's damage doubled by the hit's critical](#a-triggered-uses-damage-doubled-by-the-hits-critical)
+- [Damage on a miss](#damage-on-a-miss)
+- [Several attacks from one count](#several-attacks-from-one-count)
+- [A burst around the target](#a-burst-around-the-target)
+- [A later use at the level first cast, only while the spell lasts](#a-later-use-at-the-level-first-cast-only-while-the-spell-lasts)
+- [Healing from damage dealt](#healing-from-damage-dealt)
+- [Lowering maximum hit points by the damage taken](#lowering-maximum-hit-points-by-the-damage-taken)
+- [A total kept for later in the use](#a-total-kept-for-later-in-the-use)
+- [Changing the damage type after the roll](#changing-the-damage-type-after-the-roll)
+- [Once a turn, for a resource](#once-a-turn-for-a-resource)
+- [Granting attacks](#granting-attacks)
+- [Limiting or raising actions and attacks](#limiting-or-raising-actions-and-attacks)
+- [An action or a Bonus Action, not both](#an-action-or-a-bonus-action-not-both)
+- [A target drops what it holds](#a-target-drops-what-it-holds)
+- [Rolling a die and acting on it](#rolling-a-die-and-acting-on-it)
+- [A distance chosen as the rule runs](#a-distance-chosen-as-the-rule-runs)
+- [Only creatures that can see the area](#only-creatures-that-can-see-the-area)
+- [Ended by damage, or by a neighbour's action](#ended-by-damage-or-by-a-neighbours-action)
+- [Extra damage when the caster harms the bearer](#extra-damage-when-the-caster-harms-the-bearer)
+- [Healing each turn that fire or acid stops](#healing-each-turn-that-fire-or-acid-stops)
+- [Setting a stored field](#setting-a-stored-field)
+- [Rules on a summoned creature](#rules-on-a-summoned-creature)
+- [One overlay for many creatures: role effects and creature settings](#one-overlay-for-many-creatures-role-effects-and-creature-settings)
+- [Light or darkness over an area](#light-or-darkness-over-an-area)
 - [Conditions: what is not available](#conditions-what-is-not-available)
+
+The examples from *MidiQOL SRD Items*, *MidiQOL Sample Items* and *MidiQOL Overlays* are in
+[Midi QOL Content](https://github.com/tposney/midi-qol-content); open the item named to see the whole of it.
 
 ## Identifiers and ids, never names
 
@@ -155,7 +184,7 @@ copy from another caster's. An enemy only: add `t.disposition * (use.token?.disp
 
 ## Removing a condition as it lands
 
-*Resolute Legacy: the first Frightened from a chosen creature type.*
+*A protection against the first Frightened from a chosen creature type.*
 
 `gainsCondition` fires after the condition is applied (it can't cancel it), for the effect that brought it, and only
 when the creature didn't already have it, so removing it there takes off just the new one. `end` then ends the
@@ -215,7 +244,7 @@ Outside combat the count runs until the next combat starts.
 
 ## Changing the use's save DC
 
-*Profane Blessing: +2 to necromancy spells.*
+*+2 to the save DC of necromancy spells.*
 
 ```json
 { "on": "use.configure", "who": { "is": "self" }, "if": "tags.use.kind === 'spell' && tags.use.school === 'nec'",
@@ -224,7 +253,7 @@ Outside combat the count runs until the next combat starts.
 
 ## A lower critical threshold against one target
 
-*Undaunted Warrior: 19 against monstrosities.*
+*A critical hit on 19 or 20 against monstrosities.*
 
 ```json
 { "on": "use.targeted", "who": { "is": "self" }, "if": "isA(target, 'monstrosity')",
@@ -233,7 +262,7 @@ Outside combat the count runs until the next combat starts.
 
 ## Left at N hit points
 
-*Undeathly Fortitude, Ember Blaze.*
+*Damage that would drop the creature to 0 leaves it at 1 instead.*
 
 ```json
 { "on": "damaging", "who": { "is": "self" }, "if": "attributes.hp.value > 0",
@@ -242,7 +271,7 @@ Outside combat the count runs until the next combat starts.
 
 ## Keeping a reaction
 
-*Focused Reactivity: a check, and on a success the reaction isn't spent.*
+*A check, and on a success the reaction isn't spent.*
 
 ```json
 { "on": "spendingReaction", "who": { "is": "self" },
@@ -251,7 +280,7 @@ Outside combat the count runs until the next combat starts.
 
 ## A bonus to one skill
 
-*Arcturian Training.*
+*Proficiency bonus added to Athletics checks.*
 
 Checks, saves and skills take bonuses at `roll.preResult` (an `add` at `roll.preRoll` reaches only attacks);
 `event.skill` / `event.ability` say what is rolled.
@@ -263,7 +292,7 @@ Checks, saves and skills take bonuses at `roll.preResult` (an `add` at `roll.pre
 
 ## Rerolling only the 1s
 
-*Abyssal Resistance: death saves.*
+*Rerolling 1s on death saves.*
 
 ```json
 { "on": "roll.preResult", "who": { "is": "self" },
@@ -273,6 +302,369 @@ Checks, saves and skills take bonuses at `roll.preResult` (an `add` at `roll.pre
 Not offered when no die shows a 1. `roll.postResult` is only asked after a known failure; use `roll.preResult` for a
 reroll that should always be considered.
 
+## Offering a spell on the owner's melee hit
+
+*Divine Smite, Searing Smite (SRD Items, Spells › 1st Level).*
+
+An item rule that hears its owner's uses (`who: self`) at each target, offered when the attack hit with a melee weapon,
+once a turn. Its action uses the spell's own activity: a triggered use, so it counts as a cast, spends the slot
+(dnd5e's dialog, `configure: true`) and the Bonus Action, and inherits the hit's critical.
+
+```json
+{ "id": "smite", "on": "use.target.each", "who": { "is": "self" }, "offer": "ask", "limit": { "per": "turn" },
+  "label": "Divine Smite", "if": "!!outcome?.attack?.hit && tags.use.attack === 'mwak'",
+  "do": [{ "type": "use", "activity": "dnd5eactivity200", "to": "target", "consume": true, "configure": true }] }
+```
+
+## Damage added to the whole use
+
+*Divine Smite's extra die against a Fiend or Undead.*
+
+At a use-wide event (`use.damageRoll`) a `damage` action has no `to` (`to: "target"` needs a per-target event); the
+condition reads `use.targets`.
+
+```json
+{ "id": "unholy", "on": "use.damageRoll", "label": "Divine Smite: Fiend or Undead",
+  "if": "use.targets.some(t => ['fiend', 'undead'].includes(t.actor?.system?.details?.type?.value))",
+  "do": [{ "type": "damage", "formula": "1d8", "damageType": "radiant", "label": "Divine Smite: Fiend or Undead" }] }
+```
+
+## A triggered use's damage doubled by the hit's critical
+
+*Searing Smite, Shining Smite.*
+
+The triggered use inherits the critical, but dnd5e's data must allow it: the activity's `damage.critical.allow: true`.
+dnd5e ships some smites with it off; the SRD Items copies have it on.
+
+## Damage on a miss
+
+*Acid Arrow (SRD Items, Spells › 2nd Level).*
+
+```json
+{ "id": "splash", "on": "use.target.each", "if": "!!outcome?.attack && !outcome.attack.hit",
+  "do": [{ "type": "damage", "formula": "floor((@item.level + 2)d4 / 2)", "damageType": "acid", "to": "target" }] }
+```
+
+Not `use.target.missed`: damage there joins the use's damage, which a miss never rolls.
+
+## Several attacks from one count
+
+*Eldritch Blast (SRD Items, Cantrips).*
+
+An attack activity with `strikes: true`: its target count is the number of attacks (Eldritch Blast's beams). Each
+strike is its own use with its own card. With one target it takes them all; otherwise the owner shares them among the
+targets (and any other creature in range), and is asked again when a struck creature drops. The cast's card shows a
+creature as hit if any strike hit it.
+
+## A burst around the target
+
+*Ice Knife (SRD Items, Spells › 1st Level).*
+
+```json
+{ "id": "burst", "on": "use.completed",
+  "do": [{ "type": "use", "activity": "dnd5eactivity100", "to": "near",
+           "near": { "within": 5, "of": "target", "withTarget": true, "max": "all" }, "consume": false, "configure": false }] }
+```
+
+`of: "target"` counts the target whether it was hit or missed; `withTarget` includes it; `max: "all"` takes every
+creature in range.
+
+## A later use at the level first cast, only while the spell lasts
+
+*Vampiric Touch's Touch Again (SRD Items, Spells › 3rd Level).*
+
+The cast applies a self effect (`flags.dae.selfTarget` and `selfTargetAlways`; it ends with the spell's concentration
+and records the cast level). A rule on that effect sets the later activity's level:
+
+```json
+{ "id": "cast-level", "on": "use.configure", "if": "use.activity?.id === 'mqsVampTouchAgn0'",
+  "do": [{ "type": "change", "spellLevel": "@entry.origin.spellLevel" }] }
+```
+
+and the later activity refuses to run without it:
+
+```json
+{ "id": "lasting", "on": "use.configure", "if": "!hasEffect(self, { effect: 'mqsVampiricTouch' })",
+  "do": [{ "type": "abort", "reason": "Vampiric Touch has ended" }] }
+```
+
+- `self` is the rule's owner; `actor` in a condition is the actor's roll data, not the Actor, so `hasEffect(actor, ...)`
+  finds nothing.
+- Give the later activity its own duration (`duration.override: true`, `units: "inst"`, `concentration: false`).
+  Otherwise it uses the spell's, concentration included, and starting that concentration again ends the first casting.
+
+## Healing from damage dealt
+
+*Vampiric Touch.*
+
+```json
+{ "id": "drain", "on": "use.target.each", "if": "!!outcome?.attack?.hit",
+  "do": [{ "type": "heal", "formula": "floor(@taken.necrotic / 2)", "healingType": "healing", "to": "self" }] }
+```
+
+`@taken.<type>` is what the target took, after resistances. Roll formulas can't hold JavaScript:
+`floor((@taken.necrotic ?? 0) / 2)` fails as a whole and the action does nothing. Conditions (`if`) can.
+
+## Lowering maximum hit points by the damage taken
+
+*Life Drain (Sample Items, Features › Monster Features: Specter, Wight, Wraith).*
+
+```json
+{ "id": "life-drain", "on": "use.target.each",
+  "if": "[\"ZCPz7voSLon5Bg5E\"].includes(use.activity?.id) && (taken?.necrotic ?? 0) > 0",
+  "do": [{ "type": "damage", "damageType": "maximum", "formula": "@taken.necrotic", "to": "target", "label": "Life Drain" }] }
+```
+
+Damage of type `maximum` lowers the hit point maximum; the card notes what each creature lost under the label.
+
+## A total kept for later in the use
+
+*Gloves of Soul Catching (Sample Items, Items › Wondrous Items).*
+
+A `damage` action's `as` keeps its rolled total (critical dice included) for the use's later rules as `@rolls.<as>`.
+Here the wearer's choice, made on the hit, decides at the use's end what the total is used for:
+
+```json
+[
+  { "id": "soul-catching", "on": "use.hit", "who": { "is": "self" },
+    "if": "use.item?.system.identifier === 'unarmed-strike'",
+    "choose": { "kind": "option", "options": [{ "value": "heal", "label": "Regain hit points" },
+                                              { "value": "advantage", "label": "Advantage on your next roll" }] },
+    "do": [{ "type": "damage", "formula": "2d10", "damageType": "force", "as": "soulCatching" }] },
+  { "id": "soul-catching-benefit", "on": "use.end", "who": { "is": "self" },
+    "do": [{ "type": "heal", "formula": "@rolls.soulCatching", "to": "self", "if": "choices['soul-catching'] === 'heal'" },
+           { "type": "effect", "mode": "apply", "what": "glovesSoulCatAdv", "to": "self", "if": "choices['soul-catching'] === 'advantage'" }] }
+]
+```
+
+A rule id with a hyphen is read as `choices['soul-catching']`; the sentence views read that form. Added damage with
+no type of its own takes the use's, so a change of the use's type after the roll changes it too (the Elemental gloves'
+2d10 with Elemental Strike).
+
+## Changing the damage type after the roll
+
+*Empowered Strikes (Overlays, Classes › Monk); Shillelagh (Sample Items, Cantrips).*
+
+Ask on the hit, change at `use.damageRolled`. The asking rule has no actions of its own:
+
+```json
+[
+  { "id": "empowered-strikes", "on": "use.hit", "who": { "is": "self" },
+    "if": "w.item?.system?.identifier === 'unarmed-strike'",
+    "choose": { "kind": "damageType", "options": [{ "value": "normal", "label": "Its normal type" }, "force"] },
+    "do": [] },
+  { "id": "empowered-strikes-type", "on": "use.damageRolled", "who": { "is": "self" },
+    "if": "w.item?.system?.identifier === 'unarmed-strike' && choices['empowered-strikes'] === 'force'",
+    "do": [{ "type": "change", "retype": { "to": "force" } }] }
+]
+```
+
+## Once a turn, for a resource
+
+*Stunning Strike (Overlays, Classes › Monk).*
+
+```json
+{ "id": "stunning-strike", "on": "use.target.each", "who": { "is": "self" }, "offer": "ask", "limit": { "per": "turn" },
+  "cost": { "amount": 1, "from": ["monks-focus"], "label": "Focus Points" },
+  "if": "!!outcome?.attack?.hit && (w.item?.system?.identifier === 'unarmed-strike' || ...)",
+  "do": [{ "type": "use", "activity": "Xto99a8Zt46VLwaR", "to": "target", "consume": false, "configure": false }] }
+```
+
+`cost.from` names the identifiers of the items whose uses pay; the offer shows only while they have enough left. On a
+successful save, a rule on the save activity (`use.target.each`, `if: "!!outcome?.save?.success"`) applies Slowed and an
+Off Guard effect whose rule (`on: "attacked"`, a `bonus` of mode advantage, then `end`) gives the next attack
+Advantage, both with `"expiry": "sourceStart"`.
+
+## Granting attacks
+
+*Flurry of Blows (the Monk's Focus overlay).*
+
+```json
+{ "id": "flurry-of-blows", "on": "use.end", "do": [{ "type": "grantAttacks", "count": 2, "filter": "unarmed" }] }
+```
+
+Granted attacks are open for the turn without another action; the hub shows them as a run of attacks.
+
+## Limiting or raising actions and attacks
+
+*Slow (SRD Items, Spells › 3rd Level); Extra Attack, Two Extra Attacks, Three Extra Attacks (Overlays).*
+
+The budgets are effect changes on `flags.midi-qol.actions.<budget>`, number fields starting at 1; 0 means none:
+`actionsMax`, `bonusActionsMax`, `reactionsMax`, `attacksMax` (weapon attacks the Attack action allows).
+
+- The Extra Attack overlays raise `attacksMax` with an `upgrade` to 2, 3 or 4 at priority 40.
+- A limit must apply after the upgrades. Slowed's `attacksMax` is an `override` of 1 (an override's default priority
+  is 50), so it wins whatever else the creature has; its `reactionsMax` is an override of 0.
+- Stinking Cloud's Poisoned: `actionsMax` 0 and `bonusActionsMax` 0.
+- `MidiQOL.economy.attacksMax(actor)` reads the result.
+
+## An action or a Bonus Action, not both
+
+*Slow.*
+
+```json
+{ "id": "one-action", "on": "use.configure", "who": { "is": "self" },
+  "if": "(tags.use.activation === 'bonus' && !!actor.economy?.used?.action) || (tags.use.activation === 'action' && !!actor.economy?.used?.bonus)",
+  "do": [{ "type": "abort", "reason": "Slowed: an action or a Bonus Action this turn, not both" }] }
+```
+
+`actor.economy` in a condition has `used` and `left` (`action`, `bonus`, `reaction`) and `movement`.
+
+## A target drops what it holds
+
+*Command's Drop, Fear (SRD Items).*
+
+```json
+{ "id": "drop", "on": "use.target.saveFailed",
+  "choose": { "kind": "items", "ask": "subject", "label": "Drop what it holds",
+              "filter": "item.system.equipped && (item.type === 'weapon' && item.system.type?.value !== 'natural' || item.system.type?.value === 'shield' || item.system.properties?.has('foc'))",
+              "selected": "held(subject).has(item.id)" },
+  "do": [{ "type": "drop", "what": "@choices.drop", "to": "target" }] }
+```
+
+`ask: "subject"` asks the target's owner, not the caster. What its hands hold is ticked to start (`held(creature)`), and
+the ticked items are taken on a time-out. The itemDrop service drops them: midi unequips them; with Midi QOL World they
+land on a free square beside the creature.
+
+## Rolling a die and acting on it
+
+*Blink (SRD Items, Spells › 3rd Level).*
+
+```json
+{ "id": "blink", "on": "turnEnd",
+  "do": [{ "type": "roll", "formula": "1d6", "as": "blink" },
+         { "type": "effect", "mode": "apply", "what": "La5ofK0TnPSTL3iq", "to": "self", "expiry": "turnStart",
+           "if": "(rolls.blink ?? 0) >= 4" }] }
+```
+
+## A distance chosen as the rule runs
+
+*Weapon Mastery's Push (Overlays, Classes › Shared, and the sample item).*
+
+"Up to 10 feet" is a choice whose options include 0, used in the action's field by `@choices.<rule id>`. The choice
+replaces asking whether to push at all.
+
+```json
+{ "id": "push-move", "on": "use.target.each", "label": "Push: up to 10 feet away",
+  "choose": { "label": "Push", "options": [{ "value": "10", "label": "10 feet" }, { "value": "5", "label": "5 feet" },
+                                           { "value": "0", "label": "0 (no push)" }] },
+  "do": [{ "type": "move", "push": "@choices.push-move", "to": "target" }] }
+```
+
+## Only creatures that can see the area
+
+*Hypnotic Pattern (SRD Items, Spells › 3rd Level).*
+
+The activity's target condition (`midiProperties.targetCondition`) filters the area's creatures before the save:
+
+```
+seesPoint(target, w?.template?.object?.center)
+```
+
+`seesPoint(creature, point)` uses the creature's own senses, walls and darkness: a Blinded creature, or one with a wall
+between, is not a target (no save, no effect). For a creature rather than a point: `canSee(target, source)`. A caster
+inside its own area saves too.
+
+## Ended by damage, or by a neighbour's action
+
+*Hypnotic Pattern's Hypnotized effect.*
+
+```json
+[
+  { "id": "harmed", "on": "damaged", "do": [{ "type": "end" }] },
+  { "id": "shake", "on": "action", "label": "Shake it out of its stupor",
+    "who": { "is": "near", "within": 5, "of": "self", "filter": "event.creature?.uuid !== self.actor?.uuid" },
+    "do": [{ "type": "end" }] }
+]
+```
+
+## Extra damage when the caster harms the bearer
+
+*Bestow Curse's Cursed Resilience (SRD Items, Spells › 3rd Level).*
+
+```json
+{ "id": "necrotic", "on": "damaged",
+  "if": "!!use && use.actor?.uuid === origin.actor?.uuid && (!!tags.use.attack || tags.use.kind === 'spell')",
+  "do": [{ "type": "damage", "formula": "1d8", "damageType": "necrotic", "to": "self" }] }
+```
+
+Each curse is its own activity and effect, and each effect carries its own rule; the Curse Ability activity lets the
+caster pick the ability's effect (`midiProperties.chooseEffects`).
+
+## Healing each turn that fire or acid stops
+
+*Regeneration (Troll, Troll Limb: Sample Items, Features › Monster Features).*
+
+One rule on a passive effect, on two events: damage marks it stopped, the turn start heals by the creature's own heal
+activity unless stopped, then clears the mark.
+
+```json
+{ "id": "regeneration", "on": ["damaged", "turnStart"],
+  "do": [{ "type": "state", "values": { "stopped": 1 },
+           "if": "!!event.damage && ((taken?.acid ?? 0) > 0 || (taken?.fire ?? 0) > 0)" },
+         { "type": "use", "activity": "5cGvjZJIJVicjJ3d", "to": "self",
+           "if": "!event.damage && !entry.counts?.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax" },
+         { "type": "effect", "mode": "remove", "what": "dead", "to": "self",
+           "if": "!event.damage && !entry.counts?.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax" },
+         { "type": "state", "values": { "stopped": 0 }, "if": "!event.damage" }] }
+```
+
+Using an activity (rather than a `heal` action) heals by the creature's own activity, on its own card.
+
+## Setting a stored field
+
+*Spare the Dying (SRD Items, Cantrips).*
+
+```json
+{ "id": "reset-death-saves", "on": "use.target.each",
+  "do": [{ "type": "update", "to": "target", "field": "system.attributes.death.success", "value": "0" },
+         { "type": "update", "to": "target", "field": "system.attributes.death.failure", "value": "0" }] }
+```
+
+`update` sets one stored field of the subject's actor (its token with `document: "token"`) to a value or a formula. It
+refuses derived fields and a token's position.
+
+## Rules on a summoned creature
+
+*Flaming Sphere's sphere (the Flames overlay, Overlays › Monster Features › Traits).*
+
+dnd5e's summon creates the creature with its features. An overlay on the feature carries the rule; the feature's
+identifier (`flames`) is generic, so the overlay is narrowed to that one item with `itemIds`:
+
+```json
+"overlay": { "identifier": "flames", "rules": "2024", "version": "1", "itemIds": ["phbftFlamingSphe"] }
+```
+```json
+{ "id": "flames", "on": "turnEnd", "who": { "is": "near", "within": 5, "of": "self" },
+  "do": [{ "type": "save", "activity": "dnd5eactivity000", "to": "event.creature" }] }
+```
+
+## One overlay for many creatures: role effects and creature settings
+
+*Swallow, Engulf (Overlays › Monster Features › Actions).*
+
+Every 2024 creature's Swallow has the same base effect id, named per creature. The overlay carries one effect with that
+id, flagged `overlayRole: true`: its rules join the creature's own effect rather than adding another
+(`VOHv1LyO3hHolZXo` for Swallow, `vsa7d6xWOAvWdOWM` for Engulf).
+
+What differs by creature is a setting (`configSpec`) with a default and `byCreature` values, keyed by a creature's id
+or identifier. Rules read it as `config.<key>`:
+
+```json
+{ "key": "regurgitateDC", "label": "Regurgitation save DC", "type": "number", "default": 20,
+  "byCreature": { "behir": 14, "kraken": 25, "purple-worm": 22, "remorhaz": 15 } }
+```
+
+Behaviour only some creatures have is a setting off by default and on for those creatures, its rules checking it
+(Engulf's `engulfByMoving` and `pullOut`: the Gelatinous Cube).
+
+## Light or darkness over an area
+
+*Daylight, Darkness (SRD Items).*
+
+The activity's `regionLight`: `{ "enabled": true, "bright": 15, "dim": 15, "negative": true }`. `negative: true` makes
+it a darkness source.
+
 ## Conditions: what is not available
 
 - `Object` and other globals aren't in the condition sandbox: `Object.values(...)` fails (the rule warns and does
@@ -280,3 +672,5 @@ reroll that should always be considered.
 - Array and string methods such as `flat`, `map`, `some`, `join`, `split` are allowed; methods that change an array
   (`push`, `sort`, `splice`) are not.
 - `moved` comes after a move (`event.forced` tells forced movement apart); to stop a move, use `leavesDistance`.
+- `actor` is the actor's roll data (`actor.attributes.hp.value`, `actor.economy`), not the Actor: pass `self` (or
+  `target`, `source`) to helpers that need the creature, such as `hasEffect(self, ...)`.

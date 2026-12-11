@@ -18,7 +18,9 @@ What a module can plug in, wrap or replace, and how. Background: [Architecture](
 | let users author your mechanic | `registerAction` (with a DataModel) / `registerEvent`, plus `entryWording` and `entryTriggers` |
 | add an optional rule with settings | a rule unit and `MidiQOL.settings.register` |
 | animate, play sounds, log | the `midi-qol.cue` hook or a `presenters` contributor |
-| watch or record | hooks, `MidiQOL.outcomes`, `MidiQOL.useTrace` |
+| watch or record | facts, hooks, `MidiQOL.outcomes`, `MidiQOL.useTrace` |
+| add a kind of choice, or a list to choose from | `MidiQOL.choices.registerKind` / `registerSource` |
+| decide where a dropped item goes | an `itemDrop` provider (Midi QOL World's puts it on the ground) |
 
 A hook can watch and stop a use; it cannot change what midi does next. If you are setting workflow fields from a
 hook to steer midi, you want a step change or a service.
@@ -127,6 +129,8 @@ with `responses` to offer one. midi puts every contributor's candidates in a sin
 | hold it for the GM | `MidiQOL.holds` |
 | make it later | `MidiQOL.deferred` |
 | trigger another activity | `workflow.triggerActivity(spec)` |
+| read a use from a fact | every fact about a use carries `workflowId` and `messageUuid` (its chat card); `Workflow.cardView(workflowId)` reads the use as it ran |
+| know when a rule was checked | the `midi-qol.entryChecked` hook, once per check, with the use's choices |
 
 ## Entries from a module
 
@@ -195,7 +199,7 @@ For wording the first answer wins, midi's last, so a module can reword midi's ac
 MidiQOL.rules.register("my-module", {
   identifier: "hunters-mark", rules: "2024",
   entries: [...],                                             // as the item's own
-  effects: [{ match: { name: "Marked" }, entries: [...] }]    // by role
+  effects: [{ match: { id: "<the effect's id>" }, entries: [...] }]    // by id: also matches its applied copies
 });
 ```
 
@@ -213,7 +217,14 @@ A rule applies unless something else already automates the item (its own entries
 - **Interactions**: `MidiQOL.interactions.register(id, definition)`: an action offered from the token HUD, with
   its cost.
 - **Economy kinds**: a new kind of action in the ledger (`MidiQOL.economy`).
-- **HUD roles**: a module fills the action bar, the party or the turn order role.
+- **HUD roles**: a module fills the action bar, the party or the turn order role. Entries of midi's own hub's
+  right-click menu come from the `getMidiHubContextOptions` hook.
+- **Reactions outside a use**: `MidiQOL.reactions.offerOpportunity` offers a creature its reaction against another
+  (Midi QOL World's caught pickpocket).
+- **Items**: `MidiQOL.items` (dropping held items through the `itemDrop` service).
+- **Choices**: `MidiQOL.choices.registerSource(id, ...)` adds where a choice's options come from (midi's: lists,
+  settings, items, statuses, targets, effects, part types); `registerKind(id, ...)` adds a preset of a choice's fields
+  (source, table, multiple, filter, selected, who is asked).
 - **Overlay packs**: above.
 
 ## The contract
@@ -221,7 +232,8 @@ A rule applies unless something else already automates the item (its own entries
 - Check `MidiQOL.apiVersion` (semver) rather than midi's version; `MidiQOL.isRunning()` says midi has finished
   setup.
 - Rely only on what `docs/surface.json` lists.
-- `@midi-qol/types` is the type package.
+- `@midi-qol/types` is the type package; `@midi-qol/check` checks a module's source against the published names
+  (`npx midi-qol-check src`, in CI). Both are public scoped packages, not yet published to npm.
 - 14.x API, hooks and passes are kept with their deprecation dates.
 
 ## Worked examples in midi's source

@@ -45,7 +45,9 @@ count only while the effect is active. An item's effects carry their rules to wh
 "Hexed" effect brings its rules onto the target.
 
 Where to edit them: with midi-qol alone, an activity's rules are on its **Rules** tab, and an item's and an effect's
-in the sheet's Midi QOL settings window (header menu → Rules). With
+in the sheet's Midi QOL settings window (header menu → Rules). dnd5e's item and container sheets also have a **Midi
+rules** tab that reads the item's rules in words; clicking a rule opens it for editing, and the Midi QOL settings
+button is there when another part of the settings applies. With
 **[Midi QOL Editor](https://github.com/tposney/midi-qol-editor)** active they are all in its item view, one window for
 the whole item ([where you edit](midi-next-Authoring-and-Overlays#where-you-edit)). Midi QOL World's objects keep
 their rules in the object's own settings, or in the item view with the Editor.
@@ -282,6 +284,25 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
 
 `state` keeps counts on the effect (`entry.counts`), per rule; `table` rolls and runs the matching row's actions.
 
+### While held, one at a time (Shillelagh, sample item)
+
+The cast enchants the caster's club or quarterstaff (dnd5e's enchant activity, one enchantment per level band) and,
+by a rule on the item, gives the caster a Shillelagh effect:
+
+```json
+{ "id": "shillelagh-cast", "on": "use.effects", "do": [{ "type": "effect", "mode": "apply", "what": "mqsShillelaghMrk", "to": "self" }] }
+```
+
+No rule ends either: durations do.
+
+- The caster's effect is single-application (`flags.dae.stackable: "noneName"`), so a second cast replaces it, and the
+  weapon's enchantment depends on it (dnd5e's `flags.dnd5e.dependentOn`): casting again replaces both.
+- Each enchantment has the special duration **Unequipped** (`flags.dae.specialDuration: ["unequipped"]`): it ends
+  when its item is unequipped or leaves its owner. On an effect an item applied to its owner, it ends that effect the
+  same way.
+- The enchantment's own rules ask Force or the weapon's normal type on a hit
+  ([changing the damage type after the roll](midi-next-Rule-Techniques#changing-the-damage-type-after-the-roll)).
+
 ### An object in the world (Midi QOL World: a lever)
 
 ```json
@@ -303,17 +324,19 @@ The full list with descriptions is [rule events](https://github.com/tposney/midi
 |---|---|
 | A use of this item or activity | `use.configure` (before checks and costs), `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.completed`, `use.end`; per target `use.target.each`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed` |
 | Something happening to the bearer | `targeted`, `attacked`, `hit`, `missed`, `saveRequested`, `saveSucceeded`, `saveFailed`, `damaging`, `damaged`, `healing`, `bloodied`, `droppedToZero`, `dies`, `gainsCondition` |
-| The bearer acting | `attacks`, `casts`, `dealsDamage`, `roll.preRoll`, `roll.preResult`, `roll.postResult` |
+| The bearer acting | `attacks`, `casts`, `dealsDamage`, `roll.preRoll`, `roll.preResult`, `roll.postResult`, `spendingReaction` (about to spend its reaction; `abort` keeps it) |
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` (the turn of whoever applied the effect) |
 | The effect itself | `started`, `ended` |
-| Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered` |
+| Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` (the creature's own move crossing the rule's `distance`; `abort` stops it there) |
 | Areas | `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.ended` |
 | Offered | `action` (an action to take on a turn), `reactionOffers` (change what a reaction prompt offers) |
 | Questions midi asks | `cover`, `perception` (a rule answers: Sacred Flame ignores cover; Shining Smite denies Invisible) |
 | Anything else | `point:<id>` (a step of a use) and `fact:<id>` (something that happened): [FactsAndPoints](https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md) |
 
 `damaged` runs as soon as damage is applied, however it was applied: a use, a damage card's Apply, another module's
-`applyDamage`. `event.damage` / `taken.<type>` hold what was taken.
+`applyDamage`. `event.damage` / `taken.<type>` hold what was taken. Damage or healing dealt outside a use
+(`MidiQOL.applyTokenDamage`, a rule's damage dealt at once) also raises the target's `damaging` and `healing` rules, so
+their `damageChange` and `transfer` apply; a creature whose damaging rules are already running is not asked again.
 
 ## 5. Actions
 
@@ -321,7 +344,7 @@ The full list is [rule actions](https://github.com/tposney/midi-qol/blob/midi-ne
 
 | Action | Does |
 |---|---|
-| `damage`, `heal` | Roll and apply damage or healing (`formula`, `damageType`, `to`) |
+| `damage`, `heal` | Roll and apply damage or healing (`formula`, `damageType`, `to`). In a use, added to the use's damage; outside one (a turn start, a death) dealt at once. `as` keeps the total for later rules as `@rolls.<as>` |
 | `save`, `check` | Someone rolls (`ability`, `skill`, `dc`, or an `activity`'s); `then` / `else` on the result |
 | `use` | Use an activity (`activity`, `item`, `to`): its own card, rolls and effects |
 | `effect` | Apply or remove an effect or status (`mode`, `what`, `to`, `expiry`, `dependsOn`) |
@@ -336,6 +359,8 @@ The full list is [rule actions](https://github.com/tposney/midi-qol/blob/midi-ne
 | `opportunityAttack`, `grantAttacks` | Offer a reaction attack; grant extra attacks |
 | `state`, `count`, `tally` | Keep counts on the effect or creature |
 | `roll`, `table`, `ask` | Roll a value, draw from a table, ask the player |
+| `update` | Set one stored field of an actor (or its token) to a value or formula (Spare the Dying's death saves); refused for derived fields and a token's position |
+| `drop` | The subject drops items (a choice's answer): unequipped, or put on the ground by a module such as Midi QOL World (Command, Fear) |
 | `enchant`, `restoreSlots`, `hide`, `search`, `hideToken` | As named |
 | `macro` | Run a macro when nothing above says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
 | `abort` | Stop the use before anything is spent |
@@ -360,6 +385,15 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `entry.counts`, `entry.origin` | this rule's `state` counts; the use that applied its effect (`dc`, `spellLevel`) |
 | `choices.<id>` | answers to `choose` / `ask` |
 | `isA(creature, type)` | creature type checks |
+| `hasEffect(creature, ref)` | the creature has an effect from an item (by identifier) or a copy of an item effect (by id): [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names) |
+| `canSee(creature, other)`, `seesPoint(creature, point)` | sight by midi's senses, walls and darkness |
+| `held(creature)` | the ids of the items in the creature's hands |
+| `actor.economy` | `used` and `left` (`action`, `bonus`, `reaction`), `movement` |
+| `config.<key>` | the item's settings (`flags.midi-qol.configSpec`) |
+| `rolls.<as>` | totals kept by a `roll` or `damage` action's `as` |
+| `targetShare` | the current target's share of an allocate choice |
+
+`actor` is the actor's roll data, not the Actor: helpers that take a creature want `self`, `target` or `source`.
 
 Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@choices.element`.
 
@@ -371,11 +405,20 @@ Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@
 | `offer: "reaction"` | In the reaction prompt; spends the reaction (Song of Defense) |
 | `offer: "toggle"` | A switch on the sheet's Toggles control: on, it runs every time (a stance) |
 | `offer: "casting"` | A checkbox in dnd5e's casting dialog (metamagic) |
-| `activity` | The item's activity that is spent when the rule is taken (its uses, slot, resources) |
+| `activity` | The item's activity that is spent when the rule is taken (its uses, slot, resources). A spell's activity spends the lowest slot left, or the one picked in the prompt with `chooseSlot: true` (`@bonus.scaling` its level); a Bonus Action activation also spends the bonus action |
 | `cost` | Uses taken from other items: `{ "amount": 2, "from": ["font-of-magic"] }` |
-| `limit` | `{ "per": "turn" \| "round" \| "use" \| "effect" \| "day" \| "total", "max": 1 }` |
-| `choose` | A choice made as the rule is taken: `kind` option, damageType, ability, skill, creatureType, number, targets... |
+| `limit` | `{ "per": "turn" \| "round" \| "combat" \| "use" \| "effect" \| "day" \| "total", "max": 1 }` |
+| `choose` | A choice made as the rule is taken: `kind` option, damageType, ability, skill, creatureType, number, targets, items, allocate... |
 | `group`, `groupLimit` | Rules that share a group: how many one use may take (Battle Master manoeuvres, metamagic) |
+
+Choices:
+
+- `kind: "items"` lists a creature's items (`filter`, a condition on `item`); `selected` ticks some to start (and they
+  are taken on a time-out); `ask: "subject"` asks the creature the choice is about rather than the user (Command's Drop).
+- `kind: "allocate"` shares a total among the targets: `each` a target's starting share, `upTo` allows less than the
+  total; `targetShare` is the current target's share in conditions and formulas (Mass Heal).
+- Every answer is remembered and offered first next time; "Choose this automatically next time" skips the question.
+- A module adds sources and kinds of choice: `MidiQOL.choices.registerSource` / `registerKind`.
 
 ## 8. Rules from a module: registered rules and overlays
 
@@ -386,13 +429,14 @@ MidiQOL.rules.register("my-module", {
   identifier: "dragon-slayer-longsword", rules: "2024",
   entries: [{ id: "dragon-slayer", on: "use.target.hit", if: "isA(target, 'dragon')",
               do: [{ type: "damage", formula: "3d6", to: "target" }] }],
-  effects: [{ match: { name: "Hexed" }, entries: [/* the effect's rules */] }],
+  effects: [{ match: { id: "<the effect's id>" }, entries: [/* the effect's rules */] }],
   activities: [{ match: { type: "save" }, entries: [/* an activity's rules */] }]
 });
 ```
 
 Every item with that identifier (and ruleset) gets the rules: its own rules, its activities' by `match`, and its
-effects' by `match`, wherever the effect is applied. An item that has rules of its own keeps them.
+effects' by `match`, wherever the effect is applied. Match an effect by `id`: an applied copy has an id of its own and
+still matches its source effect's id, and names change with translation. An item that has rules of its own keeps them.
 
 An **overlay** is the same as an item in a compendium (`flags.midi-qol.overlay: { identifier, rules, version }`): its
 rules, plus any activities and effects the base item lacks, which midi adds once, recorded by a marker enchantment

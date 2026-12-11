@@ -53,7 +53,7 @@ A use's targets, rolls, results, flow, step changes and the step it is waiting i
 
 ## Services
 
-A service is a named question midi asks. There are 39.
+A service is a named question midi asks. There are 44.
 
 - **Single** services have one answer: the provider a setting selects, else the highest priority one available.
   Others **wrap** it to adjust its answer. Cover, range, distance, perception, flanking, save requests, target
@@ -66,10 +66,11 @@ A service is a named question midi asks. There are 39.
 | Rules questions | `cover`, `range`, `distance`, `perception`, `flanking`, `revealPolicy`, `attackOutcome`, `saveOutcome` |
 | Rolls and damage | `rollModifiers`, `rollBonuses`, `bonusPrompt`, `promptControls`, `diceReroll`, `damageContributions`, `damageModifiers` |
 | Asking people | `rollRequests`, `responses`, `targetConfirmation`, `chooseTokens` |
-| The shape of a use | `useFlow`, `multiattack`, `forcedMovement`, `deferredTriggers` |
-| Presentation and record | `presenters`, `tokenVisuals`, `tokenNames`, `combatRecord`, `statistics` |
-| Configuration | `settingNeeds` |
-| The entry editor | `entryWording`, `entryTriggers`, `entryOptions`, `entryRecipes`, `entryAutomations`, `activityCards`, `effectPresets`, `targetPresets`, `addKinds`, `basicsFields` |
+| Areas, objects and interactions | `areaTargets`, `areaTargetRules`, `objectTargets`, `searchables`, `interactionAccess`, `interactionReach`, `interactionTarget`, `itemDrop` (where a dropped item goes: midi unequips it, Midi QOL World puts it on the ground) |
+| The shape of a use | `useFlow`, `multiattack`, `forcedMovement`, `deferredTriggers`, `weaponMastery` |
+| Presentation and record | `presenters`, `tokenVisuals`, `tokenNames`, `combatRecord` (events only: creature knowledge is midi's own), `statistics` |
+| Configuration | `settingNeeds`, `conditions` (runs condition expressions) |
+| The entry editor | `entryWording`, `entryTriggers`, `entryOptions`, `entryRecipes`, `entryAutomations` (the editor module adds its own: activity cards, presets and fields) |
 
 Consequences:
 
@@ -87,7 +88,7 @@ An **entry** is a piece of an item's behaviour as data: when an event happens, f
 limit, do these actions. Entries live on items, activities and effects, or are supplied for an item by a rule or an
 overlay.
 
-- There are **48 events** and **28 actions**. A use's events are raised from its step passes, so an entry acts at a
+- There are **57 events** and **37 actions**. A use's events are raised from its step passes, so an entry acts at a
   known point of the flow. Others are raised by what happens to a creature, by time, and by movement.
 - **An action is a contribution to a service or a step change.** A `modifier` action answers `rollModifiers`;
   `damage` is a `damageContributions` contribution. Nothing an entry does bypasses the services, so an entry's
@@ -130,11 +131,13 @@ client. Sounds, Sequencer and Automated Animations are presenters of cues.
 
 ## The contract
 
-- `MidiQOL.apiVersion` (`1.0.0`) is semver for the plugin API, separate from midi's release version.
-- `docs/surface.json` on the branch lists everything a module may rely on: 235 API names, 124 hooks, 39 services,
-  30 steps, 6 flows, 48 entry events, 28 entry actions, 43 tags, 94 flags, the settings. Tests fail when the code
+- `MidiQOL.apiVersion` (`2.0.0`) is semver for the plugin API, separate from midi's release version.
+- `docs/surface.json` on the branch lists everything a module may rely on: 254 API names, 124 hooks, 44 services,
+  30 steps, 6 flows, 57 entry events, 37 entry actions, 48 tags, 232 flags, the settings. Tests fail when the code
   and the list disagree.
-- A type package (`@midi-qol/types`) carries the provider, step, flow, entry and editor types.
+- A type package (`@midi-qol/types`) carries the provider, step, flow, entry and editor types, and `@midi-qol/check`
+  checks a module's source against the published names (`npx midi-qol-check src`, for CI). Both are public scoped
+  packages, not yet published to npm.
 - 14.x deprecations keep their 14.x dates: an internal setting names the 14.x release midi-next stands in for.
 
 ## Testing
