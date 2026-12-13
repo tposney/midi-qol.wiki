@@ -41,7 +41,7 @@ QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), 
 | [Rule techniques](midi-next-Rule-Techniques) | everyone who automates | Small solutions that recur (smites, strikes, attack limits, drops, role effects...), many from an item in Midi QOL Content |
 | [Authoring and overlays](midi-next-Authoring-and-Overlays) | content authors, GMs | Building an item in the editor; overlay items and compendiums |
 | [Item specification](midi-next-Item-Specification) | content authors | Rules, sentences and the other parts of an item that are now data |
-| [Architecture](midi-next-Architecture) | module and macro authors | How a use runs: flows, steps, services, requests |
+| [Architecture](midi-next-Architecture) | module and macro authors | How the parts fit, with diagrams: the workflow (flows, steps, step changes, the engine, points, the card) against 14.x's state machine; services, points, facts, rules, requests, the turn, companion modules |
 | [Extending midi](midi-next-Extending) | module authors | What can be plugged in, wrapped or replaced, and how |
 | [Companion modules](midi-next-Companion-Modules) | everyone | Midi QOL Editor, Content, World, DAS HUD, Roll Statistics, Encounter Chronicle, Readied Actions, Setup Wizard: what each supplies |
 

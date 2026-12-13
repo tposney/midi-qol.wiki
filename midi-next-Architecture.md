@@ -1,23 +1,148 @@
 # midi-next: architecture
 
-How midi-next is built, for people who write modules or macros against midi. Start: [midi-next](midi-next). How to
-use each mechanism: [Extending midi](midi-next-Extending).
+How midi-next (midi-qol 14.20, Foundry 14, dnd5e 6.1) is built and how its parts fit together, with the emphasis on
+what changed from midi-qol 14.x (14.6/14.7). For people who write modules, macros or automation against midi. Start:
+[midi-next](midi-next). How to use each mechanism: [Extending midi](midi-next-Extending) and
+[Facts and points][facts].
 
-## What changed from 14.x
+## Contents
 
-| In 14.x | In midi-next |
-|---|---|
-| A mechanic (cover, range, flanking, saves, reactions) is midi's code, with particular modules written in | A mechanic is a **service**: midi asks whoever is registered. midi's own answer is one provider among others |
-| A use is a state machine inside `Workflow.ts`, steered from hooks | A use is a **flow**: a list of named **steps**, which can be inserted, replaced, wrapped or removed |
-| An item's special behaviour is a macro | It is **entries**: data on the item, its activities and its effects |
-| Prompts and sockets are each module's own | One **request core** asks players and keeps the deadline; GM actions go over Foundry's queries |
-| midi's activity classes replace dnd5e's | midi works on dnd5e's own activity types; a module's type is adopted by a policy |
-| A use lives in memory | A use lives on its chat card |
+1. [The picture](#1-the-picture)
+2. [What changed, in one table](#2-what-changed-in-one-table)
+3. [The workflow: how a use runs](#3-the-workflow-how-a-use-runs)
+4. [Four ways in: services, points, facts, rules](#4-four-ways-in-services-points-facts-rules)
+5. [Services](#5-services)
+6. [Points and facts](#6-points-and-facts)
+7. [Rules (entries), overlays and the on-use table](#7-rules-entries-overlays-and-the-on-use-table)
+8. [Asking people](#8-asking-people)
+9. [The turn](#9-the-turn)
+10. [Presentation and explanation](#10-presentation-and-explanation)
+11. [Nearer to dnd5e](#11-nearer-to-dnd5e)
+12. [Settings](#12-settings)
+13. [Companion modules](#13-companion-modules)
+14. [The contract](#14-the-contract)
+15. [Testing](#15-testing)
+16. [Reference](#16-reference)
 
-## A use
+## 1. The picture
 
-A use of an activity is a `Workflow`, as before. What it does is a **flow**: an ordered list of **steps**, each
-named `midi-qol.<Name>`. The standard flow:
+```mermaid
+flowchart TB
+  subgraph ext["Who extends midi"]
+    mods["Modules<br/>CAT, cover modules, Midi QOL World, the HUD, Readied Actions"]
+    content["Content<br/>rules on items, activities, effects and objects<br/>overlays, the on-use macro table"]
+  end
+
+  subgraph midi["midi-next"]
+    use["A use: the Workflow<br/>a flow of named steps, run by the step engine"]
+    points["Points (interception)<br/>before it happens: waited for, may change or cancel"]
+    services["Services (contributions)<br/>midi asks, providers answer: 44"]
+    engine["Rule engine<br/>event, who, if, limit, do: 57 events, 37 actions"]
+    facts["Facts<br/>after it happened: every client, observe only"]
+    requests["Request core and responses<br/>asking players, deadlines, one prompt per player"]
+    turn["The turn<br/>economy ledger, turn model, hands, interactions"]
+    card[("The use's chat card<br/>targets, rolls, results, flow, step changes, where it waits")]
+  end
+
+  dnd5e["dnd5e 6.1 and Foundry 14<br/>activities, rolls and roll dialogs, applyDamage, damage messages, templates"]
+
+  mods -- "register providers" --> services
+  mods -- "handlers" --> points
+  mods -- "handlers" --> facts
+  mods -- "insert, replace, wrap, remove steps" --> use
+  content -- "read as rules" --> engine
+  use -- "raises at each step" --> points
+  use -- "asks" --> services
+  use -- "raises" --> facts
+  use <-->|"stored on, rebuilt from"| card
+  points -- "rules at points" --> engine
+  facts -- "rules on facts" --> engine
+  engine -- "actions are contributions or step changes" --> services
+  use --> requests
+  services --> requests
+  use --> turn
+  use -- "uses dnd5e's own activities, rolls and damage" --> dnd5e
+  dnd5e -- "rolls, damage, cards" --> facts
+```
+
+Read it from the middle: a **use** of an activity runs a **flow** of steps. Around each step it raises **points**,
+where code and rules may change or stop it. Inside the steps it asks **services** questions (cover, range, roll
+bonuses, damage modifiers), and anyone may answer. When something has happened (a creature damaged, a spell cast) it
+raises a **fact** for observers. **Rules** are content: data on items and effects that the rule engine runs at
+points and facts, and whose actions are themselves service contributions or step changes. The **chat card** holds the
+use, so it survives a reload. Underneath, **dnd5e** does what dnd5e does.
+
+## 2. What changed, in one table
+
+| | midi-qol 14.x | midi-next |
+|---|---|---|
+| A use | A state machine inside `Workflow.ts` (`WorkflowState_*` methods found by name), changed by subclassing or patching | A **flow** of registered **steps**, run by a small pure engine; modules insert, replace, wrap or remove steps |
+| Where it lives | In memory; 14.6/14.7 store most fields on the card and can rebuild a waiting use | On its **card**: state, per-token records, its flow, its step changes and the step it waits in |
+| Reacting to a use | `midi-qol.pre<State>` / `post<State>` hooks, onUse macro passes | **Points** (`use.pre<Step>`, `use.<pass>`, `target.<pass>`), each waited for; the hooks and passes are midi's handlers on them |
+| Observing | Hooks fired on one client | **Facts**: raised once, on every client, a handler says which client runs it |
+| A mechanic (cover, range, flanking, saves, reactions) | midi's code with particular modules written in | A **service**: midi asks whoever is registered; midi's answer is one provider |
+| An optional rule | `checkRule` branches in the workflow | A provider registered while its setting is on (flanking, nearby foe, critical saves, active defence) |
+| An item's behaviour | A macro (onUse, DamageBonusMacro, OverTime strings, ItemMacro) | **Rules**: data on the item, its activities and effects, or added by an **overlay**; macros still run, through the rule engine |
+| Prompts and sockets | Each feature's own dialog and socket call | One **request core**, one **responses** prompt per player, GM work over Foundry's queries |
+| Activities | 12 midi activity classes replace dnd5e's in `CONFIG` | dnd5e's own classes, with midi's behaviour wrapped onto them; a module's type is adopted by a policy |
+| Damage | midi computes and writes HP itself | dnd5e's `applyDamage`; a use's damage rolls are dnd5e damage messages |
+| Action economy | Reaction / bonus action markers, checked in places | An **economy ledger** with kinds, costs and issues; a **turn model** says what is legal now |
+| Settings | One long configuration app | A settings registry and table, a Midi rules tab, profiles; modules' settings in their own tab |
+| Public surface | ~150 exports, undocumented hooks | `docs/surface.json`: 255 API names, 124 hooks, 44 services, 30 steps, 6 flows, 57 events, 37 actions, 49 tags, 232 flags; tests fail when it and the code disagree; `apiVersion` 2.0.0 |
+| Size | One module | midi-next plus companion modules: content, editor, world interactions, HUD and others moved out |
+
+## 3. The workflow: how a use runs
+
+The workflow is the part that changed most. The class is still `Workflow`, still the object macros are given, and
+the 14.x step names, hooks and macro passes are kept. What drives it is different.
+
+### 3.1 14.x: a state machine in one class
+
+In 14.x a use was a `Workflow` whose states were its own methods, `WorkflowState_<Name>` (29 in 14.7's base class, more overridden in subclasses). The
+state table was built by reflecting over the prototype for methods with that prefix. `performState` looped:
+
+1. fire `midi-qol.post<Old>` (hooks that could return false to stop the use) and the onUse macros for that pass;
+2. fire `midi-qol.pre<New>` and its macros;
+3. call the state method, which did its work and **returned the next state method**, or `WorkflowState_Suspend` to
+   wait for a roll or a person;
+4. repeat, until `Completed`.
+
+Variants were subclasses overriding state methods: `SavesFirstWorkflow`, `ActiveDefenceWorkflow`,
+`DamageOnlyWorkflow`, `TrapWorkflow`, `DummyWorkflow`. A module that wanted the flow to go differently had a few
+options, none of them designed for it:
+
+- a hook returning false (stops the use, can't redirect it);
+- an onUse macro at a pass, changing workflow fields and hoping later states read them;
+- `workflowOptions` flags that particular states checked;
+- libWrapper on a `WorkflowState_` method of the prototype, which changes every use and breaks when the method changes.
+
+Which state followed which was spread through the state methods themselves, and settings were read inside them
+(`checkRule` branches), so an optional rule was a branch, not a unit. Reactions were asked from inside states by
+`doReactions`. 14.6/14.7 added storing most of a use's fields on its card, so a use waiting for a roll could be
+rebuilt after a reload and resumed by the roll's event.
+
+### 3.2 midi-next: flows of registered steps
+
+```mermaid
+flowchart LR
+  start(["activity.use()"]) --> wrap["midi's use wrap<br/>prepareUse, targets, consumption"]
+  wrap --> flowq{"useFlow service<br/>which flow?"}
+  flowq --> assemble["assemble step changes<br/>global, item, activity, call"]
+  assemble --> store[("card: flow +<br/>stepChanges")]
+  store --> engine["step engine"]
+  engine --> step["for each step:<br/>post point of the old step,<br/>inserted steps,<br/>pre point of the new step,<br/>run (or replacement, inside wraps)"]
+  step -->|"next step id"| engine
+  step -->|"Suspend"| wait[("card written:<br/>the step it waits in")]
+  wait -->|"roll, answer, release"| engine
+  step -->|"Abort / cancel"| finish["RollFinished, Cleanup"]
+  engine -->|"Completed"| done(["use.completed fact"])
+```
+
+**Steps are registered.** midi's steps are `midi-qol.<Name>` in a registry; their bodies are functions in
+`workflowSteps/`, not workflow methods. The `WorkflowState_*` names remain only as forwarders for old callers. A
+module registers its own with `MidiQOL.steps.register({ id, run, reads, writes, actsOn })`.
+
+**A flow is a list.** A flow names the steps a kind of use visits, in their usual order:
 
 ```
 NoAction → Start → Transform → PlaceEmanation → AwaitTemplate → TemplatePlaced → AoETargetConfirmation
@@ -29,31 +154,154 @@ NoAction → Start → Transform → PlaceEmanation → AwaitTemplate → Templa
 → AllRollsComplete → ApplyDynamicEffects → RollFinished → Cleanup → Completed        (Abort, Cancel: any flow)
 ```
 
-- **Six flows**: `standard`, `savesFirst`, `activeDefence`, `damageOnly`, `damageReroll`, `trap`. Which one a use
-  runs is the `useFlow` service's answer.
-- **Steps are registered, midi's included.** Their bodies are separate functions, not methods of the workflow.
-- **A step returns where the use goes next**: nothing (carry on), another step's id (branch), or
-  `midi-qol.Suspend` (wait; resuming runs the step again).
-- **Hooks and macro passes belong to the step's name**: `midi-qol.pre<Name>` and `midi-qol.post<Name>`, and the
-  same names as onUse passes. They fire whatever code runs the step, so a replaced step keeps its hooks. The 14.x
-  hook and pass names are kept.
-- **Changes are layered.** A step change can come from one call, one activity, one item, or a module for every use.
-  A use's changes are worked out when it starts and stored with it.
-- **Reactions are steps** too, run at the point the reaction is asked.
+| Flow | Used for | Differs by |
+|---|---|---|
+| `midi-qol.standard` | most uses | the list above |
+| `midi-qol.savesFirst` | the *saves before damage* setting | saves before the damage roll |
+| `midi-qol.activeDefence` | the active defence optional rule (an attack) | the target rolls a defence instead of the attacker's roll; a provider of the rule, not a core class |
+| `midi-qol.damageOnly` | `DamageOnlyWorkflow` (damage from a macro or rule) | Start, then straight to the tail |
+| `midi-qol.damageReroll` | an ordinary use rolling only its damage (`damageOnly`) | damage, saves, tail |
+| `midi-qol.trap` | `TrapWorkflow` | template, attack, saves and damage without a user's activity use |
 
-## The chat card is the use
+**Which flow is a service.** Before a use starts, the `useFlow` contributors may claim it (highest priority first):
+midi's active defence and saves-before-damage claim it this way, and a module can add a flow of its own with a
+workflow class naming it (`static flowId`). The card records the flow.
 
-A use's targets, rolls, results, flow, step changes and the step it is waiting in are stored on its chat card.
+**Steps still choose what follows.** A step's run returns the next step's id (a branch), nothing (carry on), or
+`midi-qol.Suspend` (wait; resuming runs the step again). So a flow's list is the steps it *can* visit; settings that
+skip a roll are still the step's decision. What changed is that the list, the steps and the changes to them are
+data a module can see and alter, and `MidiQOL.flows.preview` shows what a use would run.
 
-- A use carries on after a reload, and can be continued on another client.
-- A use read back later is the use that ran: `MidiQOL.outcomes(workflow)` gives the same answer in flight and
-  rebuilt from the card.
-- Targets are `TokenDocument`s throughout.
-- A use's targets are its own: it doesn't read or keep the user's targets once it has started.
+**Flow variants** replace subclass overrides: a flow may give a step its own implementation under the same id
+(`registerFlowVariant(flow, step, run)`, with `base()` running the ordinary one). The step keeps its hooks, points and
+any module's changes, which an overridden 14.x method didn't.
 
-## Services
+### 3.3 Changing a use's steps
 
-A service is a named question midi asks. There are 44.
+Four kinds of change, at four layers:
+
+| Change | Does | Anchors on |
+|---|---|---|
+| `insert` | runs a step before or after another | a fine step, or a **coarse** step (`midi-qol.damage`: before its first fine step, after its last) |
+| `replace` | runs a step instead of another | a fine step |
+| `wrap` | runs a step around another (it calls `next()`) | a fine step |
+| `remove` | skips a step: the use goes on to the next in its flow (steps inserted around it still run) | a fine step |
+
+Coarse steps group the fine ones: `prepare`, `targeting`, `choices`, `validate`, `utility`, `attack`, `hits`,
+`damageRoll`, `saves`, `damage`, `effects`, `finish`, `complete`, `abort`. A module inserting "after the damage" names
+`midi-qol.damage` and isn't broken when midi splits or renames a fine step.
+
+| Layer | Set by | Example |
+|---|---|---|
+| global | a module: `MidiQOL.steps.insert/replace/wrap/remove`, optionally with `when(workflow)` | a cover module adds a step to every attack |
+| item | `flags.midi-qol.steps` on the item | an item that skips its own damage roll |
+| activity | the activity's `midiSteps` | one activity of an item with its own extra step |
+| call | `completeActivityUse(activity, { midiOptions: { steps: [...] } })` | a macro running a use with a step removed |
+
+Narrowest wins (call, activity, item, global), then higher priority, then the order made; a replace or remove that
+loses to another is reported as a conflict. A use's changes are **assembled when it starts and stored on its card**
+(`stepChanges`), so a rebuilt use runs the same steps; a move through inserted steps that suspends is stored too
+(`stepMove`). `MidiQOL.steps.removeChanges(source)` takes a module's changes away.
+
+Midi uses the same mechanism for its own features: the GM's **holds** and **deferred uses** (Readied Actions) are
+steps inserted by global changes for the uses they apply to.
+
+### 3.4 The engine
+
+`steps/engine.ts` is about 170 lines and pure: everything it does to the world goes through a host (the workflow), so
+Vitest drives it with fake steps. On each move from one step to another it runs, in order:
+
+1. the old step's post point (`use.post<Old>`);
+2. steps inserted after the old step and before the new one;
+3. the new step's pre point (`use.pre<New>`);
+4. the step: its replacement if any, inside its wraps (outermost first), or the flow's variant.
+
+A point cancelled (a hook returning false, a handler calling `cancel()`) ends the use with the outcome *cancelled*
+and goes on to `RollFinished`, so it still cleans up; an abort sends it to `Abort`. A step that suspends ends the run
+and the card is written; if the event it waits for arrived while it ran, the engine goes straight on. Each run counts
+its transitions and stops a use that loops.
+
+### 3.5 Points around every step
+
+Every step has a point before and after it, `use.pre<Name>` and `use.post<Name>`, named as its 14.x hook and macro
+pass were. The 17 use-level onUse passes (`preActiveEffects`, `preDamageApplication`...) are points `use.<pass>`, and
+the 14 passes on a target (`isAttacked`, `isHit`, `isSave`...) are points `target.<pass>`. What midi did at those
+places is now handlers on the point, in the order it always ran:
+
+| Handler | Priority |
+|---|---|
+| the onUse macro table (run through the rule engine) | 400 |
+| rules whose event is this point | 300 |
+| cues (presentation) | 200 |
+| the `midi-qol.pre<Name>` / `post<Name>` hooks | 100 |
+| a module's handler at default priority | after these |
+
+Because the hooks and passes belong to the step's *name*, a replaced or wrapped step keeps them. A use run with
+`workflowOptions.quiet` (`"others"` or `"all"`) leaves out what its profile says (one table, `QUIET_PROFILES`), for
+uses a rule or macro makes on the side. The step hooks are deprecated in favour of the points; see
+[Deprecations][deprecations].
+
+### 3.6 A step's contract
+
+Each step declares what it `reads` and `writes` (midi's steps through one table, `SHARED_FIELDS`) and what it
+`actsOn` (attack, damage, healing, save, check, utility roll, area, transform). The activity-type table built from
+this says which steps act for which dnd5e activity type; the TroubleShooter and the which-mechanism guide read it,
+and a replacement step can be checked against what the step it replaces promised to write.
+
+### 3.7 Reactions are steps
+
+Reactions are asked at points inside steps (hit, missed, damaged, saved...). Each trigger is a row of one table
+(`steps/reactionTriggers.ts`): its name, the label a reaction's condition reads, the prompt's text, the rule event
+raised, and an **inline step** `midi-qol.reaction.<name>` run where it is asked. A use's step changes apply to those
+too, so a module can wrap or replace how one trigger is asked. Who is offered what is the `responses` service
+(section 8).
+
+### 3.8 The card is the use
+
+A use's state is a data model on its card: `system.midi.state` (scalars only the card can supply: criticals,
+options, added activities, choices, redirections, holds, the GM's edits, damage messages, step changes and the step
+move) and `system.midi.records` (one record per token, keyed by scene and token id: target, hit, saved, damage
+tray matches). Rolls are read back from the card and the use's dnd5e damage messages.
+
+- A use carries on after a reload and can be continued from another client; a held or readied use is listed and
+  released from any client.
+- `Workflow.getWorkflow(cardUuid)` gives the use from its card (read-only by default); during a use before its card
+  exists, `Workflow.workflowFor(activity)`.
+- A use rebuilt from the card has what the in-memory one had: `MidiQOL.outcomes(workflow)` gives the same answer in
+  flight and afterwards.
+- Targets are `TokenDocument`s throughout (`TokenDocumentSet`). A use's targets are its own: after it starts it
+  doesn't read or change the user's targets.
+
+### 3.9 Moving code from 14.x
+
+| You did, in 14.x | In midi-next |
+|---|---|
+| `Hooks.on("midi-qol.preAttackRollComplete", …)` | still works; prefer `MidiQOL.interception.register("use.preAttackRollComplete", …)` |
+| `Hooks.on("midi-qol.RollComplete", …)` to observe | the fact `use.completed` (or `use.ended`, always last) |
+| an onUse macro at a pass | still runs, through the rule engine; or a rule at that point |
+| libWrapper on `Workflow.prototype.WorkflowState_X` | `MidiQOL.steps.wrap({ target: "midi-qol.X", … })` |
+| a `Workflow` subclass overriding states | a step change, or a flow with variants claimed through `useFlow` |
+| `workflowOptions.noOnUseMacro` | `workflowOptions.quiet` |
+| `game.user.targets` during a use | `workflow.targets` (TokenDocuments) |
+| `Workflow.getWorkflow(activityUuid)` | `Workflow.workflowFor(activity)` during the use, `getWorkflow(cardUuid)` after |
+
+## 4. Four ways in: services, points, facts, rules
+
+midi-next has three contracts for code, plus rules for content. Each has one job:
+
+| | Service (contribution) | Point (interception) | Fact | Rule |
+|---|---|---|---|---|
+| Use it to | answer a question midi asks | change or stop something before it happens | react after something happened | give content behaviour without code |
+| Who calls | midi asks; providers return a value | midi raises; handlers run in turn, each awaited | raised once at its source | the rule engine, at a point or fact |
+| May change the outcome | yes, by its answer | yes, what the point allows, or cancel | no | yes, through its actions |
+| Runs on | where midi asks | the client where it happens (target points: optionally the target owner's) | every client; the handler picks `gm`, `owner`, `user` or `all` | a use's client for its events; for world events, the client responsible for the creature |
+| Example | a cover value, a roll bonus, a damage modifier | `use.preDamageRollComplete`, `concentration.check` | `creature.damaged`, `spell.cast` | "when the bearer is hit, if…, deal 1d6 necrotic" |
+
+[Which mechanism to use][which] has the decision table.
+
+## 5. Services
+
+A service is a named question midi asks. There are 44, on one registry (`MidiQOL.services`).
 
 - **Single** services have one answer: the provider a setting selects, else the highest priority one available.
   Others **wrap** it to adjust its answer. Cover, range, distance, perception, flanking, save requests, target
@@ -66,88 +314,161 @@ A service is a named question midi asks. There are 44.
 | Rules questions | `cover`, `range`, `distance`, `perception`, `flanking`, `revealPolicy`, `attackOutcome`, `saveOutcome` |
 | Rolls and damage | `rollModifiers`, `rollBonuses`, `bonusPrompt`, `promptControls`, `diceReroll`, `damageContributions`, `damageModifiers` |
 | Asking people | `rollRequests`, `responses`, `targetConfirmation`, `chooseTokens` |
-| Areas, objects and interactions | `areaTargets`, `areaTargetRules`, `objectTargets`, `searchables`, `interactionAccess`, `interactionReach`, `interactionTarget`, `itemDrop` (where a dropped item goes: midi unequips it, Midi QOL World puts it on the ground) |
+| Areas, objects and interactions | `areaTargets`, `areaTargetRules`, `objectTargets`, `searchables`, `interactionAccess`, `interactionReach`, `interactionTarget`, `itemDrop` |
 | The shape of a use | `useFlow`, `multiattack`, `forcedMovement`, `deferredTriggers`, `weaponMastery` |
-| Presentation and record | `presenters`, `tokenVisuals`, `tokenNames`, `combatRecord` (events only: creature knowledge is midi's own), `statistics` |
-| Configuration | `settingNeeds`, `conditions` (runs condition expressions) |
-| The entry editor | `entryWording`, `entryTriggers`, `entryOptions`, `entryRecipes`, `entryAutomations` (the editor module adds its own: activity cards, presets and fields) |
+| Presentation and record | `presenters`, `tokenVisuals`, `tokenNames`, `combatRecord`, `statistics` |
+| Configuration | `settingNeeds`, `conditions` |
+| The entry editor | `entryWording`, `entryTriggers`, `entryOptions`, `entryRecipes`, `entryAutomations` |
 
-Consequences:
-
-- **Integrations are providers.** Cover modules, Monk's TokenBar, Flash Rolls and Epic Rolls are registered
-  providers, not special cases in midi's code.
-- **midi's optional rules are providers.** Flanking, nearby foe, critical saves, active defence and the rest are
-  each a unit registered while its setting is on, and replaceable under the same id.
-- **A failing provider is contained.** One that throws is skipped and reported in the TroubleShooter with a count.
-- **Everything is attributed.** A contribution carries a label, so the card can say where each part of a roll, each
+- **Integrations are providers.** Cover modules, Monk's TokenBar, Flash Rolls, Epic Rolls and CAT's push and pull are
+  registered providers, not special cases in midi's code.
+- **midi's optional rules are providers**, registered while their setting is on and replaceable under the same id.
+- **A failing provider is contained**: skipped, and reported in the TroubleShooter with a count.
+- **Everything is attributed**: a contribution carries a label, so the card can say where each part of a roll, each
   source of advantage and each change to damage came from (`MidiQOL.why(workflow)`).
+- **One roll bonus engine.** `rollBonuses` gathers midi's `optional.*` flags, rules offered as bonuses and modules'
+  bonuses into one prompt per roll, with one budget across its phases (contract 5).
 
-## Events and entries
+## 6. Points and facts
 
-An **entry** is a piece of an item's behaviour as data: when an event happens, for whom, under a condition, within a
-limit, do these actions. Entries live on items, activities and effects, or are supplied for an item by a rule or an
-overlay.
+**Points** (`MidiQOL.interception`) are named places where something is about to happen. Handlers run higher
+priority first, each awaited, and may change what the point allows or cancel. Besides a use's points (section 3.5):
+`concentration.check`, `deathSave.roll`, `opportunity.provoke`, `reaction.spend` and `rule.action` (a rule's action
+about to run). midi's own rules sit on them as handlers (Disengage and `noOpportunityAttacks` on
+`opportunity.provoke`, `noDeathSaves` on `deathSave.roll`).
 
-- There are **57 events** and **37 actions**. A use's events are raised from its step passes, so an entry acts at a
-  known point of the flow. Others are raised by what happens to a creature, by time, and by movement.
-- **An action is a contribution to a service or a step change.** A `modifier` action answers `rollModifiers`;
-  `damage` is a `damageContributions` contribution. Nothing an entry does bypasses the services, so an entry's
-  result is attributed and explained exactly as a module's is.
-- `OverTime` effect strings and an activity's Trigger Activity are read as entries and run by the same engine.
+**Facts** (`MidiQOL.facts`) are raised once, after the event, wherever it came from: a use, dnd5e's own card, a sheet
+edit, another module. A handler gets a frozen payload of uuids and numbers, never a live workflow, and says which
+client runs it. There are 16: `creature.hp.changed`, `creature.damaged`, `creature.healed`, `creature.tempHealed`,
+`attack.rolled`, `activity.used`, `spell.cast`, `use.attackRolled`, `use.damageRolled`, `use.completed`, `use.ended`,
+`concentration.started`, `concentration.ended`, `concentration.rolled`, `deathSave.rolled`, `rule.action.ran`.
 
-The format is on [Item specification](midi-next-Item-Specification).
+Both declare **roles**, so a handler can be narrowed with `about: { actor: uuid }`, and both have `once` (with a
+remover, dropped when its use ends or its document goes) and, for facts, `next` (a promise). Effects that end on an
+event (zero HP, damaged, healed) end from facts, as they always ended outside a use; use-bound ones (1 attack, 1 hit)
+stay in the use's steps. Details: [Facts and points][facts].
 
-## Asking people
+## 7. Rules (entries), overlays and the on-use table
 
-- **The request core** (`MidiQOL.requests`) asks a user something, with a deadline midi keeps. The first answer
-  wins: the player, a GM answering for them, the time-out, or a disconnect.
-- **The responses service** gathers everything a creature could do at a point (reactions, bonuses, entries offered,
-  a module's offers) into one prompt per player.
-- **Holds** stop a use at a point for the GM; **deferred uses** pay now and start when released.
-- **GM actions** go through one Foundry query. socketlib is still required, for `MidiQOL.socket()` and modules that
-  call it.
+A **rule** (stored as an *entry*) is a piece of behaviour as data: **on** an event, for **who**, **if** a condition,
+within a **limit**, **do** these actions. Rules live on items, activities and effects, on world objects (Midi QOL
+World), and on actors when an effect gives them (`flags.midi-qol.entries`).
 
-## The turn
+- **57 events**: a use's points (hit, missed, damaged, saved, casts, attacks), what happens to a creature (droppedToZero,
+  bloodied, dies), time (turn start and end), movement and areas; and any point or fact by name (`point:<id>`,
+  `fact:<id>`).
+- **37 actions**, each a contribution to a service or a step change: `modifier` answers `rollModifiers`, `damage` is
+  a `damageContributions` contribution, `bonus` is offered through `rollBonuses`. Nothing a rule does bypasses the
+  services, so its result is attributed and explained as a module's would be. Modules add events, actions and fields
+  (`MidiQOL.entries.registerEvent`, `registerAction`, `extendAction`).
+- **Who answers an event** is a registry filled as documents are prepared: per event, the uuids of the items, effects
+  and objects with rules for it. No scan of every actor at each event.
+- **World events run once.** Events not raised by a use (dropped to zero, bloodied, facts) run the rules of a creature only on the client responsible for it (its active player owner, else the active GM).
+- `OverTime` effect strings, an activity's Trigger Activity and the on-use macro table are **read as rules** and run
+  by the same engine. The table is still stored as the table; the `flags.midi-qol.onUseMacroName` flag is deprecated
+  (removed in 14.22).
+- **Overlays** attach rules and changes to an existing item (one automation per item), so a book's item is automated
+  in place; Midi QOL Content ships 70.
+- The editor shows a rule as a sentence, a form or JSON; Midi QOL Editor adds the whole-item view.
 
-- **An economy ledger**: actions, bonus actions and reactions spent, refunded and reset in one place; modules add
-  kinds.
-- **A turn model**: movement budget, what is legal now and the reasons it isn't.
+Formats: [Rules](midi-next-Rules), [Item specification](midi-next-Item-Specification),
+[Authoring and overlays](midi-next-Authoring-and-Overlays).
+
+## 8. Asking people
+
+- **The request core** (`MidiQOL.requests`) asks a user something with a deadline midi keeps. The first answer wins:
+  the player, a GM answering for them, the time-out, or a disconnect. Saves, checks, reactions, approvals and choices
+  all go through it.
+- **The responses service** gathers everything a creature could do at a point (reactions, bonuses, rules offered,
+  a module's offers) into **one prompt per player**, with shared costs: rows drawing on the same reaction, bonus
+  action, uses or slot are limited to what is left.
+- **Holds** stop a use at a point for the GM (after the attack, saves or damage roll, before effects), who may change
+  the outcome before releasing it. **Deferred uses** pay now and start when released (the Ready action).
+- **GM actions** go through Foundry's queries (`midiQueries`). socketlib remains a dependency for `MidiQOL.socket()`
+  and modules that call it.
+
+## 9. The turn
+
+- **An economy ledger** (`services/economy`): actions, bonus actions and reactions (and kinds a module adds) spent,
+  refunded and reset in one place, with cost and issue contributors. The markers on the actor are the ledger's view.
+- **A turn model**: the movement budget, what is legal now and the reasons it isn't; attack and action limits.
 - **Hands**: which weapons are held, and what switching costs.
-- **Interactions**: registered things a creature can do to a token or a door.
+- **Interactions**: registered things a creature can do to a token, door or object (Hide, Search, Grapple, Shove,
+  Help, doors), with reach and access as services.
 
-The hub and Argon are views of these; neither holds the state.
+midi's hub, Midi QOL DAS HUD and Argon are views of these; none holds the state.
 
-## Presentation
+## 10. Presentation and explanation
 
-midi raises **cues** at the meaningful points of a use: plain data (source, targets, outcomes, tags), on every
-client. Sounds, Sequencer and Automated Animations are presenters of cues.
+- **Cues**: at the meaningful points of a use midi raises plain-data cues (source, targets, outcomes, tags) on every
+  client. Sounds, Sequencer and Automated Animations are **presenters** of cues.
+- **Tags** (49): named facts about a use and its targets (`MidiQOL.tags.get`), fixed at resolution where it matters.
+- **Why**: labels and source chips on rolls, `MidiQOL.why(workflow)`, `workflow.trace`, `MidiQOL.useTrace`,
+  `MidiQOL.preview(activity, targets)` (what a use would do, nothing rolled or written).
+- **Reveal policy** decides what players see (AC, DCs, hit or miss, save results); `tokenNames` hides names.
 
-## Nearer to dnd5e
+## 11. Nearer to dnd5e
 
-- midi's behaviour is installed on dnd5e's own activity classes. A module's activity type is automated by
-  registering a policy for it.
-- Damage is applied through dnd5e's damage application, and a use's damage is posted as dnd5e damage messages.
-- Template placement, attached emanations and transform's form choice are dnd5e 6.1's.
+- midi's behaviour is wrapped onto dnd5e's own activity classes (`use`, `rollAttack`, `rollDamage`, `rollFormula`,
+  `getPlacement`); `MidiActivityMixin` is gone. A module's activity type is automated by registering a policy for it.
+- Damage is applied through dnd5e's `applyDamage`, and a use's damage is posted as dnd5e damage messages that the use
+  card summarises.
+- Template placement, attached emanations, transform's form choice and Antimagic Field are dnd5e 6.1's.
 
-## The contract
+## 12. Settings
 
-- `MidiQOL.apiVersion` (`2.0.0`) is semver for the plugin API, separate from midi's release version.
-- `docs/surface.json` on the branch lists everything a module may rely on: 254 API names, 124 hooks, 44 services,
-  30 steps, 6 flows, 57 entry events, 37 entry actions, 48 tags, 232 flags, the settings. Tests fail when the code
-  and the list disagree.
-- A type package (`@midi-qol/types`) carries the provider, step, flow, entry and editor types, and `@midi-qol/check`
-  checks a module's source against the published names (`npx midi-qol-check src`, for CI). Both are public scoped
-  packages, not yet published to npm.
-- 14.x deprecations keep their 14.x dates: an internal setting names the 14.x release midi-next stands in for.
+Settings are declared in a registry and laid out from one table (Overview with profiles, then tabs in setup order),
+with a Midi rules tab and player settings. A module declares the midi settings it needs to `settingNeeds`, and the
+TroubleShooter lists each one not met with an Auto Fix. Retired settings read their fixed value on load. See
+[Settings](https://github.com/tposney/midi-qol/blob/midi-next/docs/Settings-2026-12-08.md).
 
-## Testing
+## 13. Companion modules
 
-- Pure logic is unit-tested outside Foundry (Vitest); behaviour in a world is tested with Quench.
+midi-next keeps to the engine. Content, the authoring window, world interactions and the HUD are separate modules on
+midi's public API, so each is also an example of extending midi:
+
+| Module | Builds on |
+|---|---|
+| Midi QOL Content (sample items, SRD items, 70 overlays) | rules, overlays, CAT registration |
+| Midi QOL Editor (the item view) | the entry editor services, rule formats |
+| Midi QOL World (objects, looting, locks, traps, doors) | interactions, `objectTargets`, `searchables`, `itemDrop`, rules on objects |
+| Midi QOL DAS HUD | the economy ledger, turn model, hands |
+| Readied Actions | deferred uses, `deferredTriggers` |
+| Roll Statistics, Encounter Chronicle | `statistics`, `combatRecord`, facts |
+| Setup Wizard 2.0 | the settings registry and profiles |
+
+Where CAT and midi do the same thing, only one acts: midi's CAT adapter (`catIntegration.ts`) steps aside for a CAT
+feature the GM switched on. What each module supplies: [Companion modules](midi-next-Companion-Modules).
+
+## 14. The contract
+
+- `MidiQOL.apiVersion` (2.0.0) is semver for the plugin API, separate from midi's release version.
+- `docs/surface.json` lists everything a module may rely on (counts in section 2), plus the settings and card
+  fields. Tests fail when the code and the list disagree.
+- A type package (`@midi-qol/types`) carries the provider, step, flow, entry and editor types; `@midi-qol/check`
+  checks a module's source against the published names (`npx midi-qol-check src`). Not yet on npm.
+- A compatibility line: midi-next can present itself as a chosen 14.7–14.9 release, so 14.x deprecations keep their
+  dates. What is going and when: [Deprecations][deprecations].
+
+## 15. Testing
+
+- Pure logic (the step engine, assembly, rules, services' rules) is unit-tested outside Foundry with Vitest; a
+  purity test keeps those files free of Foundry.
+- Behaviour in a world is tested with Quench, including the order of points and passes against a recorded baseline.
 - A use can be run with fixed dice (`workflowOptions.fixedDice`) and a recorded trace (`MidiQOL.useTrace`).
-- `MidiQOL.preview(activity, targets)` says what a use would do, nothing rolled or written.
 
-## Reference on the branch
+## 16. Reference
+
+On the `midi-next` branch:
 
 - [Steps and reactions](https://github.com/tposney/midi-qol/blob/midi-next/docs/StepsAndReactions-2026-11-19.md)
-- [Which mechanism](https://github.com/tposney/midi-qol/blob/midi-next/docs/WhichMechanism-2026-11-20.md)
+- [Facts and points][facts]
+- [Which mechanism to use][which]
+- [From on-use macros to rules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md)
+- [Rule recipes](https://github.com/tposney/midi-qol/blob/midi-next/docs/RuleRecipes-2026-12-10.md)
+- [Deprecations][deprecations]
 - [The public surface](https://github.com/tposney/midi-qol/blob/midi-next/docs/surface.json)
+
+[facts]: https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md
+[which]: https://github.com/tposney/midi-qol/blob/midi-next/docs/WhichMechanism-2026-11-20.md
+[deprecations]: https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md
