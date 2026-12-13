@@ -26,43 +26,58 @@ what changed from midi-qol 14.x (14.6/14.7). For people who write modules, macro
 
 ## 1. The picture
 
+The layers, top to bottom:
+
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
 flowchart TB
-  subgraph ext["Who extends midi"]
-    mods["Modules<br/>CAT, cover modules, Midi QOL World, the HUD, Readied Actions"]
-    content["Content<br/>rules on items, activities, effects and objects<br/>overlays, the on-use macro table"]
+  subgraph L1["Who extends midi"]
+    direction LR
+    mods["Modules"]:::ext
+    content["Content:<br/>items, overlays"]:::ext
   end
-
-  subgraph midi["midi-next"]
-    use["A use: the Workflow<br/>a flow of named steps, run by the step engine"]
-    points["Points (interception)<br/>before it happens: waited for, may change or cancel"]
-    services["Services (contributions)<br/>midi asks, providers answer: 44"]
-    engine["Rule engine<br/>event, who, if, limit, do: 57 events, 37 actions"]
-    facts["Facts<br/>after it happened: every client, observe only"]
-    requests["Request core and responses<br/>asking players, deadlines, one prompt per player"]
-    turn["The turn<br/>economy ledger, turn model, hands, interactions"]
-    card[("The use's chat card<br/>targets, rolls, results, flow, step changes, where it waits")]
+  subgraph L2["Four ways in"]
+    direction LR
+    services["Services<br/>answer a question"]:::way
+    points["Points<br/>step in before"]:::way
+    facts["Facts<br/>react after"]:::way
+    rules["Rules<br/>behaviour as data"]:::way
   end
+  subgraph L3["The engine"]
+    direction LR
+    use["A use:<br/>flow of steps"]:::core
+    requests["Request core:<br/>asking players"]:::core
+    turn["The turn:<br/>economy, movement"]:::core
+  end
+  subgraph L4["Underneath"]
+    direction LR
+    card[("Chat card:<br/>the use's state")]:::base
+    dnd5e["dnd5e 6.1<br/>Foundry 14"]:::base
+  end
+  L1 --> L2 --> L3 --> L4
+  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
+  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
+  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
+  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
+```
 
-  dnd5e["dnd5e 6.1 and Foundry 14<br/>activities, rolls and roll dialogs, applyDamage, damage messages, templates"]
+How a use meets the four ways in:
 
-  mods -- "register providers" --> services
-  mods -- "handlers" --> points
-  mods -- "handlers" --> facts
-  mods -- "insert, replace, wrap, remove steps" --> use
-  content -- "read as rules" --> engine
-  use -- "raises at each step" --> points
-  use -- "asks" --> services
-  use -- "raises" --> facts
-  use <-->|"stored on, rebuilt from"| card
-  points -- "rules at points" --> engine
-  facts -- "rules on facts" --> engine
-  engine -- "actions are contributions or step changes" --> services
-  use --> requests
-  services --> requests
-  use --> turn
-  use -- "uses dnd5e's own activities, rolls and damage" --> dnd5e
-  dnd5e -- "rolls, damage, cards" --> facts
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
+flowchart TB
+  use["A use runs a step"]:::core
+  use -->|"before and after it"| points["Points"]:::way
+  use -->|"asks during it"| services["Services"]:::way
+  use -->|"when it is done"| facts["Facts"]:::way
+  points -->|"rules at points"| rules["Rule engine"]:::way
+  facts -->|"rules on facts"| rules
+  rules -->|"its actions are contributions"| services
+  use -->|"written at each wait"| card[("Chat card")]:::base
+  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
+  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
+  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
+  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
 ```
 
 Read it from the middle: a **use** of an activity runs a **flow** of steps. Around each step it raises **points**,
@@ -124,18 +139,22 @@ rebuilt after a reload and resumed by the roll's event.
 ### 3.2 midi-next: flows of registered steps
 
 ```mermaid
-flowchart LR
-  start(["activity.use()"]) --> wrap["midi's use wrap<br/>prepareUse, targets, consumption"]
-  wrap --> flowq{"useFlow service<br/>which flow?"}
-  flowq --> assemble["assemble step changes<br/>global, item, activity, call"]
-  assemble --> store[("card: flow +<br/>stepChanges")]
-  store --> engine["step engine"]
-  engine --> step["for each step:<br/>post point of the old step,<br/>inserted steps,<br/>pre point of the new step,<br/>run (or replacement, inside wraps)"]
-  step -->|"next step id"| engine
-  step -->|"Suspend"| wait[("card written:<br/>the step it waits in")]
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
+flowchart TB
+  start(["activity.use()"]):::ext --> wrap["midi's use wrap:<br/>targets, consumption"]:::core
+  wrap --> flowq{"useFlow:<br/>which flow?"}:::way
+  flowq --> assemble["Assemble step changes:<br/>global, item, activity, call"]:::core
+  assemble --> engine["Step engine"]:::core
+  engine --> step["Around each step:<br/>post point, inserted steps,<br/>pre point, run"]:::core
+  step -->|"next step"| engine
+  step -->|"Suspend"| wait[("Card written:<br/>where it waits")]:::base
   wait -->|"roll, answer, release"| engine
-  step -->|"Abort / cancel"| finish["RollFinished, Cleanup"]
-  engine -->|"Completed"| done(["use.completed fact"])
+  step -->|"abort or cancel"| finish["RollFinished, Cleanup"]:::core
+  engine -->|"Completed"| done(["use.completed fact"]):::way
+  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
+  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
+  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
+  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
 ```
 
 **Steps are registered.** midi's steps are `midi-qol.<Name>` in a registry; their bodies are functions in
@@ -215,6 +234,23 @@ Vitest drives it with fake steps. On each move from one step to another it runs,
 2. steps inserted after the old step and before the new one;
 3. the new step's pre point (`use.pre<New>`);
 4. the step: its replacement if any, inside its wraps (outermost first), or the flow's variant.
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
+flowchart TB
+  a["Step A returns<br/>'go to B'"]:::core --> p1["Point use.postA<br/>onUse table, rules, cues, hooks"]:::way
+  p1 --> ins["Steps inserted<br/>after A and before B"]:::core
+  ins --> p2["Point use.preB"]:::way
+  p2 --> w["B's wraps, outermost first"]:::core
+  w --> b["B, its replacement,<br/>or the flow's variant"]:::core
+  b -->|"returns the next step"| next(["on to the next move"]):::base
+  p1 -.->|"cancel"| fin(["RollFinished"]):::base
+  p2 -.->|"cancel"| fin
+  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
+  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
+  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
+  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
+```
 
 A point cancelled (a hook returning false, a handler calling `cancel()`) ends the use with the outcome *cancelled*
 and goes on to `RollFinished`, so it still cleans up; an abort sends it to `Abort`. A step that suspends ends the run
