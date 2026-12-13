@@ -137,8 +137,8 @@ with `responses` to offer one. midi puts every contributor's candidates in a sin
 `MidiQOL.entries`: `registerEvent`, `registerAction`, `run(eventId, context)` to raise an event of your own,
 `collect`, `state`, `toggles`, `takeAction`, `events()`, `actions()`.
 
-A new action, with the form the editor draws for it. An action is flat data (`{ "type": "summonWolves", "count": 2,
-"to": "self" }`); its fields are a Foundry DataModel, and `MidiQOL.entries.fields()` gives midi's own field classes
+A new action, with the form the editor draws for it. An action is flat data (`{ type: "summonWolves", count: 2,
+to: "self" }`); its fields are a Foundry DataModel, and `MidiQOL.entries.fields()` gives midi's own field classes
 (formulas, lists, combos, conditions):
 
 ```js
