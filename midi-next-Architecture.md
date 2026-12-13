@@ -519,7 +519,7 @@ midi's hub, Midi QOL DAS HUD and Argon are views of these; none holds the state.
 - **Cues**: at the meaningful points of a use midi raises plain-data cues (source, targets, outcomes, tags) on every
   client. Sounds, Sequencer and Automated Animations are **presenters** of cues.
 - **Tags** (49): named facts about a use and its targets (`MidiQOL.tags.get`), fixed at resolution where it matters.
-- **Why**: labels and source chips on rolls, `MidiQOL.why(workflow)`, `workflow.trace`, `MidiQOL.useTrace`,
+- **Why**: labels and source chips on rolls, `MidiQOL.why(workflow)`, `workflow.trace`, `MidiQOL.useTrace` ([section 15](#a-uses-trace-midiqolusetraceworkflow)),
   `MidiQOL.preview(activity, targets)` (what a use would do, nothing rolled or written).
 - **Reveal policy** decides what players see (AC, DCs, hit or miss, save results); `tokenNames` hides names.
 
@@ -571,7 +571,61 @@ feature the GM switched on. What each module supplies: [Companion modules](midi-
 - Pure logic (the step engine, assembly, rules, services' rules) is unit-tested outside Foundry with Vitest; a
   purity test keeps those files free of Foundry.
 - Behaviour in a world is tested with Quench, including the order of points and passes against a recorded baseline.
-- A use can be run with fixed dice (`workflowOptions.fixedDice`) and a recorded trace (`MidiQOL.useTrace`).
+- A use can be run with fixed dice and recorded as a trace, below.
+
+### Fixed dice: `workflowOptions.fixedDice`
+
+A workflow option that makes every die rolled during the use show the faces you ask for, so a test or an example gives
+the same result every time. Pass it like any workflow option:
+
+```js
+// Every die rolls its highest face
+await MidiQOL.completeActivityUse(activity, { midiOptions: { targetUuids: [target.uuid], workflowOptions: { fixedDice: "max" } } });
+
+// Scripted faces per die size, in the order rolled: the attack's d20 shows 17, the damage d8s 3 then 5, everything else its average
+const dice = { faces: { d20: 17, d8: [3, 5] }, rest: "average" };
+```
+
+| Value | Every die shows |
+|---|---|
+| `"min"`, `"average"`, `"max"` | that face |
+| a number from 0 to 1 | that position in the die's range (0 the lowest face, 1 the highest) |
+| `{ faces: { d20: [17, 4] }, rest }` | the listed faces per die size in the order rolled; other dice, and dice past the end of a list, follow `rest` (random when it is absent) |
+
+It covers every die rolled while the use's steps run, including midi's own rolls inside the use (the attack, the
+damage, a save rolled on the same client). Dice rolled on another client, such as a player's own saving throw, are
+that client's. Foundry 14 has no per-roll seed, so midi wraps `DiceTerm#mapRandomFace`, the place every random draw
+becomes a face. For dice rolled outside a use, `MidiQOL.testing.fixedDice(value, fn)` fixes them for the length of `fn`.
+[Reference: MidiQOL.testing](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/namespaces/testing.md)
+
+### A use's trace: `MidiQOL.useTrace(workflow)`
+
+`MidiQOL.useTrace(workflow)` returns a use as plain JSON-safe data, for tests, examples and bug reports:
+
+| Part | Holds |
+|---|---|
+| `use` | the item, activity and actor uuids, the card, the flow, and the workflow options it was given |
+| `steps` | every step it ran, in order: the step, where it went next, when, how long it took, and the step changes that acted on it (`insert`, `replace`, `wrap` or `remove`, with their source module and layer) |
+| `outcome` | the result (`ok`, `allMissed`, `cancelled`, `aborted`, `failed`...), critical and fumble, the attack and damage totals, and per target: hit, saved or failed, the damage taken and new HP, and its outcome record (`MidiQOL.outcomes`) |
+| `recordedAt`, `midi` | when, and midi's version |
+
+The `steps` list is the answer to "which module changed this use?": a step another module replaced or wrapped
+names that module. `MidiQOL.saveUseTrace(workflow)` downloads the trace as a JSON file to attach to a bug report
+(`{ download: false }` returns it instead). The steps alone are `workflow.trace`.
+[Reference: useTrace, saveUseTrace](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/functions.md#usetrace)
+
+### Both together: `MidiQOL.testing.run`
+
+The author test kit runs a real use with given targets and dice, nothing consumed and no dialogs, every roll made at
+once, and returns the outcome per target and the trace:
+
+```js
+const { outcomes, trace } = await MidiQOL.testing.run(activity, { targets: [orcToken], dice: { faces: { d20: 15 }, rest: "max" } });
+// outcomes[orcToken.document.uuid].hit, trace.outcome.targets[0].damage.hp ...
+```
+
+Options: `targets`, `dice` (as `fixedDice`), `spellLevel`, `consume` (spend resources as in play) and
+`workflowOptions`. Documents change as in play, so run it on test actors.
 
 ## 16. Reference
 

@@ -18,7 +18,7 @@ What a module can plug in, wrap or replace, and how. Background: [Architecture](
 | let users author your mechanic | `registerAction` (with a DataModel) / `registerEvent`, plus `entryWording` and `entryTriggers` |
 | add an optional rule with settings | a rule unit and `MidiQOL.settings.register` |
 | animate, play sounds, log | the `midi-qol.cue` hook or a `presenters` contributor |
-| watch or record | facts, hooks, `MidiQOL.outcomes`, `MidiQOL.useTrace` |
+| watch or record | facts, hooks, `MidiQOL.outcomes`, [`MidiQOL.useTrace`](midi-next-Architecture#a-uses-trace-midiqolusetraceworkflow) |
 | add a kind of choice, or a list to choose from | `MidiQOL.choices.registerKind` / `registerSource` |
 | decide where a dropped item goes | an `itemDrop` provider (Midi QOL World's puts it on the ground) |
 
@@ -124,7 +124,7 @@ with `responses` to offer one. midi puts every contributor's candidates in a sin
 | read facts about it | `MidiQOL.tags.get(workflow, name, target?)`; `MidiQOL.tags.register(name, definition)` adds yours |
 | know why it came out so | `MidiQOL.why(workflow)` |
 | know what it would do | `MidiQOL.preview(activity, targets)` |
-| see what ran | `MidiQOL.useTrace(workflow)`: the steps, their timing, whose change acted on each |
+| see what ran | [`MidiQOL.useTrace(workflow)`](midi-next-Architecture#a-uses-trace-midiqolusetraceworkflow): the steps, their timing, whose change acted on each; with fixed dice ([`workflowOptions.fixedDice`](midi-next-Architecture#fixed-dice-workflowoptionsfixeddice)) a use is repeatable |
 | ask a player | `MidiQOL.requests.ask(user, { type, data, timeoutMs, fallback, gmChoices })` |
 | hold it for the GM | `MidiQOL.holds` |
 | make it later | `MidiQOL.deferred` |
