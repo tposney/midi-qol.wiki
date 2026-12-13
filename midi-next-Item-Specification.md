@@ -25,7 +25,7 @@ actions. What rules can do, with many worked examples: [Rules](midi-next-Rules).
 | Home | Stored at | Acts for (the default `who`) |
 |---|---|---|
 | an activity | the activity's `midiEntries` | uses of that activity |
-| an item | `flags.midi-qol.entries` | uses of the item (`who: { "is": "self" }`: any use by its owner) |
+| an item | `flags.midi-qol.entries` | uses of the item (`who: { is: "self" }`: any use by its owner) |
 | an enchantment | `flags.midi-qol.entries` on it | as the enchanted item's own, while it lasts |
 | an effect | `flags.midi-qol.entries` | the creature that has the effect (the bearer) |
 | an actor | `flags.midi-qol.entries` | the creature itself |
@@ -50,24 +50,54 @@ interface Entry {
 
 Ensnaring Strike's effect, on the creature it restrains:
 
-```json
-[{ "id": "vines", "on": "turnStart",
-   "do": [{ "type": "damage", "formula": "(@entry.origin.spellLevel)d6", "damageType": "piercing", "label": "Ensnaring Strike" }] },
- { "id": "free", "label": "Break free (Athletics)", "on": "action",
-   "who": [{ "is": "self" }, { "is": "near", "within": "reach", "of": "self" }],
-   "do": [{ "type": "check", "ability": "str", "skill": ["ath"], "dc": "@entry.origin.dc", "then": [{ "type": "end" }] }] }]
+```js
+[
+  {
+    id: "vines",
+    on: "turnStart",
+    do: [
+      {
+        type: "damage",
+        formula: "(@entry.origin.spellLevel)d6",
+        damageType: "piercing",
+        label: "Ensnaring Strike"
+      }
+    ]
+  },
+  {
+    id: "free",
+    label: "Break free (Athletics)",
+    on: "action",
+    who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }],
+    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", then: [{ type: "end" }] }]
+  }
+]
 ```
 
 Careful Spell, on the feature, offered in the casting dialog for any spell its owner casts:
 
-```json
-{ "id": "careful", "on": "use.saves", "who": { "is": "self" }, "if": "tags.use.kind === 'spell'",
-  "offer": "casting", "group": "metamagic", "label": "Careful Spell",
-  "cost": { "amount": 1, "from": ["metamagic-adept", "font-of-magic"] },
-  "choose": { "kind": "targets", "max": "max(1, @abilities.cha.mod)", "label": "Careful Spell: protected creatures" },
-  "do": [{ "type": "modifier", "mode": "success", "rolls": "save", "for": "careful" },
-         { "type": "damageChange", "stage": "complete", "multiplier": 0, "for": "careful",
-           "if": "use.activity.damage?.onSave === 'half'" }] }
+```js
+{
+  id: "careful",
+  on: "use.saves",
+  who: { is: "self" },
+  if: "tags.use.kind === 'spell'",
+  offer: "casting",
+  group: "metamagic",
+  label: "Careful Spell",
+  cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"] },
+  choose: { kind: "targets", max: "max(1, @abilities.cha.mod)", label: "Careful Spell: protected creatures" },
+  do: [
+    { type: "modifier", mode: "success", rolls: "save", for: "careful" },
+    {
+      type: "damageChange",
+      stage: "complete",
+      multiplier: 0,
+      for: "careful",
+      if: "use.activity.damage?.onSave === 'half'"
+    }
+  ]
+}
 ```
 
 ### Events (57)

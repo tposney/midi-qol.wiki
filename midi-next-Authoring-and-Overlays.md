@@ -163,14 +163,14 @@ same identifier updates that overlay and raises its version.
 
 **By hand**: an overlay is an ordinary item with this flag, and whatever entries, effects and activities it adds.
 
-```json
-"flags": { "midi-qol": { "overlay": {
-  "identifier": "wall-of-fire",
-  "rules": "2024",
-  "version": "2",
-  "changes": [
-    { "key": "system.activities.dnd5eactivity000.regionBarrier.enabled", "value": "true", "type": "override" },
-    { "key": "system.activities.dnd5eactivity000.regionBarrier.sideDepth", "value": "10", "type": "override" }
+```js
+flags: { "midi-qol": { overlay: {
+  identifier: "wall-of-fire",
+  rules: "2024",
+  version: "2",
+  changes: [
+    { key: "system.activities.dnd5eactivity000.regionBarrier.enabled", value: "true", type: "override" },
+    { key: "system.activities.dnd5eactivity000.regionBarrier.sideDepth", value: "10", type: "override" }
   ]
 } } }
 ```
@@ -194,7 +194,7 @@ same identifier updates that overlay and raises its version.
 | Who | How |
 |---|---|
 | A GM | right-click an Item compendium: **Holds midi overlays** |
-| A module | mark the pack in the manifest (`"flags": { "midi-qol": { "overlays": true } }` on the pack), or call `MidiQOL.rules.registerOverlays(packId, moduleId)` |
+| A module | mark the pack in the manifest (`flags: { "midi-qol": { overlays: true } }` on the pack), or call `MidiQOL.rules.registerOverlays(packId, moduleId)` |
 | The world | overlay items in the world's Items directory apply as they are |
 
 A marked compendium's overlays reach the items already in the world. An overlay dragged from a compendium into the

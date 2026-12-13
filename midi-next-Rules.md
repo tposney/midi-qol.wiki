@@ -9,8 +9,14 @@ A **rule** is a few lines of data saying *when* something happens, *whose* event
 before 14.20 are now a rule or two, and the rules for every sample item in Midi QOL Content are short enough to read.
 
 The entry editor shows each rule as a sentence ("When the bearer is hit, if the attacker is the one who applied this,
-deal 1d6 necrotic damage to the target") and as a form. This guide shows them as their JSON. It is the stored
-form, it is short, and it is exactly what you paste into a rule or write in a module.
+deal 1d6 necrotic damage to the target") and as a form. This guide shows them as **rule text**: short, and exactly
+what you paste into a rule's text view, an effect change or a module's code.
+
+**Rule text** is JavaScript object notation: keys that are plain names need no quotes (`on`, `do`, `who`, `if`),
+text values are in quotes, single or double, and a trailing comma or a `//` comment is fine. Strict JSON, with every
+key quoted, is read too, so text copied from an export or the console works as it is. A key that isn't a plain name
+keeps its quotes (`"flags.midi-qol.x"`). midi writes rule text the same way (`MidiQOL.entries.formatText(rules)`;
+`MidiQOL.entries.parseText(text)` reads it), and in module code a rule is simply a JavaScript object.
 
 ## Contents
 
@@ -54,14 +60,14 @@ their rules in the object's own settings, or in the item view with the Editor.
 
 ## 2. A rule's parts
 
-```json
+```js
 {
-  "id": "hex.damage",
-  "on": "hit",
-  "who": { "is": "bearer" },
-  "if": "source.actor?.uuid === origin.actor?.uuid",
-  "label": "Hex",
-  "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target" }]
+  id: "hex.damage",
+  on: "hit",
+  who: { is: "bearer" },
+  if: "source.actor?.uuid === origin.actor?.uuid",
+  label: "Hex",
+  do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }]
 }
 ```
 
@@ -69,17 +75,17 @@ their rules in the object's own settings, or in the item view with the Editor.
 |---|---|
 | `id` | Unique on its document. No dots in a new id: a rule's counts are stored under it |
 | `on` | The event, or a list of events. Section 4 |
-| `who` | Whose event: `this` (this item's/activity's uses), `self` / `owner` / `bearer` (the creature that has the rule), `origin` (the creature whose use applied the effect), or `{ "is": "near", "within": 5, "of": "self", "filter": "…" }` (a creature within 5 ft, or `"reach"`, that passes the condition). Left out: the home's default. An `action` rule may give a list: who may take it |
+| `who` | Whose event: `this` (this item's/activity's uses), `self` / `owner` / `bearer` (the creature that has the rule), `origin` (the creature whose use applied the effect), or `{ is: "near", within: 5, of: "self", filter: "…" }` (a creature within 5 ft, or `"reach"`, that passes the condition). Left out: the home's default. An `action` rule may give a list: who may take it |
 | `if` | A condition (section 6). Left out: always |
 | `label`, `description` | What cards and prompts call it |
 | `do` | The actions, run in order. Section 5. Each action may have its own `if`, and an `on` when the rule has several events |
 | `offer` | How it is taken: automatically (`always`, the default), asked (`ask`), in the reaction prompt, as a sheet toggle, or in the casting dialog. Section 7 |
 | `choose` | A choice the player makes as the rule is taken (a damage type, targets, items, a number, a share of a total...). Section 7 |
 | `activity`, `cost` | What taking it spends: one of the item's activities (its uses, slot, action) and uses from other items. Section 7 |
-| `limit` | How often it can happen: `{ "per": "turn", "max": 1 }`. Section 7 |
+| `limit` | How often it can happen: `{ per: "turn", max: 1 }`. Section 7 |
 | `group`, `groupLimit`, `stacks` | Rules that compete: one use takes at most `groupLimit` (default 1) of a group, unless a rule `stacks`. Section 7 |
 | `priority` | Among the rules at one event, higher runs first (default 0; equal ones in the order found) |
-| `distance` | For `entersDistance` / `leavesDistance`: the distance watched, `{ "within": 10, "of": "origin" }` |
+| `distance` | For `entersDistance` / `leavesDistance`: the distance watched, `{ within: 10, of: "origin" }` |
 
 `offer`, `choose`, `cost`, `limit` and `group` are parts of the **rule**, not actions: they say how the rule is
 taken, before any of its actions run. To ask the player something in the middle of the actions (after a failed
@@ -94,22 +100,29 @@ Content's sample items unless marked otherwise.
 
 ### A weapon: extra damage against one creature type (Dragon Slayer, item)
 
-```json
-{ "id": "dragon-slayer", "on": "use.target.hit", "label": "Dragon Slayer",
-  "if": "isA(target, 'dragon')",
-  "do": [{ "type": "damage", "formula": "3d6", "to": "target" }] }
+```js
+{
+  id: "dragon-slayer",
+  on: "use.target.hit",
+  label: "Dragon Slayer",
+  if: "isA(target, 'dragon')",
+  do: [{ type: "damage", formula: "3d6", to: "target" }]
+}
 ```
 
 `use.target.hit` runs once for each target the item's attack hit, with that target as `target`.
 
 ### A curse that follows its target (Hex, on the effect it applies)
 
-```json
+```js
 [
-  { "id": "hex.damage", "on": "hit",
-    "if": "source.actor?.uuid === origin.actor?.uuid",
-    "do": [{ "type": "damage", "formula": "1d6", "damageType": "necrotic", "to": "target", "label": "Hex" }] },
-  { "id": "hex.drop", "on": "droppedToZero", "do": [{ "type": "end" }] }
+  {
+    id: "hex.damage",
+    on: "hit",
+    if: "source.actor?.uuid === origin.actor?.uuid",
+    do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target", label: "Hex" }]
+  },
+  { id: "hex.drop", on: "droppedToZero", do: [{ type: "end" }] }
 ]
 ```
 
@@ -119,13 +132,24 @@ that holds the rule. That leaves the caster free to move Hex to a new target.
 
 ### A ward that makes attackers save (Sanctuary, on the effect)
 
-```json
+```js
 [
-  { "id": "ward", "on": "targeted", "label": "Sanctuary",
-    "if": "(!!tags.use.attack || (tags.use.kind === 'spell' && !!event.use?.activity?.hasDamage)) && !tags.use.area",
-    "do": [{ "type": "save", "ability": "wis", "dc": "@entry.origin.dc", "by": "source",
-             "else": [{ "type": "retarget", "to": "choose", "orLose": true }] }] },
-  { "id": "ward.end", "on": ["attacks", "casts", "dealsDamage"], "do": [{ "type": "end" }] }
+  {
+    id: "ward",
+    on: "targeted",
+    label: "Sanctuary",
+    if: "(!!tags.use.attack || (tags.use.kind === 'spell' && !!event.use?.activity?.hasDamage)) && !tags.use.area",
+    do: [
+      {
+        type: "save",
+        ability: "wis",
+        dc: "@entry.origin.dc",
+        by: "source",
+        else: [{ type: "retarget", to: "choose", orLose: true }]
+      }
+    ]
+  },
+  { id: "ward.end", on: ["attacks", "casts", "dealsDamage"], do: [{ type: "end" }] }
 ]
 ```
 
@@ -134,18 +158,22 @@ attack. The ward ends as soon as the bearer attacks, casts or deals damage.
 
 ### An area: save on entering and at turn end (Spirit Guardians, on the casting activity)
 
-```json
+```js
 [
-  { "id": "area-1", "on": "area.entered", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] },
-  { "id": "area-2", "on": "area.turnEnd", "do": [{ "type": "use", "activity": "spirit-guardians-save" }] }
+  { id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] },
+  { id: "area-2", on: "area.turnEnd", do: [{ type: "use", activity: "spirit-guardians-save" }] }
 ]
 ```
 
 and on the save activity, the caster's alignment changes the damage type:
 
-```json
-{ "id": "necrotic", "on": "use.configure", "if": "/evil/i.test(details.alignment ?? '')",
-  "do": [{ "type": "change", "retype": { "from": ["radiant"], "to": "necrotic" } }] }
+```js
+{
+  id: "necrotic",
+  on: "use.configure",
+  if: "/evil/i.test(details.alignment ?? '')",
+  do: [{ type: "change", retype: { from: ["radiant"], to: "necrotic" } }]
+}
 ```
 
 `use` runs another activity of the item, with its normal card, save and damage. Rules on an activity that places an
@@ -153,10 +181,14 @@ area hear that area's events (`area.entered`, `area.left`, `area.turnStart`, `ar
 
 ### Regeneration that fire and acid stop (a Troll's, on its Regeneration effect)
 
-```json
-{ "id": "regeneration", "on": "turnStart", "label": "Regeneration",
-  "if": "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
-  "do": [{ "type": "use", "activity": "5cGvjZJIJVicjJ3d", "to": "self" }] }
+```js
+{
+  id: "regeneration",
+  on: "turnStart",
+  label: "Regeneration",
+  if: "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
+  do: [{ type: "use", activity: "5cGvjZJIJVicjJ3d", to: "self" }]
+}
 ```
 
 `takenSinceTurn` is the damage the creature has taken, by type, since its last turn started. midi records it as part
@@ -164,24 +196,37 @@ of the damage's own update, so it costs no extra database write.
 
 ### A condition you end with a save (Sword of Wounding, on the wound effect)
 
-```json
+```js
 [
-  { "id": "cannot-heal", "on": "healing",
-    "do": [{ "type": "damageChange", "stage": "complete", "multiplier": 0, "damageTypes": ["healing"] }] },
-  { "id": "close-wound", "on": "turnEnd",
-    "do": [{ "type": "save", "ability": ["con"], "dc": "15", "then": [{ "type": "end" }] }] }
+  {
+    id: "cannot-heal",
+    on: "healing",
+    do: [{ type: "damageChange", stage: "complete", multiplier: 0, damageTypes: ["healing"] }]
+  },
+  {
+    id: "close-wound",
+    on: "turnEnd",
+    do: [{ type: "save", ability: ["con"], dc: "15", then: [{ type: "end" }] }]
+  }
 ]
 ```
 
 ### Damage each turn, and an action to break free (Ensnaring Strike, on the Ensnared effect)
 
-```json
+```js
 [
-  { "id": "vines", "on": "turnStart",
-    "do": [{ "type": "damage", "formula": "(@entry.origin.spellLevel)d6", "damageType": "piercing" }] },
-  { "id": "free", "label": "Break free (Athletics)", "on": "action",
-    "who": [{ "is": "self" }, { "is": "near", "within": "reach", "of": "self" }],
-    "do": [{ "type": "check", "ability": "str", "skill": ["ath"], "dc": "@entry.origin.dc", "then": [{ "type": "end" }] }] }
+  {
+    id: "vines",
+    on: "turnStart",
+    do: [{ type: "damage", formula: "(@entry.origin.spellLevel)d6", damageType: "piercing" }]
+  },
+  {
+    id: "free",
+    label: "Break free (Athletics)",
+    on: "action",
+    who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }],
+    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", then: [{ type: "end" }] }]
+  }
 ]
 ```
 
@@ -190,18 +235,27 @@ reads the use that applied the effect: its spell level and DC.
 
 ### Advantage on some saves (Necklace of Adaptation, item)
 
-```json
-{ "id": "adaptation", "on": "roll.preRoll", "who": { "is": "self" },
-  "if": "event.kind === 'save' && !!tags.use?.statuses?.has('poisoned')",
-  "do": [{ "type": "modifier", "mode": "advantage", "rolls": "save" }] }
+```js
+{
+  id: "adaptation",
+  on: "roll.preRoll",
+  who: { is: "self" },
+  if: "event.kind === 'save' && !!tags.use?.statuses?.has('poisoned')",
+  do: [{ type: "modifier", mode: "advantage", rolls: "save" }]
+}
 ```
 
 ### A reaction that reduces damage (Song of Defense, item)
 
-```json
-{ "id": "song", "on": "damaging", "offer": "reaction", "activity": "mqeSongDefense00",
-  "if": "hasEffect(self.actor, 'bladesong')",
-  "do": [{ "type": "damageChange", "stage": "flatReduction", "amount": "-5" }] }
+```js
+{
+  id: "song",
+  on: "damaging",
+  offer: "reaction",
+  activity: "mqeSongDefense00",
+  if: "hasEffect(self.actor, 'bladesong')",
+  do: [{ type: "damageChange", stage: "flatReduction", amount: "-5" }]
+}
 ```
 
 `damaging` is "about to take damage": the damage is worked out and not yet applied, so the change still counts.
@@ -211,61 +265,90 @@ that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an eff
 
 ### A choice on every use (Lucky, item)
 
-```json
+```js
 [
-  { "id": "advantage", "on": ["roll.preRoll", "roll.preResult"], "offer": "ask", "activity": "luckyAdvantage00",
-    "if": "['attack', 'check', 'save'].includes(event.kind)",
-    "do": [{ "type": "bonus", "kind": "mode", "mode": "advantage" }] },
-  { "id": "disadvantage", "on": "attacked", "offer": "ask", "activity": "luckyDisadvanta0",
-    "do": [{ "type": "bonus", "kind": "mode", "mode": "disadvantage", "rolls": "attack" }] }
+  {
+    id: "advantage",
+    on: ["roll.preRoll", "roll.preResult"],
+    offer: "ask",
+    activity: "luckyAdvantage00",
+    if: "['attack', 'check', 'save'].includes(event.kind)",
+    do: [{ type: "bonus", kind: "mode", mode: "advantage" }]
+  },
+  {
+    id: "disadvantage",
+    on: "attacked",
+    offer: "ask",
+    activity: "luckyDisadvanta0",
+    do: [{ type: "bonus", kind: "mode", mode: "disadvantage", rolls: "attack" }]
+  }
 ]
 ```
 
 ### A feat that watches its owner's uses (Blessed Healer, item)
 
-```json
-{ "id": "blessed-healer", "on": "use.end", "who": { "is": "self" },
-  "if": "!!tags.use.spellSlot && tags.use.healedOthers > 0",
-  "do": [{ "type": "heal", "formula": "2 + @tags.use.spellSlot", "to": "self" }] }
+```js
+{
+  id: "blessed-healer",
+  on: "use.end",
+  who: { is: "self" },
+  if: "!!tags.use.spellSlot && tags.use.healedOthers > 0",
+  do: [{ type: "heal", formula: "2 + @tags.use.spellSlot", to: "self" }]
+}
 ```
 
 `who: self` makes an item's rule hear every use its owner makes, not only the item's own.
 
 ### Once a turn (Slayer's Prey, on the Marked effect)
 
-```json
-{ "id": "prey", "on": "hit", "limit": { "per": "turn" },
-  "if": "source.actor?.uuid === origin.actor?.uuid && use.activity?.attack?.type?.classification !== 'spell'",
-  "do": [{ "type": "damage", "formula": "1d6", "to": "target" }] }
+```js
+{
+  id: "prey",
+  on: "hit",
+  limit: { per: "turn" },
+  if: "source.actor?.uuid === origin.actor?.uuid && use.activity?.attack?.type?.classification !== 'spell'",
+  do: [{ type: "damage", formula: "1d6", to: "target" }]
+}
 ```
 
 ### Someone else's event (Sentinel, overlay)
 
-```json
+```js
 [
-  { "id": "guardian-hit", "on": "use.hit",
-    "who": { "is": "near", "within": 5, "of": "self", "filter": "event.creature?.uuid !== self.actor?.uuid" },
-    "if": "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== self.actor?.uuid)",
-    "do": [{ "type": "opportunityAttack" }] },
-  { "id": "halt", "on": "use.target.hit", "who": { "is": "self" },
-    "if": "tags.use.reaction === 'isOpportunity'",
-    "do": [{ "type": "effect", "mode": "apply", "what": "B0d2x2p98X9D3vRh", "to": "target" }] }
+  {
+    id: "guardian-hit",
+    on: "use.hit",
+    who: { is: "near", within: 5, of: "self", filter: "event.creature?.uuid !== self.actor?.uuid" },
+    if: "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== self.actor?.uuid)",
+    do: [{ type: "opportunityAttack" }]
+  },
+  {
+    id: "halt",
+    on: "use.target.hit",
+    who: { is: "self" },
+    if: "tags.use.reaction === 'isOpportunity'",
+    do: [{ type: "effect", mode: "apply", what: "B0d2x2p98X9D3vRh", to: "target" }]
+  }
 ]
 ```
 
 A `near` rule hears events about creatures within the distance: here, a creature within 5 ft that hits someone else.
 `B0d2x2p98X9D3vRh` is the Halted effect's id on the Sentinel feat (the same id in the SRD and the PHB's packs).
 You don't type it: in the rule editor the effect action's **What** list shows the item's effects by name (and the
-conditions), and storing the choice stores the effect's id. The id appears only in the JSON. An effect is named by id
+conditions), and storing the choice stores the effect's id. The id appears only in the rule text. An effect is named by id
 because dnd5e gives effects no identifier, and its name changes with translation. To read an id by hand, open the
 effect's sheet: its header's ID button copies the id (right-click) or the uuid (click).
 
 ### A pick and a follow-up (Elemental Attunement's strike, on its effect)
 
-```json
-{ "id": "element", "on": "use.damageRolled", "if": "tags.use.attack",
-  "choose": { "kind": "damageType", "options": ["acid", "cold", "fire", "lightning", "thunder"] },
-  "do": [{ "type": "change", "retype": { "to": "@choices.element" } }] }
+```js
+{
+  id: "element",
+  on: "use.damageRolled",
+  if: "tags.use.attack",
+  choose: { kind: "damageType", options: ["acid", "cold", "fire", "lightning", "thunder"] },
+  do: [{ type: "change", retype: { to: "@choices.element" } }]
+}
 ```
 
 `choose` asks the player as the rule is taken; the answer is `choices.<id>` for this rule's actions and the use's later
@@ -273,13 +356,18 @@ rules.
 
 ### Metamagic: offered when casting, paid in sorcery points (Quickened Spell, overlay)
 
-```json
-{ "id": "quickened", "label": "Quickened Spell", "who": { "is": "self" },
-  "offer": "casting", "group": "metamagic",
-  "cost": { "amount": 2, "from": ["metamagic-adept", "font-of-magic"], "label": "midi-qol.Metamagic.SorceryPoints" },
-  "on": "use.configure",
-  "if": "tags.use.kind === 'spell' && tags.use.activation === 'action'",
-  "do": [{ "type": "change", "activation": "bonus" }] }
+```js
+{
+  id: "quickened",
+  label: "Quickened Spell",
+  who: { is: "self" },
+  offer: "casting",
+  group: "metamagic",
+  cost: { amount: 2, from: ["metamagic-adept", "font-of-magic"], label: "midi-qol.Metamagic.SorceryPoints" },
+  on: "use.configure",
+  if: "tags.use.kind === 'spell' && tags.use.activation === 'action'",
+  do: [{ type: "change", activation: "bonus" }]
+}
 ```
 
 `offer: "casting"` adds it to dnd5e's casting dialog; `cost` takes the points from the first of those items with uses
@@ -287,13 +375,28 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
 
 ### Counted results (Mirror Image, on its effect)
 
-```json
-{ "id": "duplicates", "on": "hit",
-  "do": [{ "type": "table", "formula": "(3 - @entry.counts.destroyed)d6kh",
-           "rows": [{ "range": [3, 6], "label": "A duplicate is hit and destroyed",
-                      "do": [{ "type": "retarget", "to": "none" },
-                             { "type": "state", "values": { "destroyed": "+1" } },
-                             { "type": "end", "if": "(entry.counts.destroyed ?? 0) >= 3" }] }] }] }
+```js
+{
+  id: "duplicates",
+  on: "hit",
+  do: [
+    {
+      type: "table",
+      formula: "(3 - @entry.counts.destroyed)d6kh",
+      rows: [
+        {
+          range: [3, 6],
+          label: "A duplicate is hit and destroyed",
+          do: [
+            { type: "retarget", to: "none" },
+            { type: "state", values: { destroyed: "+1" } },
+            { type: "end", if: "(entry.counts.destroyed ?? 0) >= 3" }
+          ]
+        }
+      ]
+    }
+  ]
+}
 ```
 
 `state` keeps counts on the effect (`entry.counts`), per rule; `table` rolls and runs the matching row's actions.
@@ -303,8 +406,12 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
 The cast enchants the caster's club or quarterstaff (dnd5e's enchant activity, one enchantment per level band) and,
 by a rule on the item, gives the caster a Shillelagh effect:
 
-```json
-{ "id": "shillelagh-cast", "on": "use.effects", "do": [{ "type": "effect", "mode": "apply", "what": "mqsShillelaghMrk", "to": "self" }] }
+```js
+{
+  id: "shillelagh-cast",
+  on: "use.effects",
+  do: [{ type: "effect", mode: "apply", what: "mqsShillelaghMrk", to: "self" }]
+}
 ```
 
 No rule ends either: durations do.
@@ -319,10 +426,10 @@ No rule ends either: durations do.
 
 ### An object in the world (Midi QOL World: a lever)
 
-```json
+```js
 [
-  { "id": "toggle", "on": "object.used", "label": "Pull the lever", "do": [{ "type": "objectState", "step": "next" }] },
-  { "id": "door", "on": "object.state", "do": [{ "type": "door", "door": "<door id>", "state": "follow" }] }
+  { id: "toggle", on: "object.used", label: "Pull the lever", do: [{ type: "objectState", step: "next" }] },
+  { id: "door", on: "object.state", do: [{ type: "door", door: "<door id>", state: "follow" }] }
 ]
 ```
 
@@ -436,8 +543,8 @@ before its actions run.
 | Field | Meaning |
 |---|---|
 | `activity` | The item's activity spent when the rule is taken: its uses, resources, a Bonus Action activation's bonus action, a spell's slot (the lowest left; a `bonus` action with `chooseSlot: true` lets the prompt pick the slot, `@bonus.scaling` its level) |
-| `cost` | Uses taken from other items, by identifier, in order: `{ "amount": 2, "from": ["metamagic-adept", "font-of-magic"], "label": "Sorcery Points" }`. `amount` may be a formula |
-| `limit` | `{ "per": "turn" \| "round" \| "combat" \| "use" \| "effect" \| "day" \| "total", "max": 1 }`: how often it can happen. Counted on its creature (an object's rules: on the object); `day` is a day of game time |
+| `cost` | Uses taken from other items, by identifier, in order: `{ amount: 2, from: ["metamagic-adept", "font-of-magic"], label: "Sorcery Points" }`. `amount` may be a formula |
+| `limit` | `{ per: "turn" \| "round" \| "combat" \| "use" \| "effect" \| "day" \| "total", max: 1 }`: how often it can happen. Counted on its creature (an object's rules: on the object); `day` is a day of game time |
 | `group` | A name shared by rules that compete: one use takes at most `groupLimit` of them (Battle Master manoeuvres, metamagic: one per spell) |
 | `groupLimit` | How many of the group one use may take (default 1): a number or a condition; the largest among the rules on offer counts |
 | `stacks` | `true`: this rule doesn't count against its group |
@@ -450,7 +557,7 @@ fields adjust it or spell a choice out.
 
 | `kind` | Asks for |
 |---|---|
-| `option` | one of the listed `options` (`[{ "value": "fire", "label": "Fire" }, …]`, or plain strings) |
+| `option` | one of the listed `options` (`[{ value: "fire", label: "Fire" }, …]`, or plain strings) |
 | `damageType`, `ability`, `skill`, `creatureType` | one of dnd5e's damage types, abilities, skills or creature types (narrowed with `options` or `filter`) |
 | `conditions` | conditions (statuses) as ticked boxes: those in `from` that the creatures have (all of dnd5e's when `from` is absent) |
 | `targets` | some of the use's targets (`min`, `max`) |
@@ -469,7 +576,7 @@ fields adjust it or spell a choice out.
 | `from` | for `conditions`: the statuses that may be chosen |
 | `total`, `each`, `upTo` | for `allocate`, above |
 | `ask: "subject"` | the creature the choice is about answers (through its owner), not the user |
-| `keep: { "per": "turn" \| "round" }` | the answer and its payment last until the end of the turn or round: the rule is taken again by itself, already paid for |
+| `keep: { per: "turn" \| "round" }` | the answer and its payment last until the end of the turn or round: the rule is taken again by itself, already paid for |
 | `if` | ask only when this condition holds |
 
 Every answer is remembered and offered first next time; "Choose this automatically next time" skips the question.
