@@ -609,8 +609,73 @@ becomes a face. For dice rolled outside a use, `MidiQOL.testing.fixedDice(value,
 | `outcome` | the result (`ok`, `allMissed`, `cancelled`, `aborted`, `failed`...), critical and fumble, the attack and damage totals, and per target: hit, saved or failed, the damage taken and new HP, and its outcome record (`MidiQOL.outcomes`) |
 | `recordedAt`, `midi` | when, and midi's version |
 
-The `steps` list is the answer to "which module changed this use?": a step another module replaced or wrapped
-names that module. `MidiQOL.saveUseTrace(workflow)` downloads the trace as a JSON file to attach to a bug report
+An example, shortened (`…` marks steps and uuids left out). A fighter hits a Bandit Captain with a poisoned
+longsword; the player's save against the poison fails. The attack's d20 was fixed at 15 and every other die the use
+rolled at its maximum; a module, `my-module`, wraps the hit check:
+
+```jsonc
+{
+  "use": {
+    "item": "Actor.k3Fq9…Item.Lsw0rdPoison0001",
+    "activity": "Actor.k3Fq9…Item.Lsw0rdPoison0001.Activity.dnd5eactivity000",
+    "actor": "Actor.k3Fq9WmT2xLp7RbN",
+    "card": "ChatMessage.Hd82JqWv5ZtYc0Ae",
+    "flow": "midi-qol.standard",
+    "options": { "fixedDice": { "faces": { "d20": 15 }, "rest": "max" } }
+  },
+  "steps": [
+    { "step": "midi-qol.Start", "next": "midi-qol.Transform", "at": 1765701602113, "ms": 3 },
+    // … the preamble's steps
+    { "step": "midi-qol.WaitForAttackRoll", "next": "midi-qol.AttackRollComplete", "at": 1765701602190, "ms": 148 },
+    { "step": "midi-qol.AttackRollComplete", "next": "midi-qol.WaitForDamageRoll", "at": 1765701602338, "ms": 41,
+      "changes": [{ "kind": "wrap", "step": "my-module.parry", "source": "my-module", "layer": "global" }] },
+    // … the damage roll's steps
+    { "step": "midi-qol.WaitForSaves", "next": "midi-qol.Suspend", "at": 1765701602511, "ms": 22 },
+    { "step": "midi-qol.WaitForSaves", "next": "midi-qol.SavesComplete", "at": 1765701609874, "ms": 5 },
+    // … AllRollsComplete, ApplyDynamicEffects, RollFinished, Cleanup
+    { "step": "midi-qol.Completed", "at": 1765701610302, "ms": 1 }
+  ],
+  "outcome": {
+    "result": "ok", "aborted": false, "critical": false, "fumble": false,
+    "attackTotal": 20, "damageTotal": 23,
+    "targets": [{
+      "name": "Bandit Captain", "uuid": "Scene.tS1…Token.Bc4ptain00000001",
+      "hit": true, "saved": false, "failedSave": true,
+      "damage": { "hp": 23, "temp": 0, "newHP": 29 },
+      "outcome": {
+        "target": "Scene.tS1…Token.Bc4ptain00000001",
+        "attack": { "hit": true, "critical": false, "fumble": false, "natural": 15, "total": 20, "ac": 15, "by": 5 },
+        "save": { "ability": "con", "success": false, "critical": false, "fumble": false, "natural": 6, "total": 8, "dc": 13 },
+        "damage": { "rolled": { "slashing": 11, "poison": 12 }, "applied": { "slashing": 11, "poison": 12 }, "prevented": {}, "hp": 23 },
+        "effects": ["Scene.tS1…Token.Bc4ptain00000001.Actor.…ActiveEffect.dnd5epoisoned00"]
+      }
+    }]
+  },
+  "recordedAt": "2026-12-14T08:40:10.302Z",
+  "midi": "14.20.0"
+}
+```
+
+What it is good for:
+
+- **"Which module changed this use?"** Every step another module inserted, replaced, wrapped or removed carries a
+  `changes` entry naming the module (`source`) and where the change came from (`layer`: global, item, activity or
+  call). Above, the hit check ran inside `my-module.parry`: if the hit or miss looks wrong, that is the first place
+  to look, without disabling modules one by one.
+- **Bug reports.** `MidiQOL.saveUseTrace(workflow)` downloads this as a file. It says which flow ran, the options it
+  was given, every step in order, and what each target got, which is usually enough to see what happened without
+  reproducing the reporter's world and module list.
+- **Where a use waited, and for how long.** A step whose `next` is `midi-qol.Suspend` waited; the same step appears
+  again when the use resumed. Above, `WaitForSaves` waited about 7 seconds (the gap in `at`) for the player's save.
+  A use that "hangs" shows the step it is waiting in as its last entry.
+- **Slow steps.** `ms` is how long each step took to run, waits excluded, so a step that takes seconds (often a
+  module's wrap or an onUse macro at that step's point) stands out.
+- **Tests.** With `fixedDice` a use gives the same trace every time, so a test asserts on `outcome` (hit, save, damage
+  by type, HP left, effects applied) instead of reading the chat card, and can compare the steps run before and after
+  a change. `MidiQOL.testing.run` returns this trace with each run.
+- **Explaining a result.** `outcome.targets[].outcome` gives the numbers behind each decision: the attack's natural
+  roll, total and the AC it was against (`by`: the margin), the save's DC, and the damage by type as rolled, as
+  applied and as prevented by resistance or the save. `MidiQOL.saveUseTrace(workflow)` downloads the trace as a JSON file to attach to a bug report
 (`{ download: false }` returns it instead). The steps alone are `workflow.trace`.
 [Reference: useTrace, saveUseTrace](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/functions.md#usetrace)
 
