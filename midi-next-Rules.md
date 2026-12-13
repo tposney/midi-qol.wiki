@@ -69,11 +69,21 @@ their rules in the object's own settings, or in the item view with the Editor.
 |---|---|
 | `id` | Unique on its document. No dots in a new id: a rule's counts are stored under it |
 | `on` | The event, or a list of events. Section 4 |
-| `who` | Whose event: `this` (this item's/activity's uses), `self` / `owner` / `bearer` (the creature that has the rule), `origin` (the creature whose use applied the effect), or `{ "is": "near", "within": 5, "of": "self" }` (a creature within 5 ft, or `"reach"`). Left out: the home's default |
+| `who` | Whose event: `this` (this item's/activity's uses), `self` / `owner` / `bearer` (the creature that has the rule), `origin` (the creature whose use applied the effect), or `{ "is": "near", "within": 5, "of": "self", "filter": "…" }` (a creature within 5 ft, or `"reach"`, that passes the condition). Left out: the home's default. An `action` rule may give a list: who may take it |
 | `if` | A condition (section 6). Left out: always |
 | `label`, `description` | What cards and prompts call it |
 | `do` | The actions, run in order. Section 5. Each action may have its own `if`, and an `on` when the rule has several events |
-| `offer`, `activity`, `cost`, `limit`, `choose`, `group` | How it is offered and paid for: section 7 |
+| `offer` | How it is taken: automatically (`always`, the default), asked (`ask`), in the reaction prompt, as a sheet toggle, or in the casting dialog. Section 7 |
+| `choose` | A choice the player makes as the rule is taken (a damage type, targets, items, a number, a share of a total...). Section 7 |
+| `activity`, `cost` | What taking it spends: one of the item's activities (its uses, slot, action) and uses from other items. Section 7 |
+| `limit` | How often it can happen: `{ "per": "turn", "max": 1 }`. Section 7 |
+| `group`, `groupLimit`, `stacks` | Rules that compete: one use takes at most `groupLimit` (default 1) of a group, unless a rule `stacks`. Section 7 |
+| `priority` | Among the rules at one event, higher runs first (default 0; equal ones in the order found) |
+| `distance` | For `entersDistance` / `leavesDistance`: the distance watched, `{ "within": 10, "of": "origin" }` |
+
+`offer`, `choose`, `cost`, `limit` and `group` are parts of the **rule**, not actions: they say how the rule is
+taken, before any of its actions run. To ask the player something in the middle of the actions (after a failed
+save, say), use the `ask` action instead.
 
 Actions that roll (`save`, `check`, `use`) take `then` (on a success / a hit) and `else` lists of further actions.
 
@@ -340,7 +350,9 @@ their `damageChange` and `transfer` apply; a creature whose damaging rules are a
 
 ## 5. Actions
 
-The full list is [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md); the form in the entry editor shows each action's fields.
+The full list, with every action's fields, is [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md); the form in the entry editor shows each action's fields too.
+
+Looking for `offer` or `choose`? They are parts of the rule, not actions: [section 7](#7-offers-costs-limits-and-choices).
 
 | Action | Does |
 |---|---|
@@ -358,12 +370,15 @@ The full list is [rule actions](https://github.com/tposney/midi-qol/blob/midi-ne
 | `move`, `moveArea` | Push, pull, slide, place beside; move an area |
 | `opportunityAttack`, `grantAttacks` | Offer a reaction attack; grant extra attacks |
 | `state`, `count`, `tally` | Keep counts on the effect or creature |
-| `roll`, `table`, `ask` | Roll a value, draw from a table, ask the player |
+| `roll`, `table`, `ask` | Roll a value, draw from a table, ask the player (`ask` asks at that point in the actions; a rule's `choose` asks as it is taken) |
 | `update` | Set one stored field of an actor (or its token) to a value or formula (Spare the Dying's death saves); refused for derived fields and a token's position |
 | `drop` | The subject drops items (a choice's answer): unequipped, or put on the ground by a module such as Midi QOL World (Command, Fear) |
 | `enchant`, `restoreSlots`, `hide`, `search`, `hideToken` | As named |
 | `macro` | Run a macro when nothing above says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
-| `abort` | Stop the use before anything is spent |
+| `abort` | Stop the use before anything is spent; at `spendingReaction`, the reaction isn't spent |
+| `actionSave` | The bearer can repeat an effect's save by spending its action (`dialog` at its turn start, or a `roll` card); a success ends the effect. What an OverTime `actionSave=` becomes |
+| `cover`, `perception` | Answers at the `cover` and `perception` events: the target's cover from this use (`level`, or the levels it `ignore`s: Sacred Flame), or whether a creature gains from being Invisible (`invisible: false`: Shining Smite) |
+| `reactionOffers` | At the `reactionOffers` event: change what the bearer's reaction prompt offers (`keep`, `remove`, `add`, `replace`) |
 
 Modules add their own actions (`MidiQOL.entries.registerAction`); they appear in the editor beside midi's.
 
@@ -399,26 +414,63 @@ Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@
 
 ## 7. Offers, costs, limits and choices
 
+These are parts of the rule itself, beside `on`, `who` and `if`: they decide whether and how the rule is taken,
+before its actions run.
+
+### Offer: how the rule is taken
+
+| `offer` | The rule |
+|---|---|
+| `"always"` (or left out) | runs whenever its event happens and its `who`, `if` and `limit` allow |
+| `"ask"` | is offered: the player is asked whether to use it (Lucky, Menacing Attack); at a roll event it is a row in the roll bonus prompt |
+| `"reaction"` | is in the reaction prompt, and taking it spends the reaction (Song of Defense) |
+| `"toggle"` | is a switch on the sheet's Toggles control: while on, it runs every time (a stance) |
+| `"casting"` | is a checkbox in dnd5e's casting dialog, chosen as the spell is cast and run at its own event (metamagic) |
+
+### Paying and limits
+
 | Field | Meaning |
 |---|---|
-| `offer: "ask"` | The player is asked whether to use it (Lucky, Menacing Attack) |
-| `offer: "reaction"` | In the reaction prompt; spends the reaction (Song of Defense) |
-| `offer: "toggle"` | A switch on the sheet's Toggles control: on, it runs every time (a stance) |
-| `offer: "casting"` | A checkbox in dnd5e's casting dialog (metamagic) |
-| `activity` | The item's activity that is spent when the rule is taken (its uses, slot, resources). A spell's activity spends the lowest slot left, or the one picked in the prompt with `chooseSlot: true` (`@bonus.scaling` its level); a Bonus Action activation also spends the bonus action |
-| `cost` | Uses taken from other items: `{ "amount": 2, "from": ["font-of-magic"] }` |
-| `limit` | `{ "per": "turn" \| "round" \| "combat" \| "use" \| "effect" \| "day" \| "total", "max": 1 }` |
-| `choose` | A choice made as the rule is taken: `kind` option, damageType, ability, skill, creatureType, number, targets, items, allocate... |
-| `group`, `groupLimit` | Rules that share a group: how many one use may take (Battle Master manoeuvres, metamagic) |
+| `activity` | The item's activity spent when the rule is taken: its uses, resources, a Bonus Action activation's bonus action, a spell's slot (the lowest left; a `bonus` action with `chooseSlot: true` lets the prompt pick the slot, `@bonus.scaling` its level) |
+| `cost` | Uses taken from other items, by identifier, in order: `{ "amount": 2, "from": ["metamagic-adept", "font-of-magic"], "label": "Sorcery Points" }`. `amount` may be a formula |
+| `limit` | `{ "per": "turn" \| "round" \| "combat" \| "use" \| "effect" \| "day" \| "total", "max": 1 }`: how often it can happen. Counted on its creature (an object's rules: on the object); `day` is a day of game time |
+| `group` | A name shared by rules that compete: one use takes at most `groupLimit` of them (Battle Master manoeuvres, metamagic: one per spell) |
+| `groupLimit` | How many of the group one use may take (default 1): a number or a condition; the largest among the rules on offer counts |
+| `stacks` | `true`: this rule doesn't count against its group |
 
-Choices:
+### Choose: a choice made as the rule is taken
 
-- `kind: "items"` lists a creature's items (`filter`, a condition on `item`); `selected` ticks some to start (and they
-  are taken on a time-out); `ask: "subject"` asks the creature the choice is about rather than the user (Command's Drop).
-- `kind: "allocate"` shares a total among the targets: `each` a target's starting share, `upTo` allows less than the
-  total; `targetShare` is the current target's share in conditions and formulas (Mass Heal).
-- Every answer is remembered and offered first next time; "Choose this automatically next time" skips the question.
-- A module adds sources and kinds of choice: `MidiQOL.choices.registerSource` / `registerKind`.
+`choose` asks the player once, as the rule is taken; the answer is `choices.<id>` in conditions and `@choices.<id>`
+in formulas for the rule's actions, and is remembered for next time. A **kind** is a ready-made choice; the other
+fields adjust it or spell a choice out.
+
+| `kind` | Asks for |
+|---|---|
+| `option` | one of the listed `options` (`[{ "value": "fire", "label": "Fire" }, …]`, or plain strings) |
+| `damageType`, `ability`, `skill`, `creatureType` | one of dnd5e's damage types, abilities, skills or creature types (narrowed with `options` or `filter`) |
+| `conditions` | conditions (statuses) as ticked boxes: those in `from` that the creatures have (all of dnd5e's when `from` is absent) |
+| `targets` | some of the use's targets (`min`, `max`) |
+| `items` | a creature's items, filtered by `filter` (a condition on `item`); `selected` ticks some to start, and they are taken on a time-out (Command's Drop) |
+| `number` | a number between `min` and `max` |
+| `allocate` | shares of a `total` among the targets: `each` is a target's starting share (a formula with `@target`), `upTo: true` allows less than the total; `targetShare` is a target's share in conditions and formulas (Mass Heal) |
+
+| Field | Meaning |
+|---|---|
+| `label` | the question |
+| `source`, `table` | where the options come from, when no kind says: `list` (the `options`), `config` (a `CONFIG.DND5E` table named by `table`), `statuses`, `targets`, `effects`, `items`, `partTypes` (the activity's damage part's types) |
+| `options` | the options for `list` / `option` |
+| `multi` | ticked boxes: the answer is a list |
+| `filter`, `selected` | conditions on each option (`option` in scope): which are offered, which start ticked |
+| `min`, `max` | how many may be picked (`targets`, `items`, `multi`), or the range of a `number`; `max` may be a formula |
+| `from` | for `conditions`: the statuses that may be chosen |
+| `total`, `each`, `upTo` | for `allocate`, above |
+| `ask: "subject"` | the creature the choice is about answers (through its owner), not the user |
+| `keep: { "per": "turn" \| "round" }` | the answer and its payment last until the end of the turn or round: the rule is taken again by itself, already paid for |
+| `if` | ask only when this condition holds |
+
+Every answer is remembered and offered first next time; "Choose this automatically next time" skips the question.
+A module adds sources and kinds: `MidiQOL.choices.registerSource` / `registerKind`. An activity can declare choices
+of its own (`midiChoices`, asked in the use's `Choices` step before any roll) with the same fields.
 
 ## 8. Rules from a module: registered rules and overlays
 
