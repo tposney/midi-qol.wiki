@@ -26,66 +26,89 @@ what changed from midi-qol 14.x (14.6/14.7). For people who write modules, macro
 
 ## 1. The picture
 
-The layers, top to bottom:
+Two diagrams in the [C4 model](https://c4model.com)'s notation: a box is a system or part of one, named with its
+kind in brackets; an arrow is a dependency, labelled with what passes along it.
+
+**System context** (C4 level 1): midi-next, the people who use it, and the software it depends on or that builds on it.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "lineColor": "#6b7b8f", "edgeLabelBackground": "#ffffff", "clusterBkg": "#f4f7fb", "clusterBorder": "#9fb3c8", "primaryTextColor": "#0b2545"}, "flowchart": {"nodeSpacing": 40, "rankSpacing": 60, "wrappingWidth": 260}}}%%
 flowchart TB
-  subgraph L1["Who extends midi"]
-    direction LR
-    mods["Modules"]:::ext
-    content["Content:<br/>items, overlays"]:::ext
-  end
-  subgraph L2["Four ways in"]
-    direction LR
-    services["Services<br/>answer a question"]:::way
-    points["Points<br/>step in before"]:::way
-    facts["Facts<br/>react after"]:::way
-    rules["Rules<br/>behaviour as data"]:::way
-  end
-  subgraph L3["The engine"]
-    direction LR
-    use["A use:<br/>flow of steps"]:::core
-    requests["Request core:<br/>asking players"]:::core
-    turn["The turn:<br/>economy, movement"]:::core
-  end
-  subgraph L4["Underneath"]
-    direction LR
-    card[("Chat card:<br/>the use's state")]:::base
-    dnd5e["dnd5e 6.1<br/>Foundry 14"]:::base
-  end
-  L1 --> L2 --> L3 --> L4
-  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
-  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
-  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
-  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
+  gm["<b>GM</b><br/>[person]<br/>configures midi, approves, answers for players"]:::person
+  players["<b>Players</b><br/>[person]<br/>use items, answer prompts"]:::person
+  midi["<b>midi-next</b> (midi-qol 14.20)<br/>[Foundry module]<br/>runs each use of an activity: targets, rolls, saves, reactions, damage, effects"]:::system
+  comp["<b>Companion modules</b><br/>[Foundry modules]<br/>Content, Editor, World, DAS HUD, Readied Actions, Statistics, Chronicle"]:::companion
+  others["<b>Other modules</b><br/>[Foundry modules]<br/>CAT, CPR, cover modules, Monk's TokenBar, animation modules"]:::ext
+  dnd5e["<b>dnd5e 6.1</b><br/>[game system]<br/>activities, rolls and dialogs, applyDamage, damage messages, templates"]:::ext
+  dae["<b>DAE</b><br/>[module, required]<br/>effect changes, special durations, effect macros"]:::ext
+  foundry["<b>Foundry VTT 14</b><br/>[platform]<br/>documents, canvas, chat, user queries"]:::ext
+  libs["<b>socketlib, libWrapper</b><br/>[modules, required]<br/>socket calls for other modules, patching"]:::ext
+  gm -->|"settings, holds, approvals"| midi
+  players -->|"item uses, prompt answers"| midi
+  comp -->|"providers, rules, steps, the public API"| midi
+  others -->|"providers, point and fact handlers, onUse macros"| midi
+  midi -->|"wraps activities, applies damage through"| dnd5e
+  midi -->|"applies and expires effects through"| dae
+  midi -->|"documents, GM queries"| foundry
+  midi -->|"patches, MidiQOL.socket()"| libs
+  classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2545
+  classDef companion fill:#2f7f6f,stroke:#1f5a4e,color:#ffffff
+  classDef ext fill:#5d6d7e,stroke:#3e4a56,color:#ffffff
 ```
 
-How a use meets the four ways in:
+midi-next sits between dnd5e, which it now uses rather than replaces, and the modules that extend it, which now
+go through its public API (services, points, facts, steps, rules) instead of patching its internals.
+
+**Components** (C4 level 3): midi-next's main parts, with the source folders that hold them.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "lineColor": "#6b7b8f", "edgeLabelBackground": "#ffffff", "clusterBkg": "#f4f7fb", "clusterBorder": "#9fb3c8", "primaryTextColor": "#0b2545"}, "flowchart": {"nodeSpacing": 40, "rankSpacing": 60, "wrappingWidth": 260}}}%%
 flowchart TB
-  use["A use runs a step"]:::core
-  use -->|"before and after it"| points["Points"]:::way
-  use -->|"asks during it"| services["Services"]:::way
-  use -->|"when it is done"| facts["Facts"]:::way
-  points -->|"rules at points"| rules["Rule engine"]:::way
-  facts -->|"rules on facts"| rules
-  rules -->|"its actions are contributions"| services
-  use -->|"written at each wait"| card[("Chat card")]:::base
-  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
-  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
-  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
-  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
+  subgraph mn["midi-next  [Foundry module]"]
+    api["<b>Public API</b><br/>[midi-qol.ts]<br/>MidiQOL.*, checked against docs/surface.json"]:::component
+    wraps["<b>Activity wraps</b><br/>[activities/]<br/>midi's work around dnd5e's use, rollAttack, rollDamage"]:::component
+    wf["<b>Workflow and step engine</b><br/>[Workflow.ts, steps/, workflowSteps/]<br/>flows, step changes, suspend and resume"]:::component
+    contracts["<b>Points and facts</b><br/>[api/contracts.ts, steps/usePoints.ts, lib/worldFacts.ts]"]:::component
+    rules["<b>Rule engine</b><br/>[lib/entries/]<br/>events, conditions, actions, the on-use table"]:::component
+    services["<b>Service registry and providers</b><br/>[api/services.ts, services/, rules/]<br/>44 services, midi's optional rules"]:::component
+    requests["<b>Request core and responses</b><br/>[lib/requests/, services/responses/, services/rollRequests/]"]:::component
+    turn["<b>Economy and turn</b><br/>[services/economy/, services/turnModel/, services/hands.ts]"]:::component
+    damage["<b>Damage</b><br/>[damage/, rolls/]<br/>contributions, modifiers, calculation"]:::component
+    card["<b>Card state</b><br/>[lib/cardState.ts, ChatClasses/]<br/>the use on its chat card"]:::component
+    gma["<b>GM actions</b><br/>[GMAction.ts, lib/midiQueries.ts]<br/>writes a player's client can't make"]:::component
+  end
+  dnd5e["<b>dnd5e 6.1</b>"]:::ext
+  modules["<b>Other modules and content</b>"]:::ext
+  modules -->|"register, handle, call"| api
+  api --> services
+  api --> contracts
+  api --> wf
+  dnd5e -->|"activity.use"| wraps
+  wraps -->|"starts a use"| wf
+  wf -->|"raises points and facts"| contracts
+  contracts -->|"rules at points and facts"| rules
+  rules -->|"actions are contributions"| services
+  wf -->|"asks cover, range, modifiers, bonuses"| services
+  wf -->|"asks saves and reactions"| requests
+  wf -->|"spends actions"| turn
+  wf -->|"rolls and works out damage"| damage
+  damage -->|"applies via"| gma
+  gma -->|"applyDamage"| dnd5e
+  wf -->|"stores state, rebuilt from"| card
+  classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+  classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff
+  classDef component fill:#85bbf0,stroke:#5d82a8,color:#0b2545
+  classDef companion fill:#2f7f6f,stroke:#1f5a4e,color:#ffffff
+  classDef ext fill:#5d6d7e,stroke:#3e4a56,color:#ffffff
 ```
 
-Read it from the middle: a **use** of an activity runs a **flow** of steps. Around each step it raises **points**,
-where code and rules may change or stop it. Inside the steps it asks **services** questions (cover, range, roll
-bonuses, damage modifiers), and anyone may answer. When something has happened (a creature damaged, a spell cast) it
-raises a **fact** for observers. **Rules** are content: data on items and effects that the rule engine runs at
-points and facts, and whose actions are themselves service contributions or step changes. The **chat card** holds the
-use, so it survives a reload. Underneath, **dnd5e** does what dnd5e does.
+The Workflow and step engine is the centre: dnd5e's `activity.use` reaches it through midi's activity wraps, and it
+then raises points and facts, asks services and the request core, and keeps its state on the card. The rule
+engine has no path of its own into a use: it runs at points and facts, and its actions are contributions to the
+same services a module would answer. Damage is applied by the GM's client through dnd5e. Section 3 has the use
+itself as a state machine and as a sequence across clients.
 
 ## 2. What changed, in one table
 
@@ -138,23 +161,50 @@ rebuilt after a reload and resumed by the roll's event.
 
 ### 3.2 midi-next: flows of registered steps
 
+The standard flow as a UML state machine. Each state is a step; dashed states may **suspend** the use, waiting for a
+template, a roll, the Confirm Roll button or saves, with the card written so a reload resumes there. A step with
+nothing to do passes the use on (no attack: `WaitForAttackRoll` goes straight on), and the 14.x names are kept.
+
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
-flowchart TB
-  start(["activity.use()"]):::ext --> wrap["midi's use wrap:<br/>targets, consumption"]:::core
-  wrap --> flowq{"useFlow:<br/>which flow?"}:::way
-  flowq --> assemble["Assemble step changes:<br/>global, item, activity, call"]:::core
-  assemble --> engine["Step engine"]:::core
-  engine --> step["Around each step:<br/>post point, inserted steps,<br/>pre point, run"]:::core
-  step -->|"next step"| engine
-  step -->|"Suspend"| wait[("Card written:<br/>where it waits")]:::base
-  wait -->|"roll, answer, release"| engine
-  step -->|"abort or cancel"| finish["RollFinished, Cleanup"]:::core
-  engine -->|"Completed"| done(["use.completed fact"]):::way
-  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
-  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
-  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
-  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#dbe8f7", "primaryBorderColor": "#1168bd", "primaryTextColor": "#0b2545", "lineColor": "#6b7b8f", "clusterBkg": "#f4f7fb", "clusterBorder": "#9fb3c8", "noteBkgColor": "#eef3f9", "noteBorderColor": "#9fb3c8", "noteTextColor": "#0b2545"}}}%%
+stateDiagram-v2
+  direction TB
+  [*] --> Preamble
+  state Preamble {
+    direction LR
+    Start --> Transform
+    Transform --> AwaitTemplate
+    AwaitTemplate --> AoETargetConfirmation
+    AoETargetConfirmation --> Choices
+    Choices --> ValidateRoll
+  }
+  Preamble --> WaitForUtilityRoll
+  WaitForUtilityRoll --> RollTable
+  RollTable --> WaitForAttackRoll
+  WaitForAttackRoll --> AttackRollComplete
+  AttackRollComplete --> WaitForDamageRoll
+  WaitForDamageRoll --> ConfirmRoll
+  ConfirmRoll --> DamageRollComplete
+  DamageRollComplete --> WaitForSaves
+  WaitForSaves --> SavesComplete
+  SavesComplete --> AllRollsComplete
+  AllRollsComplete --> ApplyDynamicEffects
+  ApplyDynamicEffects --> RollFinished
+  RollFinished --> Cleanup
+  Cleanup --> Completed
+  Completed --> [*]
+  Abort --> Cleanup
+  note right of AllRollsComplete
+    damage worked out and applied
+  end note
+  note left of Abort
+    from any step, on an abort
+  end note
+  note left of RollFinished
+    from any step, when a point is cancelled
+  end note
+  classDef wait fill:#ffffff,stroke:#1168bd,stroke-width:2px,stroke-dasharray:6 4
+  class AwaitTemplate,WaitForUtilityRoll,WaitForAttackRoll,WaitForDamageRoll,ConfirmRoll,WaitForSaves wait
 ```
 
 **Steps are registered.** midi's steps are `midi-qol.<Name>` in a registry; their bodies are functions in
@@ -235,23 +285,6 @@ Vitest drives it with fake steps. On each move from one step to another it runs,
 3. the new step's pre point (`use.pre<New>`);
 4. the step: its replacement if any, inside its wraps (outermost first), or the flow's variant.
 
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"fontSize": "18px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "primaryColor": "#e3edfb", "primaryTextColor": "#12263f", "primaryBorderColor": "#5b84c4", "lineColor": "#7a8799", "clusterBkg": "#f7f9fc", "clusterBorder": "#c3cedd", "edgeLabelBackground": "#ffffff", "tertiaryColor": "#f7f9fc"}, "flowchart": {"nodeSpacing": 30, "rankSpacing": 45, "padding": 12}}}%%
-flowchart TB
-  a["Step A returns<br/>'go to B'"]:::core --> p1["Point use.postA<br/>onUse table, rules, cues, hooks"]:::way
-  p1 --> ins["Steps inserted<br/>after A and before B"]:::core
-  ins --> p2["Point use.preB"]:::way
-  p2 --> w["B's wraps, outermost first"]:::core
-  w --> b["B, its replacement,<br/>or the flow's variant"]:::core
-  b -->|"returns the next step"| next(["on to the next move"]):::base
-  p1 -.->|"cancel"| fin(["RollFinished"]):::base
-  p2 -.->|"cancel"| fin
-  classDef ext fill:#ece6f8,stroke:#7b61b5,color:#2b1d52
-  classDef way fill:#dcf1ec,stroke:#3f8f7b,color:#123d33
-  classDef core fill:#e3edfb,stroke:#5b84c4,color:#12263f
-  classDef base fill:#eceff3,stroke:#7a8799,color:#27323f
-```
-
 A point cancelled (a hook returning false, a handler calling `cancel()`) ends the use with the outcome *cancelled*
 and goes on to `RollFinished`, so it still cleans up; an abort sends it to `Abort`. A step that suspends ends the run
 and the card is written; if the event it waits for arrived while it ran, the engine goes straight on. Each run counts
@@ -308,7 +341,54 @@ tray matches). Rolls are read back from the card and the use's dnd5e damage mess
 - Targets are `TokenDocument`s throughout (`TokenDocumentSet`). A use's targets are its own: after it starts it
   doesn't read or change the user's targets.
 
-### 3.9 Moving code from 14.x
+### 3.9 One use across clients
+
+A UML sequence diagram of one use: an attack with a poisoned blade (a save against poison on a hit) against a target
+whose player answers their own reactions and saves. Arrows to Services are questions any provider may answer. At
+every step change the use also passes its points, where rules and onUse macros run; they are left out here.
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif", "actorBkg": "#1168bd", "actorBorder": "#0b4884", "actorTextColor": "#ffffff", "actorLineColor": "#9fb3c8", "signalColor": "#34495e", "signalTextColor": "#0b2545", "noteBkgColor": "#eef3f9", "noteBorderColor": "#9fb3c8", "noteTextColor": "#0b2545", "activationBkgColor": "#dbe8f7", "activationBorderColor": "#1168bd", "labelBoxBkgColor": "#dbe8f7", "labelBoxBorderColor": "#1168bd", "labelTextColor": "#0b2545", "loopTextColor": "#0b2545", "sequenceNumberColor": "#ffffff"}}}%%
+sequenceDiagram
+  autonumber
+  actor P as Attacker's player
+  participant M as midi<br/>(player's client)
+  participant S as Services
+  participant D as dnd5e
+  participant T as Target owner's<br/>client
+  participant G as GM's client
+  P->>D: attacks with a poisoned blade
+  D->>M: activity.use, through midi's wrap
+  M->>S: useFlow: which flow?
+  Note over M: Workflow made, step changes assembled and stored on the card
+  M->>S: targetConfirmation, range
+  M->>S: rollModifiers, cover
+  M->>D: rollAttack
+  D-->>M: attack roll
+  M->>S: attackOutcome: a hit
+  M->>T: responses: a reaction to being hit? (request core, deadline)
+  T-->>M: Shield used, declined, or timed out
+  M->>S: damageContributions, rollBonuses
+  M->>D: rollDamage
+  D-->>M: damage rolls, posted as dnd5e damage messages
+  M->>T: rollRequests: Constitution save
+  T->>D: rolls the save
+  T-->>M: save result
+  Note over M: each wait writes the card: a reload resumes the use here
+  M->>S: damageModifiers
+  M->>G: createReverseDamageCard (GM action)
+  G->>D: applyDamage
+  Note over M,G: fact creature.damaged, raised on every client
+  M->>G: effects on targets the player's client can't edit (GM action)
+  Note over M: RollFinished, Cleanup, then fact use.completed
+```
+
+What runs where: the use itself on the attacker's client; a reaction and a save on the target owner's client (or
+the GM's, if no owner is connected, or Monk's TokenBar or another provider of `rollRequests`); damage application
+and writes to documents the player can't edit on the GM's client, through GM actions; fact handlers on the client
+each one asked for.
+
+### 3.10 Moving code from 14.x
 
 | You did, in 14.x | In midi-next |
 |---|---|
