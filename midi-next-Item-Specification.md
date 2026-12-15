@@ -74,6 +74,10 @@ Ensnaring Strike's effect, on the creature it restrains:
 ]
 ```
 
+On an `action` rule, `who` says who may take the action, and a list means any of them: here the restrained creature
+itself (`self`), or a creature that can reach it (`near`, measured from `self`, within the helper's own melee reach).
+Whoever takes it spends their action and rolls the check.
+
 Careful Spell, on the feature, offered in the casting dialog for any spell its owner casts:
 
 ```js
@@ -166,7 +170,7 @@ An effect's entries:
 
 > On the effect **Ensnared** (acts for whoever has it)
 > When ⟨the bearer's turn starts⟩ deal ⟨(caster's spell level)d6 piercing⟩ to ⟨the bearer⟩
-> A button ⟨Break free (Athletics)⟩ for ⟨the bearer, or anyone within reach of the bearer⟩:
+> A button ⟨Break free (Athletics)⟩ for ⟨the bearer, or anyone who can reach the bearer⟩:
 > roll ⟨Strength (Athletics) against the caster's save DC⟩ · on a success: ⟨end this effect⟩
 
 - **The first is not an entry**: it is the dnd5e activity read as a sentence. Choosing the roll (attack, save,

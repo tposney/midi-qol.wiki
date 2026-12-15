@@ -230,8 +230,10 @@ of the damage's own update, so it costs no extra database write.
 ]
 ```
 
-An `action` rule is offered as an action the bearer, or anyone within reach, can take on their turn. `@entry.origin`
-reads the use that applied the effect: its spell level and DC.
+An `action` rule is an action a creature can take on its turn, and its `who` says who may take it; a list means any of
+them. Here that is the bearer (`self`), or a creature that can reach the bearer: `near` is measured from `self`, and
+`within: "reach"` is the helper's own melee reach. Whoever takes it spends their action and rolls the check.
+`@entry.origin` reads the use that applied the effect: its spell level and DC.
 
 ### Advantage on some saves (Necklace of Adaptation, item)
 
