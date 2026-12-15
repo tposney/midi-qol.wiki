@@ -209,6 +209,26 @@ Or ship overlay items in a compendium and mark the pack in your manifest (`flags
 
 A rule applies unless something else already automates the item (its own entries, a macro, CAT, CPR).
 
+### The same item under another identifier
+
+An importer or another compendium may give an item a different identifier from the one its rule or overlay is filed
+under (D&D Beyond's `potion-of-healing-greater`, dnd5e's `greater-potion-of-healing`). An alias says the two are the
+same item:
+
+```js
+const off = MidiQOL.rules.aliases.register("my-module", { "potion-of-healing-greater": "greater-potion-of-healing" });
+```
+
+- An item is looked up under its own identifier first, then under the one it is an alias of (followed once).
+- Rules, overlays and a creature's settings for the item all follow the alias.
+- Of two sources naming the same identifier, the higher priority source's alias stands.
+- `MidiQOL.rules.for(item)` returns `alias` (the item's own identifier) beside the rule's; the automation report
+  shows "as <identifier>".
+- `MidiQOL.rules.aliases.of(identifier)` and `.registered()` read them; `off()` takes a source's table away.
+
+An alias only gets the item matched. An overlay that changes a field of one activity still needs that activity (by its
+id) on the item, and is reported as a misfit without it.
+
 ## Other registrations
 
 - **Activity types**: `MidiQOL.registerActivityPolicy(type, policy)`.
