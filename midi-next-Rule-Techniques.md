@@ -66,6 +66,7 @@ A rule that compares names quietly stops working. Name things the way that doesn
 |---|---|---|
 | an item | its `system.identifier` | `use.item?.system?.identifier === 'magic-missile'` |
 | one of the rule's own item's effects | its id (`what`, `dependsOn`) | `what: "mqeCdCompelled00"` |
+| your own item's effect, in a rule you write by hand | its name works too (`what` is tried as an id first); it breaks if the effect is renamed or translated | `what: "Hobbled"` |
 | a base item's effect (an overlay's, a feat's) | its id in dnd5e's or the PHB's pack (the same id in both) | `what: "B0d2x2p98X9D3vRh"` (Sentinel's Halted) |
 | a condition | its status id | `what: "prone"`, `actor.statuses.has('prone')` |
 | an effect a creature has | `hasEffect(creature, ref)` | below |

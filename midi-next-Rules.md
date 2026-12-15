@@ -335,9 +335,11 @@ that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an eff
 A `near` rule hears events about creatures within the distance: here, a creature within 5 ft that hits someone else.
 `B0d2x2p98X9D3vRh` is the Halted effect's id on the Sentinel feat (the same id in the SRD and the PHB's packs).
 You don't type it: in the rule editor the effect action's **What** list shows the item's effects by name (and the
-conditions), and storing the choice stores the effect's id. The id appears only in the rule text. An effect is named by id
-because dnd5e gives effects no identifier, and its name changes with translation. To read an id by hand, open the
-effect's sheet: its header's ID button copies the id (right-click) or the uuid (click).
+conditions), and storing the choice stores the effect's id. The id appears only in the rule text. A rule you write by
+hand for your own item can name the effect instead (`what: "Halted"`): midi tries `what` as an id first, then as the
+name of one of the item's effects. Sentinel's overlay keeps the id because it is shipped content: dnd5e gives effects no
+identifier, and a translated world (Babele) renames the effect, which would break a name. To read an id by hand, open
+the effect's sheet: its header's ID button copies the id (right-click) or the uuid (click).
 
 ### A pick and a follow-up (Elemental Attunement's strike, on its effect)
 
