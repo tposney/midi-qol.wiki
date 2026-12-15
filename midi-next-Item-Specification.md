@@ -104,7 +104,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 }
 ```
 
-### Events (57)
+### Events (58)
 
 | Group | Events |
 |---|---|
@@ -116,7 +116,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` |
 | Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` |
 | Questions midi asks | `cover`, `perception` |
-| Areas | `area.ended` (with `area.entered`, `area.left`, `area.moved`, `area.turnStart`, `area.turnEnd` on an activity that places an area) |
+| Areas | `area.ended`, `area.cover` (with `area.entered`, `area.left`, `area.moved`, `area.turnStart`, `area.turnEnd` on an activity that places an area) |
 | Others | `started`, `ended` (the effect starts, ends), `action` (a button of the entry's own, on the sheet and card), `reactionOffers`, `overtime.actionRoll` |
 
 ### Actions (39)
@@ -144,7 +144,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
   `taken.<type>` / `takenSinceTurn.<type>` and `entry.origin.*` (the use that applied the effect), with helpers such as
   `nearby(...)` (optionally not through walls), `canSee(a, b)` and `bearing(a, b)`. Formulas read the same through `@entry.origin.spellLevel`,
   `@entry.origin.dc`.
-- **Tags** (48): named facts about a use, its targets and its results: `use.kind`, `use.spellLevel`, `use.mastery`,
+- **Tags** (50): named facts about a use, its targets and its results: `use.kind`, `use.spellLevel`, `use.mastery`, `use.projectile`,
   `target.size`, `target.cover`, `target.bloodied`, `target.charge`, `relation.distance`, `result.hit`,
   `result.critical`… A module registers more.
 - **Offers** (`offer`): always, ask the player, costs the reaction, a toggle on the sheet, or a choice in the casting dialog. Asked offers go into

@@ -453,7 +453,7 @@ The full list with descriptions is [rule events](https://github.com/tposney/midi
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` (the turn of whoever applied the effect) |
 | The effect itself | `started`, `ended` |
 | Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` (the creature's own move crossing the rule's `distance`; `abort` stops it there) |
-| Areas | `area.entered`, `area.left`, `area.moved` (each move into or within it: `event.distance`, the feet travelled inside, teleports not counted; `event.forced`), `area.turnStart`, `area.turnEnd`, `area.ended` |
+| Areas | `area.entered`, `area.left`, `area.moved` (each move into or within it: `event.distance`, the feet travelled inside, teleports not counted; `event.forced`), `area.turnStart`, `area.turnEnd`, `area.ended`, `area.cover` (a use's line to a target crosses the area: a `cover` action gives that target cover from it; Wind Wall) |
 | Offered | `action` (an action to take on a turn), `reactionOffers` (change what a reaction prompt offers), `overtime.actionRoll` (the bearer rolls an action save from its card) |
 | Questions midi asks | `cover`, `perception` (a rule answers: Sacred Flame ignores cover; Shining Smite denies Invisible) |
 | Anything else | `point:<id>` (a step of a use) and `fact:<id>` (something that happened): [FactsAndPoints](https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md) |
@@ -492,7 +492,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | `macro` | Run a macro when nothing above says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
 | `abort` | Stop the use before anything is spent; at `spendingReaction`, the reaction isn't spent |
 | `actionSave` | The bearer can repeat an effect's save by spending its action (`dialog` at its turn start, or a `roll` card); a success ends the effect. What an OverTime `actionSave=` becomes |
-| `cover`, `perception` | Answers at the `cover` and `perception` events: the target's cover from this use (`level`, or the levels it `ignore`s: Sacred Flame), or whether a creature gains from being Invisible (`invisible: false`: Shining Smite) |
+| `cover`, `perception` | Answers at the `cover`, `area.cover` and `perception` events: the target's cover from this use (`level`, or the levels it `ignore`s: Sacred Flame), or whether a creature gains from being Invisible (`invisible: false`: Shining Smite) |
 | `reactionOffers` | At the `reactionOffers` event: change what the bearer's reaction prompt offers (`keep`, `remove`, `add`, `replace`) |
 | `designate` | At `use.configure`: a choice's creatures become the use's chosen ones (its target condition's and its area's rules'), in place of those targeted |
 | `whisper` | A chat message to the GMs and the owners of `to`'s creatures (default the bearer): `text`, with `value` (an expression, edited in the condition editor) where it says `{{value}}`; other `{{ expression }}` parts are filled in; a list is one item per line (Detect Evil and Good) |
