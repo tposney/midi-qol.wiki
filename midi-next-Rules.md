@@ -447,14 +447,14 @@ The full list with descriptions is [rule events](https://github.com/tposney/midi
 
 | Group | Events |
 |---|---|
-| A use of this item or activity | `use.configure` (before checks and costs), `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.completed`, `use.end`; per target `use.target.each`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed` |
+| A use of this item or activity | `use.configure` (before checks and costs), `use.targeted`, `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.completed`, `use.end`; per target `use.target.each`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed`, `use.target.saveSucceeded` |
 | Something happening to the bearer | `targeted`, `attacked`, `hit`, `missed`, `saveRequested`, `saveSucceeded`, `saveFailed`, `damaging`, `damaged`, `healing`, `bloodied`, `droppedToZero`, `dies`, `gainsCondition` |
 | The bearer acting | `attacks`, `casts`, `dealsDamage`, `roll.preRoll`, `roll.preResult`, `roll.postResult`, `spendingReaction` (about to spend its reaction; `abort` keeps it) |
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` (the turn of whoever applied the effect) |
 | The effect itself | `started`, `ended` |
 | Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` (the creature's own move crossing the rule's `distance`; `abort` stops it there) |
-| Areas | `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.ended` |
-| Offered | `action` (an action to take on a turn), `reactionOffers` (change what a reaction prompt offers) |
+| Areas | `area.entered`, `area.left`, `area.moved` (each move into or within it: `event.distance`, the feet travelled inside, teleports not counted; `event.forced`), `area.turnStart`, `area.turnEnd`, `area.ended` |
+| Offered | `action` (an action to take on a turn), `reactionOffers` (change what a reaction prompt offers), `overtime.actionRoll` (the bearer rolls an action save from its card) |
 | Questions midi asks | `cover`, `perception` (a rule answers: Sacred Flame ignores cover; Shining Smite denies Invisible) |
 | Anything else | `point:<id>` (a step of a use) and `fact:<id>` (something that happened): [FactsAndPoints](https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md) |
 
@@ -474,7 +474,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | `damage`, `heal` | Roll and apply damage or healing (`formula`, `damageType`, `to`). In a use, added to the use's damage; outside one (a turn start, a death) dealt at once. `as` keeps the total for later rules as `@rolls.<as>` |
 | `save`, `check` | Someone rolls (`ability`, `skill`, `dc`, or an `activity`'s); `then` / `else` on the result |
 | `use` | Use an activity (`activity`, `item`, `to`): its own card, rolls and effects |
-| `effect` | Apply or remove an effect or status (`mode`, `what`, `to`, `expiry`, `dependsOn`) |
+| `effect` | Apply or remove an effect or status (`mode`, `what`, `to`, `expiry`, `dependsOn`). Removing, `what: "event.effect"` is only the effect the event is about (`gainsCondition`'s: Protection from Evil and Good) |
 | `end` | End the effect holding the rule |
 | `modifier` | Advantage, disadvantage, auto-success, minimums, criticals on rolls |
 | `bonus` | Add to, reroll, or change the mode of a roll as it is made |
@@ -494,6 +494,8 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | `actionSave` | The bearer can repeat an effect's save by spending its action (`dialog` at its turn start, or a `roll` card); a success ends the effect. What an OverTime `actionSave=` becomes |
 | `cover`, `perception` | Answers at the `cover` and `perception` events: the target's cover from this use (`level`, or the levels it `ignore`s: Sacred Flame), or whether a creature gains from being Invisible (`invisible: false`: Shining Smite) |
 | `reactionOffers` | At the `reactionOffers` event: change what the bearer's reaction prompt offers (`keep`, `remove`, `add`, `replace`) |
+| `designate` | At `use.configure`: a choice's creatures become the use's chosen ones (its target condition's and its area's rules'), in place of those targeted |
+| `whisper` | A chat message to the GMs and the owners of `to`'s creatures (default the bearer): `text`, with `value` (an expression, edited in the condition editor) where it says `{{value}}`; other `{{ expression }}` parts are filled in; a list is one item per line (Detect Evil and Good) |
 
 Modules add their own actions (`MidiQOL.entries.registerAction`); they appear in the editor beside midi's.
 
@@ -508,7 +510,7 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `source` | the creature acting: the attacker, the caster |
 | `target` | the target in question |
 | `origin` | the creature whose use applied the effect |
-| `event` | the event's own data: `event.kind`, `event.status`, `event.damage`, `event.creature`... |
+| `event` | the event's own data: `event.kind`, `event.status`, `event.damage`, `event.creature`... `gainsCondition` adds `event.effect` and `event.originType` (the creature type of whoever made it); a save or check a rule or an over-time effect makes has `event.against` (the effect it is for: `statuses`, `originType`) at `roll.preRoll` |
 | `tags.use`, `tags.target` | facts about the use and the target: `kind`, `attack`, `school`, `spellSlot`, `area`, `sizeRank`... |
 | `taken.<type>`, `taken.total` | damage taken in this event |
 | `takenSinceTurn.<type>`, `.total` | damage taken since the creature's last turn started |
@@ -517,6 +519,8 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `isA(creature, type)` | creature type checks |
 | `hasEffect(creature, ref)` | the creature has an effect from an item (by identifier) or a copy of an item effect (by id): [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names) |
 | `canSee(creature, other)`, `seesPoint(creature, point)` | sight by midi's senses, walls and darkness |
+| `nearby({ within, of, filter, wallsBlock })` | the creatures within `within` feet of `of` (default the rule's creature) that pass `filter` (a function of the actor); `wallsBlock: true` leaves out those a wall that blocks movement separates from it |
+| `bearing(creature, other)` | where `other` is from `creature`: `"20 ft north-east"` |
 | `held(creature)` | the ids of the items in the creature's hands |
 | `actor.economy` | `used` and `left` (`action`, `bonus`, `reaction`), `movement` |
 | `config.<key>` | the item's settings (`flags.midi-qol.configSpec`) |
@@ -537,7 +541,7 @@ before its actions run.
 | `offer` | The rule |
 |---|---|
 | `"always"` (or left out) | runs whenever its event happens and its `who`, `if` and `limit` allow |
-| `"ask"` | is offered: the player is asked whether to use it (Lucky, Menacing Attack); at a roll event it is a row in the roll bonus prompt |
+| `"ask"` | is offered: the player is asked whether to use it (Lucky, Menacing Attack); at a roll event it is a row in the roll bonus prompt, except a `roll.preRoll` rule's `modifier` (advantage...), asked before the d20 is rolled (Hunter's Mark) |
 | `"reaction"` | is in the reaction prompt, and taking it spends the reaction (Song of Defense) |
 | `"toggle"` | is a switch on the sheet's Toggles control: while on, it runs every time (a stance) |
 | `"casting"` | is a checkbox in dnd5e's casting dialog, chosen as the spell is cast and run at its own event (metamagic) |

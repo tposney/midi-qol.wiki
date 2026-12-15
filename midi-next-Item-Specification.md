@@ -116,10 +116,10 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` |
 | Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` |
 | Questions midi asks | `cover`, `perception` |
-| Areas | `area.ended` (with `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd` on an activity that places an area) |
+| Areas | `area.ended` (with `area.entered`, `area.left`, `area.moved`, `area.turnStart`, `area.turnEnd` on an activity that places an area) |
 | Others | `started`, `ended` (the effect starts, ends), `action` (a button of the entry's own, on the sheet and card), `reactionOffers`, `overtime.actionRoll` |
 
-### Actions (37)
+### Actions (39)
 
 | Group | Actions |
 |---|---|
@@ -128,11 +128,12 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 | Saves and checks | `save`, `check`, `actionSave`, each with `then` / `else` |
 | Other activities | `use` (another activity, on chosen or nearby creatures, chaining), `grantAttacks`, `opportunityAttack`, `reactionOffers` |
 | Effects | `effect` (apply or remove, a condition included), `end` (this effect) |
-| The use itself | `change` (range, duration, components, save DC, spell level, damage type or die), `retarget`, `fails`, `abort` |
+| The use itself | `change` (range, duration, components, save DC, spell level, damage type or die), `retarget`, `fails`, `abort`, `designate` (a choice's creatures are the chosen ones) |
 | Position and areas | `move` (push, pull, into or beside a creature), `moveArea` |
 | Hiding and items | `hide`, `search`, `hideToken`, `drop` (the subject drops chosen items), `enchant` |
 | Rules answers | `cover`, `perception` |
 | Resources and state | `restoreSlots`, `count`, `tally` (a running total for the turn or round), `state`, `update` (one stored field of an actor or token) |
+| Telling the player | `whisper` (text with values filled in, to the GMs and the creature's owners) |
 | Code | `macro`, for what data can't say |
 
 ### The other fields
@@ -140,7 +141,8 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 - **Who** (`who`): uses of this item, any use by its owner, the bearer of the effect, the caster who applied it, or
   anyone within a distance or reach of either.
 - **Conditions** (`if`): expressions over `tags.*`, `event.*`, `use.*`, `targets`, `choices.<id>`, `tallies.<name>`,
-  `taken.<type>` / `takenSinceTurn.<type>` and `entry.origin.*` (the use that applied the effect). Formulas read the same through `@entry.origin.spellLevel`,
+  `taken.<type>` / `takenSinceTurn.<type>` and `entry.origin.*` (the use that applied the effect), with helpers such as
+  `nearby(...)` (optionally not through walls), `canSee(a, b)` and `bearing(a, b)`. Formulas read the same through `@entry.origin.spellLevel`,
   `@entry.origin.dc`.
 - **Tags** (48): named facts about a use, its targets and its results: `use.kind`, `use.spellLevel`, `use.mastery`,
   `target.size`, `target.cover`, `target.bloodied`, `target.charge`, `relation.distance`, `result.hit`,
