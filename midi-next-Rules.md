@@ -119,6 +119,7 @@ itself: editing inside a sentence (inputs in the words of an opened action) and 
 | `limit` | How often it can happen: `{ per: "turn", max: 1 }`. Section 7 |
 | `group`, `groupLimit`, `stacks` | Rules that compete: one use takes at most `groupLimit` (default 1) of a group, unless a rule `stacks`. Section 7 |
 | `priority` | Among the rules at one event, higher runs first (default 0; equal ones in the order found) |
+| `settings` | The settings scope the rule reads: that scope's values stand over the item's own of the same key. [Rule techniques](midi-next-Rule-Techniques#a-setting-that-names-one-of-the-items-parts) |
 | `distance` | For `entersDistance` / `leavesDistance`: the distance watched, `{ within: 10, of: "origin" }` |
 
 `offer`, `choose`, `cost`, `limit` and `group` are parts of the **rule**, not actions: they say how the rule is
@@ -592,7 +593,7 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `bearing(creature, other)` | where `other` is from `creature`: `{ distance, units, heading, point }` (heading in degrees clockwise from north; point the nearest of 8 compass points); as text `"20 ft north-east"` |
 | `held(creature)` | the ids of the items in the creature's hands |
 | `actor.economy` | `used` and `left` (`action`, `bonus`, `reaction`), `movement` |
-| `config.<key>` | the item's settings (`flags.midi-qol.configSpec`) |
+| `config.<key>` | the item's settings (`flags.midi-qol.configSpec`); where a rule names an activity, an effect or a status, `"@config.<key>"` names the one the setting holds |
 | `rolls.<as>` | totals kept by a `roll` or `damage` action's `as` |
 | `targetShare` | the current target's share of an allocate choice |
 

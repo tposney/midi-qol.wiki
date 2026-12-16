@@ -105,6 +105,59 @@ configSpec: [{ key: "cantrips", label: "Cantrips it improves", type: "select", m
   (`{ list: "creatureTypes" }`).
 - `[x].flat()` reads a setting the same whether one value or several were chosen.
 
+## A setting that names one of the item's parts
+
+*The same rules on items whose activities and effects have different ids.*
+
+A setting of type `activity` or `effect` offers the item's own activities or effects; a rule names the chosen one as
+`"@config.<key>"` wherever it would give an id.
+
+```js
+configSpec: [
+  { key: "save", label: "The save", type: "activity", filter: "type === 'save'" },
+  { key: "held", label: "What a failed save gives", type: "effect", filter: "appliedBy.includes(config.save)" }
+]
+```
+```js
+{
+  id: "follow-up",
+  on: "use.target.hit",
+  do: [{ type: "use", activity: "@config.save", to: "target" }]
+}
+```
+
+- `filter` is a condition tried on each part; without one every activity or effect is offered. An activity is `id`,
+  `type`, `name`, `identifier`, `abilities` (its save or check abilities) and `effects` (the ids of the effects it
+  applies); an effect is `id`, `name`, `statuses`, `transfer`, `enchantment` and `appliedBy` (the ids of the activities
+  that apply it).
+- `config` in a filter is the item's settings, so one setting narrows another: above, only the effects the chosen save
+  applies are offered.
+- `"@config.<key>"` is read where a rule names an activity (a `use` action's, or the rule's own `activity`), an effect
+  (`effect` actions' `what` and `dependsOn`, an `enchant` action's `profile`) or a status (`what`); a setting holding
+  several values gives them all to `what`.
+- **A second save only if the first fails**: the first `use` action's `else` (its `then` when the target saves). At one of
+  the use's own events the follow-up runs when the use completes, and its branch after it:
+
+```js
+do: [{ type: "use", activity: "@config.first", to: "target",
+       else: [{ type: "use", activity: "@config.second", to: "target" }] }]
+```
+
+- **The same rules twice on one item**: give each set's settings a `scope` and its rules the same `settings`. A scoped
+  setting is kept at `flags.midi-qol.config.<scope>.<key>`; a rule with `settings: "<scope>"` reads that scope's values
+  as `config.<key>` and `"@config.<key>"`, over the item's own of the same key. Other rules read them as
+  `config.<scope>.<key>`.
+
+```js
+configSpec: [
+  { key: "strike", scope: "first", label: "First strike", type: "activity" },
+  { key: "strike", scope: "second", label: "Second strike", type: "activity" }
+]
+// two rules, the same but for their id and scope
+{ id: "first-strike", settings: "first", on: "use.target.each", do: [{ type: "use", activity: "@config.strike", to: "target" }] }
+{ id: "second-strike", settings: "second", on: "use.target.each", do: [{ type: "use", activity: "@config.strike", to: "target" }] }
+```
+
 ## Ending a concentration spell
 
 *Compelled Duel, Dispel Evil and Good.*

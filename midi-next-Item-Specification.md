@@ -155,7 +155,8 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
   about (`ask: "subject"`). Answers are remembered and offered first. Sources and kinds of choice are a registry
   (`MidiQOL.choices`).
 - **Settings** (`flags.midi-qol.configSpec`): values the owner sets on the item, read by its rules as `config.<key>`;
-  `byCreature` gives a creature's own default.
+  `byCreature` gives a creature's own default. A setting can hold one of the item's activities or effects, which a rule
+  then names as `"@config.<key>"`; settings in a scope are kept apart, for the rules that name the scope.
 - **State**: counters kept on the effect (`flags.midi-qol.entryState`).
 
 ## Sentences
