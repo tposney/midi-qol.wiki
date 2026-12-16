@@ -363,15 +363,18 @@ Outside combat the count runs until the next combat starts.
 
 ## Keeping a reaction
 
-*A check, and on a success the reaction isn't spent.*
+*An activity's check, and on a success the reaction isn't spent.*
 
 ```js
 {
   on: "spendingReaction",
   who: { is: "self" },
-  do: [{ type: "check", activity: "<check activity id>", then: [{ type: "abort" }] }]
+  do: [{ type: "use", activity: "<check activity id>", then: [{ type: "abort" }] }]
 }
 ```
+
+`use` rolls the activity's own check at once, nothing consumed; for a check against a DC of the rule's own, use
+`{ type: "check", ability, dc }`.
 
 ## A bonus to one skill
 
@@ -814,8 +817,8 @@ caster pick the ability's effect (`midiProperties.chooseEffects`).
 
 *Regeneration (Troll, Troll Limb: Sample Items, Features › Monster Features).*
 
-One rule on a passive effect, on two events: damage marks it stopped, the turn start heals by the creature's own heal
-activity unless stopped, then clears the mark.
+One rule on a passive effect, on two events: damage sets its `stopped` count (kept on the effect), the turn start heals
+by the creature's own heal activity unless stopped, then sets the count back to 0.
 
 ```js
 {
@@ -823,24 +826,25 @@ activity unless stopped, then clears the mark.
   on: ["damaged", "turnStart"],
   do: [
     {
-      type: "state",
-      values: { stopped: 1 },
+      type: "counter",
+      name: "stopped",
+      set: 1,
       if: "!!event.damage && ((taken?.acid ?? 0) > 0 || (taken?.fire ?? 0) > 0)"
     },
     {
       type: "use",
       activity: "5cGvjZJIJVicjJ3d",
       to: "self",
-      if: "!event.damage && !entry.counts?.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax"
+      if: "!event.damage && !counts.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax"
     },
     {
       type: "effect",
       mode: "remove",
       what: "dead",
       to: "self",
-      if: "!event.damage && !entry.counts?.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax"
+      if: "!event.damage && !counts.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax"
     },
-    { type: "state", values: { stopped: 0 }, if: "!event.damage" }
+    { type: "counter", name: "stopped", set: 0, if: "!event.damage" }
   ]
 }
 ```
@@ -880,7 +884,7 @@ overlay: { identifier: "flames", rules: "2024", version: "1", itemIds: ["phbftFl
   id: "flames",
   on: "turnEnd",
   who: { is: "near", within: 5, of: "self" },
-  do: [{ type: "save", activity: "dnd5eactivity000", to: "event.creature" }]
+  do: [{ type: "use", activity: "dnd5eactivity000", to: "event.creature" }]
 }
 ```
 

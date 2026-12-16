@@ -12,8 +12,8 @@ quoted, is read the same way.
 1. [A rule's keys](#1-a-rules-keys)
 2. [Keys every action takes](#2-keys-every-action-takes)
 3. [Words used on this page](#3-words-used-on-this-page)
-4. [midi's actions (39)](#4-midis-actions-39)
-5. [Midi QOL World's object actions (8)](#5-midi-qol-worlds-object-actions-8)
+4. [midi's actions (38)](#4-midis-actions-38)
+5. [Midi QOL World's object actions (7)](#5-midi-qol-worlds-object-actions-7)
 6. [Actions from other modules](#6-actions-from-other-modules)
 
 ## 1. A rule's keys
@@ -91,7 +91,7 @@ An action is `{ type, ...its parameters }`. Every action may also have:
 
 | Key | Meaning |
 |---|---|
-| `type` | The registered action ([section 4](#4-midis-actions-39)). An action of a type that isn't registered is skipped with a console warning |
+| `type` | The registered action ([section 4](#4-midis-actions-38)). An action of a type that isn't registered is skipped with a console warning |
 | `if` | A condition: the action (and its `then` / `else`) runs only when it holds |
 | `on` | On a rule with several events: the action runs only at this one |
 | `then`, `else` | Lists of actions run on the action's result, for the actions that have one (below) |
@@ -110,7 +110,8 @@ neither. These actions report one:
 | Action | `then` runs when | `else` runs when |
 |---|---|---|
 | `ask` | the player answered | the choice was closed, or there is no use to ask in |
-| `check`, `save` | the roll succeeded (every creature, with `to`; every subject saved, with `activity`) | it failed (any of them) |
+| `check`, `save` | the roll succeeded (every creature, with `to`) | it failed (any of them) |
+| `counter` | the count was added to or set | nothing was counted (no name, adding 0, or nowhere to keep it) |
 | `drop` | some item was dropped | nothing was dropped |
 | `grantAttacks` | the attacks were granted | the count came to 0, or there is no creature |
 | `hide` | the creature is now hidden | its check failed, or it couldn't hide |
@@ -120,15 +121,14 @@ neither. These actions report one:
 | `reactionOffers` | the prompt's offers changed | they didn't |
 | `retarget` | the attack was redirected | never |
 | `search` | the search found something | it found nothing |
-| `tally` | something was added | nothing was added |
-| `use` | every subject saved (at a use event, once the triggered use has completed: see [`use`](#use)) | any subject failed its save |
-| `whisper` | the message was sent | the text came out blank |
+| `tell` | the message was sent | there was nothing to say (the text came out blank and there is no page) |
+| `use` | every subject saved, or an attack with no save hit (at a use event, once the triggered use has completed: see [`use`](#use)) | any subject failed its save, or the attack missed |
 | `examine` (Midi QOL World) | the total met the lowest DC | it didn't |
 
 A save or check with no DC or ability to roll, a `use` where no subject made a save, and an `examine` with no
 results report nothing.
 
-The editor offers `then` and `else` on `save`, `check`, `use`, `tally`, `ask`, `grantAttacks`, `move`,
+The editor offers `then` and `else` on `save`, `check`, `use`, `counter`, `ask`, `grantAttacks`, `move`,
 `opportunityAttack` and `retarget`. On the other actions above they still run, but the editor shows them as JSON.
 
 ## 3. Words used on this page
@@ -154,7 +154,7 @@ The editor offers `then` and `else` on `save`, `check`, `use`, `tally`, `ask`, `
 - **The subjects**: whom an action acts on when it has no `to`: the event's target; else, in a use, the use's hit
   targets (an attack) or its targets; else the holder.
 
-## 4. midi's actions (39)
+## 4. midi's actions (38)
 
 Alphabetical by type. Each lists its label in the editor, its parameters (beside `type`, `if`, `on`, `then` and
 `else`), where it can act, and what it does elsewhere. In the tables, **Default** is what applies when the key is left
@@ -276,17 +276,15 @@ At any other event it changes nothing and warns in the console.
 
 ### `check`
 
-**Check.** An ability or skill check against a DC, or an activity's check.
+**Check.** An ability or skill check against a DC. An activity's own check is the [`use`](#use) action.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `ability` | an ability, or a list | editor: `"str"` | The ability checked (the first) |
 | `skill` | a skill, or a list | | A skill check: the creature's best of those listed |
 | `dc` | number or formula | editor: 10 | The DC (`"@entry.origin.dc"`) |
-| `activity`, `item` | an activity of the rule's item (id or identifier); `item`: another item's identifier | | Use that activity instead, nothing consumed |
 | `to` | whom ([section 3](#3-words-used-on-this-page)) | | Who rolls, at a use event |
 | `by` | `source`, `self` (older: `attacker`, `bearer`) | | Someone else rolls, through its owner: Sanctuary's attacker |
-| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | With `activity`: the subjects' rolls of that use get it |
 | `label` | text | the document's name | Its name on the roll's note |
 | `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | As [`save`](#save)'s over-time fields |
 
@@ -317,6 +315,43 @@ reaches the count, applies `replacement` and then ends the effect or makes it pe
 ```js
 { id: "petrify", on: "turnEnd", do: [{ type: "save", applying: true,
   then: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], else: [{ type: "count", counts: "fails", max: 3, mode: "permanent", replacement: "petrified" }] }] }
+```
+
+### `counter`
+
+**Count (add to or set a count).** A count kept by name, read as `counts.<name>` in conditions and `@counts.<name>` in
+formulas.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | *needed* (editor: `"total"`) | The count's name |
+| `add` | number or formula | 1 (editor: `"1"`) | Added to the count; a negative amount takes away |
+| `set` | number or formula | | The count becomes this. When given, `add` isn't read |
+| `where` | `effect`, `area`, `creature` | `effect` on an effect's rule, else `creature` | Where the count is kept |
+| `per` | `turn`, `round` | `turn` | With `where: "creature"`: the count lasts for the turn, or the round, it was changed in |
+
+**Where:**
+- `effect`: on the effect holding the rule, for this rule (also read as `entry.counts.<name>`). On an item or
+  activity, nothing.
+- `area`: on the event's area at an area event, else on the areas the effect's applying activity placed (a charging
+  spell's bead). The area's rules also read it as `event.area.counts.<name>`, and a use the area makes with `to: "area"`
+  as `@trigger.area.counts.<name>`.
+- `creature`: on the rule's creature, for this turn (or with `per: "round"` this round); it reads 0 once that turn or
+  round has passed.
+
+`counts` holds the creature's counts, the event's area's and the rule's effect's together; a name kept in more than
+one reads the effect's, then the area's. The rule's later actions and conditions see the new value.
+
+**Branches:** `then` when the count was added to or set, `else` when nothing was counted (no name, adding 0, or nowhere
+to keep it).
+
+```js
+{ id: "destroyed", on: "hit", do: [{ type: "counter", name: "destroyed" }, { type: "end", if: "counts.destroyed >= 3" }] }
+```
+
+```js
+{ id: "taken", on: "damaged", do: [{ type: "counter", name: "taken", add: "@taken.total", where: "creature",
+  then: [{ type: "tell", text: "{{counts.taken}} this turn" }] }] }
 ```
 
 ### `cover`
@@ -569,21 +604,6 @@ at `use.end`. The check must have succeeded against the activity's DC.
 { id: "hide", on: "use.end", do: [{ type: "hide" }] }
 ```
 
-### `hideToken`
-
-**Hide or show a token (from players).** Sets the tokens' GM-hidden state.
-
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `to` | whom | the subjects | Whose tokens |
-| `hidden` | true / false | true | `false` shows them |
-
-**Where:** anywhere.
-
-```js
-{ id: "rise", on: "dies", do: [{ type: "hideToken", to: "self", hidden: true }] }
-```
-
 ### `macro`
 
 **Run a macro.**
@@ -775,32 +795,35 @@ with an area. Elsewhere it warns and does nothing.
 
 ### `save`
 
-**Save.** A saving throw against a DC, the save that applied the rule's effect, or an activity's save.
+**Save.** A saving throw against a DC, or the save that applied the rule's effect. An activity's own save is the
+[`use`](#use) action.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `ability` | an ability, or a list | editor: `"dex"` | The ability saved with (the first) |
 | `dc` | number or formula | editor: 10 | The DC (`"@entry.origin.dc"`) |
 | `applying` | true / false | | On an effect's rule: the ability and DC of the save that applied the effect, in place of `ability` and `dc` (the over-time path, and the `action` event) |
-| `activity`, `item` | an activity of the rule's item; `item`: another item's identifier | | Use that activity instead, nothing consumed |
 | `to` | whom | | Who rolls, at a use event |
 | `by` | `source`, `self` (older: `attacker`, `bearer`) | | Someone else rolls, through its owner |
-| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | With `activity`: the subjects' rolls of that use get it |
 | `damage`, `damageType`, `onSave` | formula; damage type; `half`, `none`, `full` | `onSave: none` | Over-time path: damage taken on a failure, and on a success |
 | `label` | text | the document's name | Its name on the roll's note or card |
 | `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | Over-time path: the card's text and roll mode, a kill animation, a macro run each time, a magical effect's save (default: when the applying item is a spell), damage before the save, rolled though incapacitated, damage once per stack |
 
 **Where:** the first path that fits is taken:
-1. `activity` given: that activity is used ([`use`](#use)'s path for events that aren't a use's; at a use event, at
-   once).
-2. `by` given (with `ability` / `skill` and `dc`): that creature rolls.
-3. At a use event, with `to` and without `applying`: those creatures roll.
-4. At the `action` event, or on a scene object: the creature taking the action (or using the object) rolls; it needs
+1. `by` given (with `ability` / `skill` and `dc`): that creature rolls.
+2. At a use event, with `to` and without `applying`: those creatures roll.
+3. At the `action` event, or on a scene object: the creature taking the action (or using the object) rolls; it needs
    `ability` and `dc`, or on an effect `applying`.
-5. Otherwise, on an effect: the over-time path, a use made on the bearer with its card (at a turn event, the usual
+4. Otherwise, on an effect: the over-time path, a use made on the bearer with its card (at a turn event, the usual
    save each turn). On an item or activity this does nothing.
 
-**Branches:** `then` on a success, `else` on a failure (any creature's, with `to`; any subject's, with `activity`).
+An activity's own save (its DC, damage and effects) is rolled with [`use`](#use): at a use event `{ type: "use",
+activity: "<id>", to: "hitTargets", consume: false, configure: false }`, a triggered use run when the use completes
+(`to: "target"` only at an event about one target, such as `use.target.each`);
+elsewhere `{ type: "use", activity: "<id>" }`, used at once with nothing consumed. Its `then` / `else` follow the
+subjects' saves.
+
+**Branches:** `then` on a success, `else` on a failure (any creature's, with `to`).
 
 ```js
 { id: "close-wound", on: "turnEnd", do: [{ type: "save", ability: ["con"], dc: "15", then: [{ type: "end" }] }] }
@@ -821,21 +844,21 @@ activity's (Perception by default).
 { id: "search", on: "use.end", do: [{ type: "search" }] }
 ```
 
-### `state`
+### `show`
 
-**State.** Counts kept for the rule: a number sets a count, `"+1"` / `"-1"` adds.
+**Hide or show a token (from players).** Sets the tokens' GM-hidden state.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `values` | `{ name: number or "+n" / "-n" }` | | The counts changed |
-| `where` | `area` | | Keep them on the area instead (read as `event.area.counts`) |
+| `to` | whom | the subjects | Whose tokens |
+| `hidden` | true / false / `toggle` | true | `false` shows them; `toggle`: each token the other of the two |
 
-**Where:** on an effect, kept on the effect for this rule (`entry.counts.<name>`; the rule's later actions see the new
-values). With `where: "area"`: on the event's area at an area event, else the areas the effect's applying activity
-placed. On an item or activity without `where: "area"`, nothing.
+**Where:** anywhere. The editor offers `toggle` only with Midi QOL World; without it, `toggle` is typed in the rule's
+JSON. With Midi QOL World, an object's rule can also hide or show the scene's documents:
+[`show` (scene documents)](#show-scene-documents).
 
 ```js
-{ id: "destroyed", on: "hit", do: [{ type: "state", values: { destroyed: "+1" } }, { type: "end", if: "entry.counts.destroyed >= 3" }] }
+{ id: "rise", on: "originTurnStart", do: [{ type: "use", activity: "<zombie summon id>", place: "target" }, { type: "show" }, { type: "end" }] }
 ```
 
 ### `table`
@@ -860,22 +883,30 @@ The result of inline rows is a note on the use's card (whispered as the reveal s
   { range: [3, 4], label: "A burst of fire", do: [{ type: "damage", formula: "2d6", damageType: "fire", to: "self" }] }] }] }
 ```
 
-### `tally`
+### `tell`
 
-**Add to a running total.** Adds to a total kept on the holder for this turn or round.
+**Tell (a chat message).** A chat message to the GMs and the owners of `to`'s creatures, to the GMs only, or to
+everyone.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `name` | text | *needed* (editor: `"total"`) | Read as `tallies.<name>` |
-| `add` | number or formula | 1 | What is added |
-| `per` | `turn`, `round` | `turn` | When the total starts again |
+| `text` | text | (editor: `""`) | The message. `{{value}}` is where `value` goes (else after the text); any other `{{ expression }}` is worked out in place. A list gives one item per line |
+| `value` | condition (an expression) | | A value to show |
+| `page` | a journal page's uuid | | A page shown after the text (its name as a heading, then its content) |
+| `to` | whom, `gm`, `all` | `self` (on an object: the creature using it) | Whose owners see it, with the GMs. `gm`: only the GMs; `all`: everyone |
+| `label` | text | the rule's label | A heading |
 
-**Where:** anywhere the rule has a creature.
+**Where:** anywhere. An object's rule (Midi QOL World) speaks as the object; any other speaks as the first of `to`'s
+creatures, else the rule's creature.
 
-**Branches:** `then` when something was added (later actions see the new total), `else` when not (no name, or 0).
+**Branches:** `then` when sent, `else` when there is nothing to say (the text came out blank and there is no page).
 
 ```js
-{ id: "taken", on: "damaged", do: [{ type: "tally", name: "taken", add: "@taken.total", then: [{ type: "whisper", text: "{{tallies.taken}} this turn" }] }] }
+{ id: "sense", on: "use.end", do: [{ type: "tell", text: "You sense: {{value}}", value: "nearby({ within: 30 }).length" }] }
+```
+
+```js
+{ id: "read", on: "object.used", label: "Read", do: [{ type: "tell", text: "Turn back.", page: "<journal page uuid>", to: "self" }] }
 ```
 
 ### `transfer`
@@ -916,7 +947,8 @@ token's `x`, `y` and `rotation` (use `move`).
 
 ### `use`
 
-**Use an activity.** Uses an activity, with its own card, rolls and effects.
+**Use an activity.** Uses an activity, with its own card, rolls and effects. This is also how a rule rolls an
+activity's own save or check.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -941,37 +973,21 @@ token's `x`, `y` and `rotation` (use `move`).
   area's centre. Here `this` is the rule's own activity (an activity's rule) or the activity whose use applied the effect (an effect's rule); an item's rule names the activity.
 - **`overtime`** (no `activity`): on an effect at `turnStart` / `turnEnd`, that ActivityOverTime change.
 
-**Branches:** `then` when every subject saved, `else` when any failed. At a use event the branch is taken once the
-triggered use has completed.
+**Branches:** for an activity with a save, `then` when every subject saved, `else` when any failed; for an attack
+with no save, `then` on a hit, `else` on a miss; a use with neither takes no branch. At a use event the branch is
+taken once the triggered use has completed.
 
 ```js
 { id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] }
 ```
 
-### `whisper`
+## 5. Midi QOL World's object actions (7)
 
-**Whisper.** A chat message whispered to the GMs and to the owners of `to`'s creatures.
-
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `text` | text | (editor: `""`) | The message. `{{value}}` is where `value` goes (else after the text); any other `{{ expression }}` is worked out in place. A list gives one item per line |
-| `value` | condition (an expression) | | A value to show |
-| `to` | whom | `self` | Whose owners see it |
-| `label` | text | the rule's label | A heading |
-
-**Where:** anywhere.
-
-**Branches:** `then` when sent, `else` when the text came out blank.
-
-```js
-{ id: "sense", on: "use.end", do: [{ type: "whisper", text: "You sense: {{value}}", value: "nearby({ within: 30 }).length" }] }
-```
-
-## 5. Midi QOL World's object actions (8)
-
-These need **Midi QOL World**: it registers them for scene objects (doors, walls, tiles, regions...). Apart from
-`sound`, they act only in a rule stored on an object, and the change is made by the GM, only if the action is one the
-object's rules store. Their labels are in English only. None but `examine` reports a result.
+These need **Midi QOL World**: it registers six actions for scene objects (doors, walls, tiles, regions...) and extends
+midi's [`show`](#show) to the scene's documents. Apart from `sound` (and `show` of a creature's token, which is midi's),
+they act only in a rule stored on an object, and the change is made by the GM, only if the action is one the object's
+rules store. Their labels are in English only. None but `examine` reports a result. To say something from an object,
+use midi's [`tell`](#tell): an object's rule speaks as the object.
 
 ### `door`
 
@@ -1018,28 +1034,18 @@ A change raises the object's `object.state` event.
 { id: "toggle", on: "object.used", label: "Pull the lever", do: [{ type: "objectState", step: "next" }] }
 ```
 
-### `reveal`
+### `show` (scene documents)
 
-**Reveal.** Text and/or a journal page's content in chat, spoken by the object.
-
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `text` | text | | The text |
-| `page` | a journal page's uuid | | A page shown after the text |
-| `to` | `self` (the user and the GMs), `gm`, `all` | `self` | Who sees it |
-
-```js
-{ id: "read", on: "object.used", label: "Read", do: [{ type: "reveal", text: "Turn back.", to: "self" }] }
-```
-
-### `show`
-
-**Show or hide.** Hides or shows placeables on the object's scene.
+**Show or hide.** midi's [`show`](#show), extended: with `documents`, or with `hidden: "follow"`, it hides or shows
+documents on the object's scene, through the GM; otherwise it is midi's (a creature's token).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `documents` | list of uuids | | What is hidden or shown |
-| `hidden` | `true`, `false`, `toggle`, `follow` | `true` (editor: `true`) | `follow`: shown while the object's state is on or open |
+| `documents` | list of uuids (the object's scene) | (editor: `[]`) | What is hidden or shown |
+| `hidden` | `true`, `false`, `toggle`, `follow` | `true` (editor: `true`) | `toggle`: each the other of the two; `follow`: shown while the object's state is on or open |
+| `to` | whom | the subjects | Without `documents`: whose token (midi's `show`) |
+
+The scene's documents are hidden or shown only by a rule stored on an object.
 
 ```js
 { id: "reveal-passage", on: "object.state", do: [{ type: "show", documents: ["<tile uuid>"], hidden: "follow" }] }
@@ -1092,5 +1098,11 @@ out plays it to everyone.
 
 A module registers its own actions with `MidiQOL.entries.registerAction(type, handler, { model, label, ... })`; they
 appear in the editor beside midi's, with the fields their model gives. Its handler's result picks `then` or `else` as
-midi's do. `MidiQOL.entries.actions()` lists every registered action in a running world. See
-[Extending midi](midi-next-Extending).
+midi's do.
+
+Registered for a type that already exists, a handler takes that action's place: it is given the previous handler as
+`run.base`, to hand on what it doesn't do itself (Midi QOL World's `show` acts on the scene's documents and passes a
+creature's token to midi's), and its model, label and words replace the previous ones. Without a `priority` it keeps
+the previous one's. The function `registerAction` returns puts the previous handler back.
+
+`MidiQOL.entries.actions()` lists every registered action in a running world. See [Extending midi](midi-next-Extending).

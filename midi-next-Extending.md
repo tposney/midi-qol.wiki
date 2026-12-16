@@ -160,6 +160,16 @@ MidiQOL.entries.registerAction("summonWolves", async ({ action, found, context, 
 The action's words in the sentence view come from a `sentence` function or sentence templates in your lang file
 (`templates`, `variants`). Midi QOL World's object actions (`src/interactions/behaviour.ts`) are a complete example.
 
+Registering a type that already exists replaces that action: the new handler is given the previous one as `run.base`,
+to hand on what it doesn't do itself, and its model, label and words replace the previous ones; without a `priority` it
+keeps the previous one's. The function `registerAction` returns puts the previous handler back. Midi QOL World's `show`
+works this way: the object's scene documents through the GM, anything else to midi's `show`. To add fields to an action
+without replacing it, use `extendAction`.
+
+```js
+MidiQOL.entries.registerAction("show", run => run.action.documents?.length ? showSceneDocuments(run) : run.base?.(run), { label: "Show or hide", model: ShowModel });
+```
+
 A new event, offered in the trigger picker and raised by your code:
 
 ```js

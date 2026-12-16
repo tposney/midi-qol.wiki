@@ -439,15 +439,15 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
   do: [
     {
       type: "table",
-      formula: "(3 - @entry.counts.destroyed)d6kh",
+      formula: "(3 - @counts.destroyed)d6kh",
       rows: [
         {
           range: [3, 6],
           label: "A duplicate is hit and destroyed",
           do: [
             { type: "retarget", to: "none" },
-            { type: "state", values: { destroyed: "+1" } },
-            { type: "end", if: "(entry.counts.destroyed ?? 0) >= 3" }
+            { type: "counter", name: "destroyed" },
+            { type: "end", if: "(counts.destroyed ?? 0) >= 3" }
           ]
         }
       ]
@@ -456,7 +456,8 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
 }
 ```
 
-`state` keeps counts on the effect (`entry.counts`), per rule; `table` rolls and runs the matching row's actions.
+`counter` adds 1 to a count kept on the effect for this rule, read as `counts.destroyed`; `table` rolls and runs the
+matching row's actions.
 
 ### While held, one at a time (Shillelagh, sample item)
 
@@ -529,8 +530,9 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`ask`](midi-next-Action-Reference#ask) | Ask the player at that point in the actions; the answer is `choices.<id>` |
 | [`bonus`](midi-next-Action-Reference#bonus) | Add to, reroll, replace, give advantage to, or decide a roll as it is made; at roll events, a row in the roll bonus prompt |
 | [`change`](midi-next-Action-Reference#change) | Change the use: activation, range, duration, components, school, spell level, save DC, damage type, damage die |
-| [`check`](midi-next-Action-Reference#check) | An ability or skill check against a DC, or an activity's; `then` / `else` on the result |
+| [`check`](midi-next-Action-Reference#check) | An ability or skill check against a DC; `then` / `else` on the result (an activity's own check: `use`) |
 | [`count`](midi-next-Action-Reference#count) | OverTime's save and fail counts: end the effect, or make it permanent, after so many |
+| [`counter`](midi-next-Action-Reference#counter) | Add to or set a count kept on the rule's effect, the use's area, or the creature for a turn or round (`counts.<name>`) |
 | [`cover`](midi-next-Action-Reference#cover) | The target's cover from this use (`level`), or the cover the use ignores (Sacred Flame) |
 | [`damage`](midi-next-Action-Reference#damage) | Damage: added to the use's damage, an effect's damage each turn, or dealt at once. `as` keeps the total as `@rolls.<as>` |
 | [`damageChange`](midi-next-Action-Reference#damagechange) | Change damage about to be taken (extra, flat, percent, multiplier, a floor; by type) |
@@ -543,7 +545,6 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`grantAttacks`](midi-next-Action-Reference#grantattacks) | Grant extra attacks this turn |
 | [`heal`](midi-next-Action-Reference#heal) | Healing: added to the use's, or healed at once |
 | [`hide`](midi-next-Action-Reference#hide) | The user takes the Hiding condition with its check's total as the DC to find it |
-| [`hideToken`](midi-next-Action-Reference#hidetoken) | Hide or show tokens from players |
 | [`macro`](midi-next-Action-Reference#macro) | Run a macro when nothing else says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
 | [`modifier`](midi-next-Action-Reference#modifier) | Advantage, disadvantage, auto-success, minimums, criticals on rolls, before they are made |
 | [`move`](midi-next-Action-Reference#move) | Push, pull, slide; place inside, beside or outside |
@@ -554,18 +555,17 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`restoreSlots`](midi-next-Action-Reference#restoreslots) | Regain spell slots (Arcane Recovery) |
 | [`retarget`](midi-next-Action-Reference#retarget) | Redirect an attack (Sanctuary) |
 | [`roll`](midi-next-Action-Reference#roll) | Roll a value and keep it as `rolls.<as>` |
-| [`save`](midi-next-Action-Reference#save) | A save against a DC, the save that applied the effect, or an activity's; `then` / `else` on the result |
+| [`save`](midi-next-Action-Reference#save) | A save against a DC, or the save that applied the effect; `then` / `else` on the result (an activity's own save: `use`) |
 | [`search`](midi-next-Action-Reference#search) | The user's check searches; what it finds is revealed |
-| [`state`](midi-next-Action-Reference#state) | Keep counts on the effect or the area (`entry.counts`) |
+| [`show`](midi-next-Action-Reference#show) | Hide or show tokens from players (with Midi QOL World, an object's scene documents too) |
 | [`table`](midi-next-Action-Reference#table) | Draw from a table; the row's actions run |
-| [`tally`](midi-next-Action-Reference#tally) | A running total on the creature for the turn or round (`tallies.<name>`) |
+| [`tell`](midi-next-Action-Reference#tell) | A chat message to the owners of `to`'s creatures and the GMs, the GMs only, or everyone, with expressions filled in and an optional journal page (Detect Evil and Good) |
 | [`transfer`](midi-next-Action-Reference#transfer) | Pass damage about to be taken to someone else or a pool (Warding Bond, Arcane Ward) |
 | [`update`](midi-next-Action-Reference#update) | Set one stored field of an actor or its token (Spare the Dying's death saves) |
-| [`use`](midi-next-Action-Reference#use) | Use an activity: its own card, rolls and effects; at an area's event, on the creature in it; `place: "area"` for a trap's burst |
-| [`whisper`](midi-next-Action-Reference#whisper) | A chat message to the GMs and the owners of `to`'s creatures, with expressions filled in (Detect Evil and Good) |
+| [`use`](midi-next-Action-Reference#use) | Use an activity: its own card, rolls and effects (an activity's own save or check); at an area's event, on the creature in it; `place: "area"` for a trap's burst |
 
-With **Midi QOL World**, a scene object's rules also have `door`, `examine`, `objectState`, `reveal`, `show`, `sound`,
-`texture` and `trap`: [Midi QOL World's object actions](midi-next-Action-Reference#5-midi-qol-worlds-object-actions-8).
+With **Midi QOL World**, a scene object's rules also have `door`, `examine`, `objectState`, `sound`, `texture` and
+`trap`, and `show` hides or shows the scene's documents: [Midi QOL World's object actions](midi-next-Action-Reference#5-midi-qol-worlds-object-actions-7).
 
 Modules add their own actions (`MidiQOL.entries.registerAction`); they appear in the editor beside midi's.
 
@@ -584,7 +584,8 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `tags.use`, `tags.target` | facts about the use and the target: `kind`, `attack`, `school`, `spellSlot`, `area`, `sizeRank`... |
 | `taken.<type>`, `taken.total` | damage taken in this event |
 | `takenSinceTurn.<type>`, `.total` | damage taken since the creature's last turn started |
-| `entry.counts`, `entry.origin` | this rule's `state` counts; the use that applied its effect (`dc`, `spellLevel`) |
+| `counts.<name>` | the `counter` action's counts: the creature's for this turn or round, the event's area's and this rule's on its effect |
+| `entry.counts`, `entry.origin` | this rule's own counts on its effect; the use that applied its effect (`dc`, `spellLevel`) |
 | `choices.<id>` | answers to `choose` / `ask` |
 | `isA(creature, type)` | creature type checks |
 | `hasEffect(creature, ref)` | the creature has an effect from an item (by identifier) or a copy of an item effect (by id): [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names) |
@@ -599,7 +600,7 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 
 `actor` is the actor's roll data, not the Actor: helpers that take a creature want `self`, `target` or `source`.
 
-Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@choices.element`.
+Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@choices.element`, `@counts.destroyed`.
 
 ## 7. Offers, costs, limits and choices
 

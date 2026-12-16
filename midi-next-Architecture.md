@@ -473,7 +473,7 @@ World), and on actors when an effect gives them (`flags.midi-qol.entries`).
 - **57 events**: a use's points (hit, missed, damaged, saved, casts, attacks), what happens to a creature (droppedToZero,
   bloodied, dies), time (turn start and end), movement and areas; and any point or fact by name (`point:<id>`,
   `fact:<id>`).
-- **37 actions**, each a contribution to a service or a step change: `modifier` answers `rollModifiers`, `damage` is
+- **38 actions**, each a contribution to a service or a step change: `modifier` answers `rollModifiers`, `damage` is
   a `damageContributions` contribution, `bonus` is offered through `rollBonuses`. Nothing a rule does bypasses the
   services, so its result is attributed and explained as a module's would be. Modules add events, actions and fields
   (`MidiQOL.entries.registerEvent`, `registerAction`, `extendAction`).
