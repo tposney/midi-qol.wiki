@@ -1,0 +1,1096 @@
+# midi-next: action reference
+
+Every key a rule can have, and every action midi registers, with its parameters and where it can act. The
+[Rules](midi-next-Rules) page explains what rules are for, with worked examples; this page is the reference to look
+things up in.
+
+The examples are **rule text**, as on the Rules page: plain keys unquoted, text in quotes. Strict JSON, with every key
+quoted, is read the same way.
+
+## Contents
+
+1. [A rule's keys](#1-a-rules-keys)
+2. [Keys every action takes](#2-keys-every-action-takes)
+3. [Words used on this page](#3-words-used-on-this-page)
+4. [midi's actions (39)](#4-midis-actions-39)
+5. [Midi QOL World's object actions (8)](#5-midi-qol-worlds-object-actions-8)
+6. [Actions from other modules](#6-actions-from-other-modules)
+
+## 1. A rule's keys
+
+A rule is one object. A stored rule without a text `id` or a `do` list is not read as a rule.
+
+```js
+{ id: "hex-damage", on: "hit", who: { is: "self" }, if: "source.actor?.uuid === origin.actor?.uuid", label: "Hex",
+  do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }] }
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `id` | text, required | Unique among the rules of its document. A rule's counts and limits are stored under it, so a new id should have no dots |
+| `on` | text, or a list of texts, required | The event, or events, the rule answers ([Rules: events](midi-next-Rules#4-events)). With several, an action can be kept to one of them by its own `on` |
+| `do` | list of actions, required | What the rule does, in order ([section 2](#2-keys-every-action-takes) and on) |
+| `who` | a who record, or a list of them | Whose event the rule hears ([below](#who)). Left out: its home's default. A list only on an `action` rule: who may take it |
+| `if` | condition | The rule runs only when this holds ([Rules: conditions](midi-next-Rules#6-conditions)). Left out: always |
+| `label` | text | What cards, prompts and the editor call the rule (an `action` rule's button, an offer's row) |
+| `description` | text (or a lang key) | One line saying what it does, in the prompt that offers it (an object's use hint in Midi QOL World) |
+| `offer` | `always` (default), `ask`, `reaction`, `toggle`, `casting` | How the rule is taken: by itself, asked, in the reaction prompt (spending the reaction), as a sheet toggle, or ticked in dnd5e's casting dialog ([Rules: offers](midi-next-Rules#7-offers-costs-limits-and-choices)) |
+| `choose` | a choice record | A choice the player makes as the rule is taken; the answer is `choices.<id>` ([below](#choose)) |
+| `activity` | an activity of the rule's item (id) | What taking the rule spends: that activity's uses, resources, action type and spell slot |
+| `cost` | `{ amount, from, label }` | Uses taken from other items of the owner: `amount` (a number or formula), `from` (item identifiers, tried in order), `label` (what the uses are called; else the first item's name) |
+| `limit` | `{ per, max }` | How often it can happen: `per` is `turn`, `round`, `combat`, `use`, `effect`, `day` (a day of game time) or `total`; `max` defaults to 1. Per turn and per round count only in a running combat. Counted on the rule's creature (an object's rules: on the object) |
+| `group` | text | A name shared by rules that compete: one use takes at most `groupLimit` of them |
+| `groupLimit` | number or condition | How many of the group one use may take (default 1); the largest among the rules on offer counts |
+| `stacks` | true / false | `true`: the rule doesn't count against its group |
+| `priority` | whole number | Among the rules at one event, higher runs first (default 0; equal ones in the order found) |
+| `settings` | text | The settings scope the rule reads: that scope's values stand over the item's own of the same key. The editor doesn't offer it in its list of keys to add; a stored one is shown as its JSON |
+| `distance` | `{ within, of }` | For `entersDistance` / `leavesDistance`: the distance watched, `within` in feet (or a formula), `of` `"origin"` (the effect's origin) or a creature's uuid |
+
+The editor shows `on`, `if` and `do` on every rule, and the rest once they have a value. On a scene object's rules
+(Midi QOL World) it doesn't offer `who`: an object's rules are about the creature using the object.
+
+### who
+
+| Key | Values | Meaning |
+|---|---|---|
+| `is` | `this` | Uses of this item or activity. The default on an activity and on an item at a use's events (`use.*`) |
+| | `self` | The creature that has the rule: an item's owner (every use it makes, and what happens to it), an effect's bearer. The default on an effect and an actor, and on an item at events that aren't a use's. `owner` and `bearer` are older names read as `self` |
+| | `origin` | An effect's rule: the events of the creature whose use applied the effect (its uses, its rolls), among the combat's creatures, or with no combat the viewed scene's. For that creature's turns, the effect's `originTurnStart` / `originTurnEnd` events |
+| | `near` | A creature within `within` of `of`: the rule hears events about that creature |
+| `within` | number (feet), formula, or `"reach"` | For `near`: how far. `"reach"` is the holder's melee reach (on an `action` rule, the taker's) |
+| `of` | `self` (default), `origin` | For `near`: measured from the rule's creature, or from the creature whose use applied its effect |
+| `filter` | condition | For `near`: only creatures for which it holds (the creature is `event.creature`) |
+
+```js
+{ id: "guardian", on: "use.hit", who: { is: "near", within: 5, of: "self", filter: "event.creature?.uuid !== self.actor?.uuid" },
+  do: [{ type: "opportunityAttack" }] }
+```
+
+### choose
+
+The same fields make up the `ask` action's choice.
+
+| Key | Meaning |
+|---|---|
+| `kind` | A ready-made choice: `option`, `damageType`, `ability`, `skill`, `creatureType`, `conditions`, `targets`, `creatures`, `allies`, `enemies`, `items`, `number`, `allocate` (modules add more) |
+| `label` | The question |
+| `source`, `table` | Where the options come from, when no kind says: `list` (the `options`), `config` (a `CONFIG.DND5E` table named by `table`), `statuses`, `targets`, `creatures`, `partTypes`, `effects`, `items` |
+| `options` | The options for `list`: plain texts, or `value: label` pairs |
+| `multi` | Ticked boxes: the answer is a list |
+| `filter`, `selected` | Conditions on each option: which are offered, which start ticked (and are taken when nobody answers) |
+| `ask` | `"subject"`: the creature the choice is about answers, through its owner |
+| `from` | For `conditions`: the statuses that may be chosen |
+| `min`, `max` | How many may be picked, or the range of a `number` (`max` may be a formula) |
+| `total`, `each`, `upTo` | For `allocate`: the total (a formula), each target's starting share (a formula, `@target` the target), and whether the shares may add up to less |
+| `keep` | `{ per: "turn" \| "round" }`: the answer and its payment last to the end of the turn or round (a rule's `choose` only) |
+| `if` | Ask only when this condition holds (a rule's `choose` only) |
+
+## 2. Keys every action takes
+
+An action is `{ type, ...its parameters }`. Every action may also have:
+
+| Key | Meaning |
+|---|---|
+| `type` | The registered action ([section 4](#4-midis-actions-39)). An action of a type that isn't registered is skipped with a console warning |
+| `if` | A condition: the action (and its `then` / `else`) runs only when it holds |
+| `on` | On a rule with several events: the action runs only at this one |
+| `then`, `else` | Lists of actions run on the action's result, for the actions that have one (below) |
+
+`label` is a parameter of many actions (each section lists it where it is one): what the action's card, prompt or note
+calls it. Left out, the name of the document holding the rule is used.
+
+At one of a use's events about all its targets (not one target), an action with an `if` and `to: "target"` (or
+`for: "target"`) runs once for each target its condition holds for, with that target as `target`.
+
+### then and else
+
+An action's handler reports a result; `then` runs on a success and `else` on a failure. An action with no result runs
+neither. These actions report one:
+
+| Action | `then` runs when | `else` runs when |
+|---|---|---|
+| `ask` | the player answered | the choice was closed, or there is no use to ask in |
+| `check`, `save` | the roll succeeded (every creature, with `to`; every subject saved, with `activity`) | it failed (any of them) |
+| `drop` | some item was dropped | nothing was dropped |
+| `grantAttacks` | the attacks were granted | the count came to 0, or there is no creature |
+| `hide` | the creature is now hidden | its check failed, or it couldn't hide |
+| `macro` | the macro ran and didn't return `false` | it returned `false` or `{ haltEffectsApplication: true }`, wasn't found, or may not run |
+| `move` | someone was moved | nobody was moved |
+| `opportunityAttack` | the attack (or another opportunity reaction) was taken | it wasn't |
+| `reactionOffers` | the prompt's offers changed | they didn't |
+| `retarget` | the attack was redirected | never |
+| `search` | the search found something | it found nothing |
+| `tally` | something was added | nothing was added |
+| `use` | every subject saved (at a use event, once the triggered use has completed: see [`use`](#use)) | any subject failed its save |
+| `whisper` | the message was sent | the text came out blank |
+| `examine` (Midi QOL World) | the total met the lowest DC | it didn't |
+
+A save or check with no DC or ability to roll, a `use` where no subject made a save, and an `examine` with no
+results report nothing.
+
+The editor offers `then` and `else` on `save`, `check`, `use`, `tally`, `ask`, `grantAttacks`, `move`,
+`opportunityAttack` and `retarget`. On the other actions above they still run, but the editor shows them as JSON.
+
+## 3. Words used on this page
+
+- **Home**: where the rule is stored: an activity, an item, an effect, an actor, a scene object (Midi QOL World), or a
+  module's registered rule or overlay ([Rules: where rules live](midi-next-Rules#1-where-rules-live)).
+- **The holder**: the creature that has the rule: an item's owner, an effect's bearer. `self` names it.
+- **source**: the creature using the activity (the attacker, the caster). `attacker` and `event.actor` are older names.
+- **Use events**: the events a use raises, where an action can add to the use: `use.configure`, `use.targeted`,
+  `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.end`,
+  `use.completed`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed`, `use.target.saveSucceeded`,
+  `use.target.each`, and `targeted`, `attacked`, `hit`, `missed`, `saveRequested`, `saveFailed`, `saveSucceeded`,
+  `damaging`, `healing`, `damaged`, `attacks`, `casts`, `cover`, `perception`. Points (`point:*`) are not use events,
+  even inside a use.
+- **Area events**: `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd` and `area.moved`, raised for a
+  creature in the area an activity placed. `area.ended` and `area.cover` are the area's too, but are not among these.
+- **Whom a `to` names**: `self` (the holder), `target` (the event's target; at a use's event about all its targets,
+  every target), `source` (the use's user), `event.creature` (the creature the event is about; for a `near` rule, the
+  creature near the holder), `origin` (the creature whose use applied the rule's effect), `taker` (who takes an `action`
+  rule), `inside` (the creatures inside the holder: swallowed, engulfed), or a choice's id (the creatures a choice of
+  targets picked). Each action's model offers some of these in the editor; the others can be typed. `to: "target"`
+  where there is no use names nobody (with a console warning).
+- **The subjects**: whom an action acts on when it has no `to`: the event's target; else, in a use, the use's hit
+  targets (an attack) or its targets; else the holder.
+
+## 4. midi's actions (39)
+
+Alphabetical by type. Each lists its label in the editor, its parameters (beside `type`, `if`, `on`, `then` and
+`else`), where it can act, and what it does elsewhere. In the tables, **Default** is what applies when the key is left
+out; "editor: …" is the value a new action starts with in the editor. A key marked *needed* has no default: without it
+the action does nothing.
+
+### `abort`
+
+**Abort the use.** Stops the use, or stops what a cancellable event is about.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `reason` | text | the label | The warning shown when the use stops |
+| `label` | text | the document's name | Its name |
+
+**Where:** at a use event, the use is marked aborted and the warning shown. Nothing is handed back, so only
+`use.configure` (before anything is spent) stops it cleanly. At an event that can be cancelled and isn't a use's
+(`spendingReaction`: the reaction isn't spent; `entersDistance` / `leavesDistance`: the move stops there; a point
+that can be cancelled), that is cancelled. Elsewhere it does nothing.
+
+```js
+{ id: "no-casting", on: "use.configure", if: "tags.use.kind === 'spell'", do: [{ type: "abort", reason: "You can't cast spells" }] }
+```
+
+### `actionSave`
+
+**Action save.** What an OverTime effect's `actionSave=` becomes when midi converts it: the bearer can repeat the
+effect's save by spending its action (`dialog`: asked at its turn start; `roll`: a card at its turn start whose roll is
+answered at `overtime.actionRoll`, the cards cleared at its turn end); a success ends the effect. It takes a `details`
+record that only the conversion writes, so it isn't written by hand: for a save as an action, write an `action` rule
+with a `save` or `check` that has an `ability` and `dc`.
+
+**Where:** on an effect, at `turnStart`, `turnEnd` and `overtime.actionRoll`. Elsewhere it does nothing.
+
+### `ask`
+
+**Ask the player to choose.** Asks the player at that point in the actions (a rule's `choose` asks as the rule is
+taken); the answer is `choices.<id>` for the actions after it and the use's later rules.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | text | *needed* (editor: `"choice"`) | The answer is read as `choices.<id>` |
+| `kind`, `label`, `source`, `table`, `options`, `multi`, `filter`, `selected`, `ask`, `from`, `min`, `max`, `total`, `each`, `upTo` | | `kind: "option"` (editor: `options: []`) | The choice, as a rule's [`choose`](#choose). `label` defaults to the rule's label, else the id |
+
+**Where:** only inside a use (at a use event, or a point of a use). Without one it asks nothing and its `else` runs.
+
+**Branches:** `then` when answered, `else` when closed without an answer or outside a use.
+
+```js
+{ type: "ask", id: "push", kind: "option", options: ["yes: Push it", "no: Leave it"],
+  then: [{ type: "move", push: 10, if: "choices.push === 'yes'" }] }
+```
+
+### `bonus`
+
+**Roll bonus.** Changes a roll: adds to it, rerolls it, gives it advantage or disadvantage, replaces it, decides its
+outcome or makes it a critical.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | `add`, `reroll`, `mode`, `replace`, `outcome`, `critical` | *needed* (editor: `add`) | What it does |
+| `rolls` | list of `attack`, `damage`, `save`, `check`, `skill`, `tool`, `ac`, `init`, `deathSave`, `concentration` | all | The rolls it is for |
+| `formula` | formula | editor: `"1d4"` | `add`: what is added; `replace`: the new roll |
+| `damageType` | damage type | | `add` on damage: the type of what is added |
+| `critical` | `double`, `never`, `force` | as the use | `add` on damage: the added dice are doubled on a critical as the use's are (`double`), never, or always (`force`) |
+| `dice` | `max`, `min`, `choose`, `ones` | | `reroll`: the dice rolled at their maximum or minimum, only some (`choose`: up to `max`, those below average first or the roller's pick), or only those showing 1 |
+| `max` | formula | 1 | `reroll` with `dice: "choose"`: how many dice |
+| `keep` | `new`, `higher`, `lower` | `new` | `reroll`: which roll stands |
+| `addFormula` | formula | | `reroll`: added to the new roll |
+| `mode` | `advantage`, `disadvantage` | | `mode`: another d20, the higher or lower kept |
+| `success` | true / false | | `outcome`: the roll succeeds or fails |
+| `when` | `failure`, `success` | | At a roll event: offered only after a failed (or successful) roll |
+| `spendIf` | `success`, `failure` | | At a roll event: its cost is spent only if the roll then succeeds (or fails) |
+| `chooseSlot` | true / false | false | At a roll event, when the rule's `activity` is a spell's: the prompt picks the slot (`@bonus.scaling` its level), else the lowest left is spent |
+| `label` | text | the rule's label | Its name in the prompt and on the roll |
+
+**Where:**
+- At `roll.preRoll`, `roll.preResult` and `roll.postResult`: an entry in the roll bonus prompt, offered by the rule's
+  `offer` (`always` applies it, `ask` and `reaction` offer it, `toggle` while on), paid by the rule's `activity` (its
+  uses, else the item's; a Bonus Action activity also spends the bonus action) and `limit`.
+- At a use event: on the use's attack roll as it stands; with `rolls: ["damage"]`, or at `use.damageRolled`, on its
+  damage rolls (`add` on the first damage roll only, other kinds on each); with `rolls: ["ac"]` at a target's event,
+  that target's AC against this attack (`add` only); with `rolls: ["save"]` at `saveFailed` / `saveSucceeded`, the
+  target's save as judged.
+- Not at points, and nowhere else.
+
+```js
+{ id: "bless", on: "roll.preResult", do: [{ type: "bonus", kind: "add", formula: "1d4", rolls: ["attack", "save"] }] }
+```
+
+### `change`
+
+**Change the use.** Changes the use's own copy of its activity or item; the item itself is untouched.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `spellLevel` | number, or `"+1"` | | The level the spell is cast at |
+| `activation` | an activation type (`action`, `bonus`, `reaction`, `minute`…) | | Its casting time |
+| `range` | number, a formula of `@value` (the current range), or `{ value, units }` | | Its range |
+| `duration` | number, a formula of `@value`, or `{ value, units }` | | Its duration (concentration kept) |
+| `components` | list of `vocal`, `somatic`, `material`, `none` | | Components removed; `none`: all of them |
+| `school` | a spell school | | Its school |
+| `damageDie` | number | | Every damage die becomes this size (counts and scaling kept) |
+| `saveDC` | number, or `"+2"` | | Its save DC |
+| `retype` | `{ from, to }` | | Damage of the `from` types (all when left out) becomes `to` (a type, or `"@choices.<id>"`) |
+
+
+**Where:** only inside a use, and each part only at some events:
+- `activation`, `range`, `duration`, `components`, `school`, `spellLevel`, `saveDC`: `use.configure`.
+- `damageDie`: `use.configure` and `use.targeted`.
+- `retype`: at `use.configure` and `use.targeted` the parts are rolled as the new type; at `use.damageRoll` and
+  `use.damageRolled` the rolled damage is relabelled (at `use.damageRolled` the damage to apply is worked out again).
+
+At any other event it changes nothing and warns in the console.
+
+```js
+{ id: "quickened", on: "use.configure", offer: "casting", do: [{ type: "change", activation: "bonus" }] }
+```
+
+### `check`
+
+**Check.** An ability or skill check against a DC, or an activity's check.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `ability` | an ability, or a list | editor: `"str"` | The ability checked (the first) |
+| `skill` | a skill, or a list | | A skill check: the creature's best of those listed |
+| `dc` | number or formula | editor: 10 | The DC (`"@entry.origin.dc"`) |
+| `activity`, `item` | an activity of the rule's item (id or identifier); `item`: another item's identifier | | Use that activity instead, nothing consumed |
+| `to` | whom ([section 3](#3-words-used-on-this-page)) | | Who rolls, at a use event |
+| `by` | `source`, `self` (older: `attacker`, `bearer`) | | Someone else rolls, through its owner: Sanctuary's attacker |
+| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | With `activity`: the subjects' rolls of that use get it |
+| `label` | text | the document's name | Its name on the roll's note |
+| `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | As [`save`](#save)'s over-time fields |
+
+**Where:** the same paths as [`save`](#save), tried in the same order.
+
+**Branches:** `then` on a success, `else` on a failure (any creature's, with `to`).
+
+```js
+{ id: "free", on: "action", label: "Break free", do: [{ type: "check", skill: ["ath", "acr"], dc: "@entry.origin.dc", then: [{ type: "end" }] }] }
+```
+
+### `count`
+
+**Count saves.** OverTime's save and fail counts, as midi converts them: counts down on the effect and, when it
+reaches the count, applies `replacement` and then ends the effect or makes it permanent (its turn saves stop).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `counts` | `saves`, `fails` | `saves` | What is counted |
+| `max` | number | | How many. Left out: the effect ends now, unless it is already permanent |
+| `mode` | `remove`, `permanent` | `permanent` | When reached: end the effect, or make it permanent |
+| `replacement` | text | | Applied when reached: a status, an effect uuid or a macro |
+| `reset` | number | | The other count starts again at this |
+| `only` | `reset` | | Only reset (set this count to `reset`), counting nothing |
+
+**Where:** only on an effect; elsewhere nothing. Usually in a save's `then` / `else`.
+
+```js
+{ id: "petrify", on: "turnEnd", do: [{ type: "save", applying: true,
+  then: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], else: [{ type: "count", counts: "fails", max: 3, mode: "permanent", replacement: "petrified" }] }] }
+```
+
+### `cover`
+
+**Cover.** Answers midi's cover question for a use: a target's cover from it, or the cover the use ignores.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `level` | `none`, `half`, `threeQuarters`, `total` | editor: `half` | The target's cover from this use is at least this |
+| `ignore` | list of `half`, `threeQuarters`, `total` | | Cover levels the use ignores (status cover included) |
+
+**Where:** at `cover` and `area.cover`, inside the use. `level` needs a target: a rule on the target (its effect) at
+its `cover` event, or an area's `area.cover` (Wind Wall); without one it warns and does nothing. `ignore` belongs on the
+use's own activity or item.
+
+```js
+{ id: "sacred-flame", on: "cover", do: [{ type: "cover", ignore: ["half", "threeQuarters"] }] }
+```
+
+### `damage`
+
+**Damage.** Rolls damage and adds it to the use, or deals it at once.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `formula` | formula, or `"activity"` | *needed* (editor: `"1d6"`) | What is rolled. `"activity"`: the damage parts of the rule's `activity` (in a use only) |
+| `damageType` | damage type, or `"@choices.<id>"` | the use's | Its type |
+| `to` | whom | `target` in a use, else `self` | Who takes it |
+| `critical` | true / false | as the use | `false`: never doubled on a critical |
+| `as` | text | | Its total is kept as `rolls.<as>` for later rules of the use |
+| `label` | text | the document's name | Its name on the card |
+| `onSave`, `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | An effect's over-time damage: see below and [`save`](#save) |
+
+**Where:**
+- **At a use event:** added to the use's damage for its targets (the event's target, else every target). Rolled at
+  once if the use's damage is already rolled. `to: "self"` deals it to the holder at once; `to: "source"` deals it to
+  the user at once when the holder isn't the user (a fire shield). At `use.target.each`, `use.end` and `use.completed`
+  it is dealt at once to the event's target, else to the hit targets (an attack) or the targets. `to:
+  "event.creature"` or another creature at a use event deals nothing (a console warning).
+- **On an effect, at any other event, with no `to` (or `to: "self"`):** the effect's over-time damage: a use made on
+  the bearer with a card (the over-time fields apply). At a turn event this is the usual over-time damage. With a
+  `to` naming someone else (`origin`, `event.creature`) it is dealt to them at once.
+- **Anywhere else** (an item's or actor's rule at a turn, an area event, a point, an object's event): dealt at once to
+  `to`, default the holder (at an area event, the area's caster).
+- Damage applied outside a use raises `damaged` (and `damaging`, `healing`) with no use: there it is dealt at once to
+  `to`, default the holder. Damage a `damaged` rule deals to its own holder doesn't raise `damaged` again.
+
+```js
+{ id: "vines", on: "turnStart", do: [{ type: "damage", formula: "(@entry.origin.spellLevel)d6", damageType: "piercing" }] }
+```
+
+### `damageChange`
+
+**Change damage taken.** Changes the damage a creature is about to take, at one stage of working it out.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `stage` | `bonus` (extra damage), `flatReduction`, `percentReduction`, `complete` (once worked out) | `complete` (the editor starts with `flatReduction`) | Where in the working out |
+| `amount` | number or formula | | The amount added or taken off |
+| `multiplier` | number or formula | | A multiplier (0: none taken) |
+| `damageTypes` | list of damage types | any | Only damage of these types |
+| `keepAt` | number or formula | | The creature is left at least this many hit points |
+| `for` | `target`, or a choice of targets' id | the event's target, else every target | Whose damage |
+| `label` | text | the document's name | Its name on the card |
+
+**Where:** at a use event (for the event's target; else for `for`'s creatures; else every target, worked out per target
+when `amount` or `multiplier` has an `@`). At `damaging` and `healing` raised for damage dealt outside a use
+(`applyTokenDamage`, a rule's damage dealt at once), with that damage. Elsewhere nothing.
+
+```js
+{ id: "cannot-heal", on: "healing", do: [{ type: "damageChange", stage: "complete", multiplier: 0, damageTypes: ["healing"] }] }
+```
+
+### `designate`
+
+**Set the use's chosen creatures.** A choice's creatures become the use's chosen ones (what its target condition and
+its area's rules read), in place of those targeted.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `for` | a choice's id | | The choice (of creatures) whose answer is used |
+| `label` | text | | Its name |
+
+**Where:** meant for `use.configure`. It needs a use and an answered choice that is a list; the event isn't checked.
+
+```js
+{ id: "spare", on: "use.configure", choose: { kind: "targets", label: "Spare whom?" }, do: [{ type: "designate", for: "spare" }] }
+```
+
+### `drop`
+
+**Drop items.** The creatures drop items, through the item drop service: midi unequips them; Midi QOL World puts them
+on the ground. They are out of the creature's hands either way.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `to` | whom | `target` | Who drops them |
+| `what` | `"@choices.<id>"`, or item uuids | *needed* (editor: `"@choices."`, to complete) | The items: a choice's answer, or uuids. Only items the creature has are dropped |
+
+**Where:** anywhere the creatures can be found.
+
+**Branches:** `then` when something was dropped, `else` when nothing was.
+
+```js
+{ id: "drop", on: "use.target.saveFailed", choose: { kind: "items", ask: "subject" }, do: [{ type: "drop", what: "@choices.drop" }] }
+```
+
+### `effect`
+
+**Effect.** Applies or removes a status or an effect.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mode` | `apply`, `remove` | *needed* (editor: `apply`) | Anything else: nothing |
+| `what` | see below | *needed* (editor: `"prone"`) | What is applied or removed |
+| `to` | whom, or `anyone` (every creature on the holder's scene) | `self` | On whom |
+| `whole` | true / false | false | Removing a condition: an effect that carries other things too ends whole, instead of losing only the status |
+| `expiry` | `sourceStart`, `sourceEnd`, `targetStart`, `targetEnd`, `turnStart`, `turnEnd`, `useEnd` | | When the applied copy ends (dnd5e's expiry); `useEnd`: when the use that applied it ends, finished or aborted |
+| `dependsOn` | `concentration`, or one of the item's effects (id or name) | | The copy ends with the user's concentration on the item, or with the user's copy of that effect. Not applied when it is missing |
+| `dependsOnItem` | an item identifier | | The copy ends with the effect the creature has from that item of the user's. Not applied when it is missing |
+| `label` | text | the document's name | Its name when the GM is asked about a spell's level (removal by filter) |
+
+`what` can be:
+- a status id (`prone`): applying adds it if missing; removing ends the condition wherever it comes from;
+- one of the item's effects, by id, else by name (the rule's item, else an item that enchanted it): applying makes a
+  copy; removing removes the copies made from it;
+- a list, `"@choices.<id>"` or `"@config.<key>"`: each in turn;
+- `{ origin: "this item" }` (removing): every effect the item or its activities applied;
+- `"event.effect"` (removing): only the effect the event is about (`gainsCondition`'s), if it is on the creature;
+- a filter (removing): `{ spell, maxLevel, check, statuses, fromTypes, changes }`. `statuses`: it carries one of them;
+  `fromTypes`: its maker is one of these creature types; `changes`: a change key starts with one of these; `spell`:
+  only spells' effects, at or below `maxLevel` (default 9), above it only on the user's spellcasting check (DC 10 + the
+  level) with `check`; a spell of unknown level is the GM's call. Every part given must hold. Never the creature's own
+  concentration or its items' own effects.
+
+**Where:** anywhere. At an area event, applying or removing one of the item's effects to `target` / `event.creature` is
+the area's to give and take (removed as the creature leaves, when it came with entering).
+
+```js
+{ id: "halt", on: "use.target.hit", do: [{ type: "effect", mode: "apply", what: "Halted", to: "target", expiry: "sourceStart" }] }
+```
+
+### `enchant`
+
+**Enchant one of your items.** Puts an enchant activity's enchantment on one of the holder's items (one item at a
+time: it comes off any other first), or takes it off.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `item` | identifier, base item or name; a list with commas; `*` | *needed* | The item(s) it may go on; `*`: any item the activity can enchant. Several fit: the user picks |
+| `profile` | text | the first | Which enchantment, by name (or a setting) |
+| `remove` | true / false | false | Take the activity's enchantment off those items instead |
+
+The enchant activity is the use's when it is one, else the rule's item's first enchant activity. The enchantment ends
+with the effect that activity's item put on the holder.
+
+**Where:** anywhere the rule has a creature. Nothing fits: a warning.
+
+```js
+{ id: "enchant-club", on: "use.effects", do: [{ type: "enchant", item: "club, quarterstaff" }] }
+```
+
+### `end`
+
+**End this effect.** Ends the effect holding the rule, as an expiry (DAE's Expiry Mode applies).
+
+No parameters.
+
+**Where:** on an effect, at any event. On an activity or item, at an area event (`area.entered`, `area.left`,
+`area.turnStart`, `area.turnEnd`, `area.moved`), it deletes the area. Anywhere else (an item's rule at another event,
+`area.ended`, `area.cover`) it does nothing.
+
+```js
+{ id: "hex-drop", on: "droppedToZero", do: [{ type: "end" }] }
+```
+
+### `fails`
+
+**Make a use fail.** The use fails: no attack, save, damage or effects; its card is kept and says why, and what dnd5e
+consumed (a spell slot) is handed back. With `for`, the use only has no effect on those creatures.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `which` | `triggering`, `use` | `use` (the editor starts with `triggering`) | The use this reaction answers (Counterspell), or the rule's own use |
+| `for` | list of `targets` (the rule's own use's targets), `self` (the holder) | | Only those creatures are dropped from that use's targets |
+| `label` | text | the document's name | Why, on the card |
+
+**Where:** `triggering` inside a reaction's use (a cast reaction, an attack reaction); the use it answers fails on
+whichever client runs it. `use` inside a use. Otherwise nothing.
+
+```js
+{ id: "counter", on: "use.end", do: [{ type: "fails", which: "triggering", label: "Countered" }] }
+```
+
+### `grantAttacks`
+
+**Grant attacks.** The holder may make more attacks this turn.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `count` | number or formula | 1 (the editor starts with 2) | How many |
+| `filter` | `weapon`, `unarmed`, `light`, or an item identifier | `weapon` (the editor starts with `unarmed`) | What the attacks may be made with |
+| `kind` | `action`, `bonus`, `reaction` | the use's activation, else `action` | Which part of the turn they belong to |
+| `spends` | `action`, `bonus`, `reaction` | nothing | What each one spends (Two-Weapon Fighting's bonus action) |
+
+**Where:** anywhere the rule has a creature.
+
+**Branches:** `then` when granted, `else` when the count is 0.
+
+```js
+{ id: "flurry", on: "use.end", do: [{ type: "grantAttacks", count: "@scale.monk.flurry-of-blows", filter: "unarmed", kind: "bonus" }] }
+```
+
+### `heal`
+
+**Heal.** Rolls healing and adds it to the use, or heals at once.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `formula` | formula | *needed* (editor: `"1d6"`) | What is rolled |
+| `healingType` | `healing`, `temphp`, `maximum`, `vitality`, or `"@choices.<id>"` | `healing` | Its type. Healed at once, only `temphp` differs: everything else is hit points |
+| `to` | whom | `target` in a use, else `self` | Who is healed |
+| `label` | text | the document's name | Its name on the card |
+
+**Where:**
+- **In a use** (any event with a use): added to the use's healing for its targets (the event's target, else every
+  target). `to: "self"` heals the holder at once. At an event about one target among `damaging`, `damaged`,
+  `healing`, `use.target.each`, `use.end` and `use.completed`, that target is healed at once.
+- **Anywhere else** (a turn start, a death, an area event): at once to `to`, default the holder. Unlike `damage`, an
+  effect's rule heals at once too.
+
+```js
+{ id: "blessed-healer", on: "use.end", who: { is: "self" }, if: "tags.use.healedOthers > 0", do: [{ type: "heal", formula: "2 + @tags.use.spellSlot", to: "self" }] }
+```
+
+### `hide`
+
+**Hide.** The use's user takes the Hiding condition, found by a Search that beats the DC.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `dc` | number or formula | the check's total | The DC to find the creature |
+
+**Where:** inside a use in which the user rolled a check on itself (a self check activity, such as Stealth), usually
+at `use.end`. The check must have succeeded against the activity's DC.
+
+**Branches:** `then` when the creature is hidden, `else` otherwise.
+
+```js
+{ id: "hide", on: "use.end", do: [{ type: "hide" }] }
+```
+
+### `hideToken`
+
+**Hide or show a token (from players).** Sets the tokens' GM-hidden state.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `to` | whom | the subjects | Whose tokens |
+| `hidden` | true / false | true | `false` shows them |
+
+**Where:** anywhere.
+
+```js
+{ id: "rise", on: "dies", do: [{ type: "hideToken", to: "self", hidden: true }] }
+```
+
+### `macro`
+
+**Run a macro.**
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | `ItemMacro`, `ActivityMacro`, a world macro's name or uuid, `function.<path>` | `ItemMacro` (editor: `ItemMacro`) | The macro. On an effect's rule, `ItemMacro` / `ActivityMacro` are the effect's item's and applying activity's |
+| `pass` | text | `entry.<event>` | The pass the macro is told (`macroPass`) |
+| `tag` | text | `Entry` | The tag the macro is told |
+| `ownMacro` | true / false | false | The used activity's macro if it has one, else the item's |
+
+**Where:** anywhere. In a use it is called as on-use macros are (the workflow's arguments). Outside a use it runs with
+the event's data (`entryId`, `entryEvent`, `target`, `event`), and `actor`, `token`, `item`, `activity`, `entry`.
+Returning `false` at a point that can be cancelled cancels the point. A macro that may not run (midi's macro
+permissions) doesn't.
+
+**Branches:** `then` when it ran, `else` when it returned `false` or `{ haltEffectsApplication: true }`, wasn't found
+or may not run.
+
+```js
+{ id: "old-macro", on: "use.damageRolled", do: [{ type: "macro", name: "ItemMacro" }] }
+```
+
+### `modifier`
+
+**Roll modifier.** Advantage, disadvantage and the like on rolls, before they are made.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `mode` | `advantage`, `disadvantage`, `noAdvantage`, `noDisadvantage`, `critical`, `noCritical`, `criticalThreshold`, `fumble`, `noFumble`, `success`, `fail`, `min`, `max` | *needed* (editor: `advantage`) | The modifier |
+| `value` | number | | `criticalThreshold`, `min`, `max`: the number |
+| `rolls` | roll kinds | all | The rolls it is for |
+| `for` | `self`, `target`, `source`, a choice of targets' id | `self` | Whose rolls (at a use event) |
+| `label` | text | the document's name | Its name on the roll |
+
+**Where:**
+- At a use event: on the rolls the named creatures make in this use. `criticalThreshold`: the attack scores a critical
+  at `value` or higher, against the event's target, else every target.
+- At `roll.preRoll`: on the rolls of the creature rolling (`for` isn't read). `offer: "ask"` asks before the d20 is
+  rolled; `toggle` while on.
+- Not at points, and nowhere else.
+
+```js
+{ id: "adaptation", on: "roll.preRoll", who: { is: "self" }, if: "event.kind === 'save'", do: [{ type: "modifier", mode: "advantage", rolls: ["save"] }] }
+```
+
+### `move`
+
+**Push, pull or slide.** Forced movement, or placing a creature inside, beside or outside something.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `push`, `pull` | feet (number or formula) | 0 (editor: `push: 10`) | Away from, or towards, `from`; `pull` when given, else `push` |
+| `slide` | feet | | In the direction `angle`; when given, push and pull aren't read |
+| `angle` | degrees, 0 = east | 0 | The slide's direction |
+| `from` | `user`, `bearer` (the holder), `area` (the use's area's centre) | `user`: the use's token, else the holder | What they move from or towards |
+| `to` | `target`, `self`, `event.creature` | `target` | Who moves. `target`: the event's target; else in a use, the hit targets (an attack), those who failed the save (a save), or the targets |
+| `place` | `inside`, `beside`, `outside` | | Put the creature inside or beside `from`'s creature, or outside the use's area (without `to`: every creature partly in it) |
+
+**Where:** anywhere it finds creatures to move; `place: "outside"` needs a use that placed an area.
+
+**Branches:** `then` when someone moved, `else` when nobody did.
+
+```js
+{ id: "thunderwave", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "user" }] }
+```
+
+### `moveArea`
+
+**Move its area.** The user moves the area the rule's item placed (the most recent, not one attached to a token) to a
+point picked within the distance.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `within` | number or formula | 30 | How far it may move |
+| `teleport` | true / false | false | Moved at once: creatures it passes over don't enter it. Otherwise it moves a grid step at a time |
+
+**Where:** anywhere the rule's item has a placed area on the scene; none: a warning.
+
+```js
+{ id: "move-beam", on: "use.end", do: [{ type: "moveArea", within: 60 }] }
+```
+
+### `opportunityAttack`
+
+**Opportunity attack.** Offers the holder's melee attacks (and its other opportunity reactions) against a creature, as
+its reaction, with the usual checks (incapacitated, reaction used, the owner's reaction setting).
+
+No parameters.
+
+**Where:** an event with a creature to strike: the event's creature (`entersReach`, `leavesReach`, a move), a `near`
+rule's creature, or the target.
+
+**Branches:** `then` when taken, `else` when not.
+
+```js
+{ id: "polearm", on: "entersReach", do: [{ type: "opportunityAttack" }] }
+```
+
+### `perception`
+
+**Perception.** Answers midi's perception question for a use: whether a creature gains from being Invisible.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `invisible` | true / false | | `false`: no advantage attacking, no disadvantage for its attackers |
+
+**Where:** at `perception`, inside the use. It is about the target at a target's event, else the user.
+
+```js
+{ id: "shining", on: "perception", do: [{ type: "perception", invisible: false }] }
+```
+
+### `reactionOffers`
+
+**Change what the reaction prompt offers.** Changes the activities offered in the holder's reaction prompt.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `replace` | true / false | false | Drop every activity offered (other offers stay) |
+| `keep` | condition | | Keep only the activities it holds for |
+| `remove` | condition | | Remove those it holds for |
+| `add` | condition | | Add the holder's own activities it holds for that it can use now (a spell prepared, with a slot) |
+
+Each condition reads `offered`: `activity`, `item`, `castingTime` (its activation type) and `singleTarget` (one
+creature, no area). They run in the order above. An empty condition is as one not given.
+
+**Where:** only at `reactionOffers`.
+
+**Branches:** `then` when the offers changed, `else` when not.
+
+```js
+{ id: "war-caster", on: "reactionOffers", if: "event.reaction === 'isOpportunity'", do: [{ type: "reactionOffers", add: "offered.castingTime === 'action' && offered.singleTarget" }] }
+```
+
+### `restoreSlots`
+
+**Regain spell slots.** The holder regains spent spell slots (never pact slots).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `level` | formula | | One slot of this level. When given, `total` isn't read |
+| `total` | formula | editor: `"1"` | Slots whose levels add up to at most this; the holder's user picks (the highest suggested) |
+| `maxLevel` | number | 9 | No slot above this level |
+| `label` | text | the document's name | The prompt's title |
+
+**Where:** anywhere the rule has a creature.
+
+```js
+{ id: "arcane-recovery", on: "use.end", do: [{ type: "restoreSlots", total: "ceil(@classes.wizard.levels / 2)", maxLevel: 5 }] }
+```
+
+### `retarget`
+
+**Retarget.** The attack goes to another creature, or to nobody.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `to` | `self` or `bearer` (both the holder), `choose`, `none`, a token uuid | *needed* (editor: `choose`) | Where it goes. `choose`: the attacker's user picks among the creatures in range |
+| `orLose` | true / false | false | With `choose`: no pick loses the attack |
+| `label` | text | the document's name | Its name on the card |
+
+**Where:** at `targeted` (the target is replaced at once and the new one has its own `targeted`), `attacked` and `hit`
+(replaced at the hit check; `to: "none"` at `hit` is a miss). Each target is redirected once per use. Not for a use
+with an area. Elsewhere it warns and does nothing.
+
+**Branches:** `then` when redirected; never `else`.
+
+```js
+{ id: "ward", on: "targeted", do: [{ type: "save", ability: "wis", dc: "@entry.origin.dc", by: "source",
+  else: [{ type: "retarget", to: "choose", orLose: true }] }] }
+```
+
+### `roll`
+
+**Roll dice.** Rolls a formula, shows it in chat and keeps the total for the rule's later actions.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `formula` | formula | *needed* (editor: `"1d4"`) | What is rolled |
+| `as` | text | `"roll"` | The total is `rolls.<as>` in the later actions' conditions and `@rolls.<as>` in their formulas |
+| `label` | text | the document's name | The chat flavour |
+
+**Where:** anywhere.
+
+```js
+{ id: "recall", on: "use.end", do: [{ type: "roll", formula: "1d4", as: "d4" }, { type: "restoreSlots", level: "@rolls.d4", if: "rolls.d4 <= 3" }] }
+```
+
+### `save`
+
+**Save.** A saving throw against a DC, the save that applied the rule's effect, or an activity's save.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `ability` | an ability, or a list | editor: `"dex"` | The ability saved with (the first) |
+| `dc` | number or formula | editor: 10 | The DC (`"@entry.origin.dc"`) |
+| `applying` | true / false | | On an effect's rule: the ability and DC of the save that applied the effect, in place of `ability` and `dc` (the over-time path, and the `action` event) |
+| `activity`, `item` | an activity of the rule's item; `item`: another item's identifier | | Use that activity instead, nothing consumed |
+| `to` | whom | | Who rolls, at a use event |
+| `by` | `source`, `self` (older: `attacker`, `bearer`) | | Someone else rolls, through its owner |
+| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | With `activity`: the subjects' rolls of that use get it |
+| `damage`, `damageType`, `onSave` | formula; damage type; `half`, `none`, `full` | `onSave: none` | Over-time path: damage taken on a failure, and on a success |
+| `label` | text | the document's name | Its name on the roll's note or card |
+| `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | Over-time path: the card's text and roll mode, a kill animation, a macro run each time, a magical effect's save (default: when the applying item is a spell), damage before the save, rolled though incapacitated, damage once per stack |
+
+**Where:** the first path that fits is taken:
+1. `activity` given: that activity is used ([`use`](#use)'s path for events that aren't a use's; at a use event, at
+   once).
+2. `by` given (with `ability` / `skill` and `dc`): that creature rolls.
+3. At a use event, with `to` and without `applying`: those creatures roll.
+4. At the `action` event, or on a scene object: the creature taking the action (or using the object) rolls; it needs
+   `ability` and `dc`, or on an effect `applying`.
+5. Otherwise, on an effect: the over-time path, a use made on the bearer with its card (at a turn event, the usual
+   save each turn). On an item or activity this does nothing.
+
+**Branches:** `then` on a success, `else` on a failure (any creature's, with `to`; any subject's, with `activity`).
+
+```js
+{ id: "close-wound", on: "turnEnd", do: [{ type: "save", ability: ["con"], dc: "15", then: [{ type: "end" }] }] }
+```
+
+### `search`
+
+**Search.** The use's user searches with its own check: what its total finds within reach is revealed.
+
+No parameters.
+
+**Where:** inside a use in which the user rolled a check on itself, usually at `use.end`. The check's skill is the
+activity's (Perception by default).
+
+**Branches:** `then` when something was found, `else` when nothing was.
+
+```js
+{ id: "search", on: "use.end", do: [{ type: "search" }] }
+```
+
+### `state`
+
+**State.** Counts kept for the rule: a number sets a count, `"+1"` / `"-1"` adds.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `values` | `{ name: number or "+n" / "-n" }` | | The counts changed |
+| `where` | `area` | | Keep them on the area instead (read as `event.area.counts`) |
+
+**Where:** on an effect, kept on the effect for this rule (`entry.counts.<name>`; the rule's later actions see the new
+values). With `where: "area"`: on the event's area at an area event, else the areas the effect's applying activity
+placed. On an item or activity without `where: "area"`, nothing.
+
+```js
+{ id: "destroyed", on: "hit", do: [{ type: "state", values: { destroyed: "+1" } }, { type: "end", if: "entry.counts.destroyed >= 3" }] }
+```
+
+### `table`
+
+**Roll table.** Draws from a table; the drawn row's actions run as the rule's.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `uuid` | a roll table's uuid | | A core table, drawn as core draws it (its chat card); a result's `flags.midi-qol.do` actions run |
+| `find` | `{ name, uuids }` | | A world table by name, else the first of the uuids that is a table, else the `rows` |
+| `formula` | formula | `"1d20"` | The roll for `rows` |
+| `rows` | list of `{ range: [low, high], label, do }` | | Rows kept on the rule: the row whose range holds the total runs its `do` |
+| `id` | text | the rule's id (editor: `"table"`) | The key of its note on the use's card |
+
+The result of inline rows is a note on the use's card (whispered as the reveal setting says), else a chat message.
+
+**Where:** anywhere.
+
+```js
+{ id: "wild", on: "use.end", do: [{ type: "table", formula: "1d4", rows: [
+  { range: [1, 2], label: "Nothing happens" },
+  { range: [3, 4], label: "A burst of fire", do: [{ type: "damage", formula: "2d6", damageType: "fire", to: "self" }] }] }] }
+```
+
+### `tally`
+
+**Add to a running total.** Adds to a total kept on the holder for this turn or round.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | text | *needed* (editor: `"total"`) | Read as `tallies.<name>` |
+| `add` | number or formula | 1 | What is added |
+| `per` | `turn`, `round` | `turn` | When the total starts again |
+
+**Where:** anywhere the rule has a creature.
+
+**Branches:** `then` when something was added (later actions see the new total), `else` when not (no name, or 0).
+
+```js
+{ id: "taken", on: "damaged", do: [{ type: "tally", name: "taken", add: "@taken.total", then: [{ type: "whisper", text: "{{tallies.taken}} this turn" }] }] }
+```
+
+### `transfer`
+
+**Transfer damage.** Part of the damage a creature is about to take goes to someone else, or to a pool.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `amount` | `all`, `half`, or a formula | `all` | How much (at most the damage; `half` rounded down) |
+| `to` | `origin`, `bearer` (the holder), `pool`, or a token uuid | `origin` | Who takes it. `pool`: the uses of the rule's activity, else its item (Arcane Ward) |
+| `damageType` | a damage type, `none` | the target's types in proportion | The type the other creature takes it as; `none`: in full, no resistance |
+| `keep` | true / false | false | The creature still takes all of it (Warding Bond's "you take the same amount") |
+| `label` | text | the document's name | Its name on the card |
+
+**Where:** only at `damaging`, in a use or for damage dealt outside one. Elsewhere it warns and does nothing.
+
+```js
+{ id: "bond", on: "damaging", do: [{ type: "transfer", to: "origin", keep: true }] }
+```
+
+### `update`
+
+**Set a stored field of an actor or token.** Sets one stored field once.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `to` | whom | the subjects | Whose |
+| `document` | `actor`, `token` | `actor` | The actor or its token |
+| `field` | text | *needed* | The field's path (`system.attributes.death.success`) |
+| `value` | formula | editor: `"0"` | The value: a formula on the creature's roll data; a true/false or text field takes it as written |
+
+**Where:** anywhere. Refused (with a console warning) for a field that isn't stored, one calculated when unset, and a
+token's `x`, `y` and `rotation` (use `move`).
+
+```js
+{ id: "spare", on: "use.target.each", do: [{ type: "update", to: "target", field: "system.attributes.death.success", value: "3" }] }
+```
+
+### `use`
+
+**Use an activity.** Uses an activity, with its own card, rolls and effects.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `activity` | `this`, an activity's id or identifier, or `"@config.<key>"` | *needed* (editor: `this`) | The activity |
+| `item` | an item identifier | | Another item of the holder's (where `use` runs at once) |
+| `to` | see below | | On whom |
+| `place` | `target`, `area` | | `target`: a summon's creatures placed where the (first) subject is. `area`: the activity's own template placed at the event's area's centre; its targets are those inside |
+| `near` | `{ within, max, of, withTarget, disposition }` | `within: 30` | With `to: "near"`: the creatures within `within` feet of the holder (`of: "target"`: of the target; `withTarget`: the target too), `disposition` `any` / `enemy` / `ally`; `max` the nearest (or the player picks), default all where it runs at once and 1 at a use event |
+| `rollAs`, `condition`, `consume`, `configure`, `chain` | | `rollAs: "self"`; `consume` and `configure` true | At a use event: as Trigger Activity's settings: who it is rolled as, a condition (the first target as `target`), whether it spends resources and shows its dialog, the chain limit |
+| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | Where it runs at once: the subjects' rolls of that use get it |
+| `label` | text | | Its name |
+| `overtime` | text | | Instead of an activity: an ActivityOverTime change, by name |
+
+**Where:** it depends on the event:
+- **At a use event** (and `use.completed`): a trigger, run when the use's card is complete (at `use.completed`, at
+  once). `to`: `targets` (default), `hitTargets`, `missedTargets`, `failedSaves`, `saveTargets`, `self`, `near`,
+  `retarget`, or `target` (the event's target). `this` is the use's own activity.
+- **At an area event:** the area uses it on the creature in the area; `place: "area"` puts its template at the area's
+  centre. `this` is the activity that placed the area.
+- **Elsewhere** (a turn, `area.ended`, a death, an object's event): used at once, nothing consumed, on `to` (whom, plus
+  `near` and `area`: the creatures in the event's area), else the subjects. `place: "area"` uses it at the event's
+  area's centre. Here `this` is the rule's own activity (an activity's rule) or the activity whose use applied the effect (an effect's rule); an item's rule names the activity.
+- **`overtime`** (no `activity`): on an effect at `turnStart` / `turnEnd`, that ActivityOverTime change.
+
+**Branches:** `then` when every subject saved, `else` when any failed. At a use event the branch is taken once the
+triggered use has completed.
+
+```js
+{ id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] }
+```
+
+### `whisper`
+
+**Whisper.** A chat message whispered to the GMs and to the owners of `to`'s creatures.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `text` | text | (editor: `""`) | The message. `{{value}}` is where `value` goes (else after the text); any other `{{ expression }}` is worked out in place. A list gives one item per line |
+| `value` | condition (an expression) | | A value to show |
+| `to` | whom | `self` | Whose owners see it |
+| `label` | text | the rule's label | A heading |
+
+**Where:** anywhere.
+
+**Branches:** `then` when sent, `else` when the text came out blank.
+
+```js
+{ id: "sense", on: "use.end", do: [{ type: "whisper", text: "You sense: {{value}}", value: "nearby({ within: 30 }).length" }] }
+```
+
+## 5. Midi QOL World's object actions (8)
+
+These need **Midi QOL World**: it registers them for scene objects (doors, walls, tiles, regions...). Apart from
+`sound`, they act only in a rule stored on an object, and the change is made by the GM, only if the action is one the
+object's rules store. Their labels are in English only. None but `examine` reports a result.
+
+### `door`
+
+**Set a door.**
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `door` | a wall's uuid (the object's scene) | | The door |
+| `state` | `open`, `closed`, `locked`, `toggle`, `follow` | *needed* (editor: `open`) | `toggle`: open ↔ closed. `follow`: open while the object's state is on or open, locked while it is `locked`, else closed |
+
+```js
+{ id: "door", on: "object.state", do: [{ type: "door", door: "<wall uuid>", state: "follow" }] }
+```
+
+### `examine`
+
+**Examine.** The creature rolls the best of the skills (no DC); every result whose DC the total meets is shown.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `skills` | skills | Investigation (editor: `["inv"]`) | The skills |
+| `to` | `self` (the user and the GMs), `gm`, `all` | `self` | Who sees the results |
+| `results` | list of `{ dc, text, page }` | | What is shown at each DC: text, a journal page (uuid), or both |
+
+**Branches:** `then` when the total meets the lowest DC, `else` when not; neither without results.
+
+```js
+{ id: "inscription", on: "object.used", label: "Study the runes", do: [{ type: "examine", skills: ["arc", "his"], results: [{ dc: 12, text: "A warding glyph." }] }] }
+```
+
+### `objectState`
+
+**Set the object's state.**
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `set` | text | | The state (ignored if the object lists states and this isn't one) |
+| `step` | `next`, `previous` | `next` | Without `set`: the next or previous of the object's states, round from the end |
+| `object` | an object's uuid (the same scene) | this object | Whose state |
+
+A change raises the object's `object.state` event.
+
+```js
+{ id: "toggle", on: "object.used", label: "Pull the lever", do: [{ type: "objectState", step: "next" }] }
+```
+
+### `reveal`
+
+**Reveal.** Text and/or a journal page's content in chat, spoken by the object.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `text` | text | | The text |
+| `page` | a journal page's uuid | | A page shown after the text |
+| `to` | `self` (the user and the GMs), `gm`, `all` | `self` | Who sees it |
+
+```js
+{ id: "read", on: "object.used", label: "Read", do: [{ type: "reveal", text: "Turn back.", to: "self" }] }
+```
+
+### `show`
+
+**Show or hide.** Hides or shows placeables on the object's scene.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `documents` | list of uuids | | What is hidden or shown |
+| `hidden` | `true`, `false`, `toggle`, `follow` | `true` (editor: `true`) | `follow`: shown while the object's state is on or open |
+
+```js
+{ id: "reveal-passage", on: "object.state", do: [{ type: "show", documents: ["<tile uuid>"], hidden: "follow" }] }
+```
+
+### `sound`
+
+**Play a sound.**
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `src` | a sound file | | The sound |
+| `volume` | 0 to 1 | 0.8 | Its volume |
+| `everyone` | true / false | true (the editor's box starts unticked) | `false`: only on the client running the rule |
+
+It works from any home, not only an object's. A stored `everyone: false` keeps the sound to one client; leaving the key
+out plays it to everyone.
+
+```js
+{ id: "creak", on: "object.opened", do: [{ type: "sound", src: "sounds/doors/creak.ogg" }] }
+```
+
+### `texture`
+
+**Change a tile's image.**
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `src` | an image file | | The new image |
+| `tile` | a tile's uuid (the same scene) | this object | Which tile |
+
+```js
+{ id: "lit", on: "object.state", do: [{ type: "texture", src: "tiles/brazier-lit.webp" }] }
+```
+
+### `trap`
+
+**Set off a trap.** A trap item set off on the creature's token, by the GM.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `item` | a trap item's uuid | | The trap |
+| `band` | `1`, `5`, `11`, `17`, or blank | blank: the creature's level | The level band its numbers are taken from |
+
+```js
+{ id: "needle", on: "object.trapTriggered", do: [{ type: "trap", item: "<trap item uuid>" }] }
+```
+
+## 6. Actions from other modules
+
+A module registers its own actions with `MidiQOL.entries.registerAction(type, handler, { model, label, ... })`; they
+appear in the editor beside midi's, with the fields their model gives. Its handler's result picks `then` or `else` as
+midi's do. `MidiQOL.entries.actions()` lists every registered action in a running world. See
+[Extending midi](midi-next-Extending).

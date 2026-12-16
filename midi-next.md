@@ -11,7 +11,7 @@ Much of what needed a macro can now be a **rule**: a few lines of data on an ite
 that say *when* something happens, *whose* event it is, *whether* it applies and *what* midi does. midi runs it
 itself. Hex, Sanctuary, Lucky, Spirit Guardians, Sentinel, metamagic and regeneration are each a rule or two, and you
 can read every sample item's automation. The editor shows rules as sentences ("When the bearer is hit, if the attacker
-applied this, deal 1d6 necrotic damage to the target"), as a form and as JSON.
+applied this, deal 1d6 necrotic damage to the target"), as an outline of their keys and as JSON.
 
 → **[Rules: what they can do, with worked examples](midi-next-Rules)**
 
@@ -38,6 +38,7 @@ QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), 
 |---|---|---|
 | [What's new](midi-next-Whats-New) | everyone | What a GM and players see that 14.7 doesn't do |
 | [Rules](midi-next-Rules) | everyone who automates | Where rules live (actors, activities, items, effects, objects, overlays), their parts, worked examples, events, actions, conditions, offers |
+| [Action reference](midi-next-Action-Reference) | everyone who automates | Every key of a rule and every action (midi's and Midi QOL World's): parameters, defaults, where each can act, `then` / `else` |
 | [Rule techniques](midi-next-Rule-Techniques) | everyone who automates | Small solutions that recur (smites, strikes, attack limits, drops, role effects...), many from an item in Midi QOL Content |
 | [Authoring and overlays](midi-next-Authoring-and-Overlays) | content authors, GMs | Building an item in the editor; overlay items and compendiums |
 | [Item specification](midi-next-Item-Specification) | content authors | Rules, sentences and the other parts of an item that are now data |

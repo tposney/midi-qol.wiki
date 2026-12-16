@@ -1,16 +1,17 @@
 # midi-next: rules
 
 What rules can do, with worked examples. Start: [midi-next](midi-next). Moving on-use macros across:
-[From on-use macros to rules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md). Every event and action:
-[rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md), [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md).
+[From on-use macros to rules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md). Every key of
+a rule and every action, with its parameters and where it can act: [Action reference](midi-next-Action-Reference).
+Every event: [rule events](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-events.md).
 
 A **rule** is a few lines of data saying *when* something happens, *whose* event it is, *whether* it applies, and
 *what* midi then does. midi runs it itself: no macro, no hook, nothing to install. Many automations that needed a macro
 before 14.20 are now a rule or two, and the rules for every sample item in Midi QOL Content are short enough to read.
 
-The entry editor shows each rule as a sentence ("When the bearer is hit, if the attacker is the one who applied this,
-deal 1d6 necrotic damage to the target") and as a form. This guide shows them as **rule text**: short, and exactly
-what you paste into a rule's text view, an effect change or a module's code.
+The rules editor lists each rule as a sentence ("When the bearer is hit, if the attacker is the one who applied this,
+deal 1d6 necrotic damage to the target") and edits it as an outline of its keys ([the rules editor](#the-rules-editor)).
+This guide shows rules as **rule text**: short, and exactly what you paste into an effect change or a module's code.
 
 **Rule text** is JavaScript object notation: keys that are plain names need no quotes (`on`, `do`, `who`, `if`),
 text values are in quotes, single or double, and a trailing comma or a `//` comment is fine. Strict JSON, with every
@@ -58,6 +59,39 @@ button is there when another part of the settings applies. With
 the whole item ([where you edit](midi-next-Authoring-and-Overlays#where-you-edit)). Midi QOL World's objects keep
 their rules in the object's own settings, or in the item view with the Editor.
 
+### The rules editor
+
+Wherever a document's rules are edited, they are shown the same way, a scene object's (Midi QOL World) included.
+
+**As sentences** (how the list opens). Each rule is a read-only sentence. A rule with a `label` is headed by it, with
+its words beneath; one without is named by its words: its event, whose event it is, its condition, its choice and how
+it is offered. Its actions follow in words, one line each; the actions a `save`, `check` or other action runs on its
+result are indented under it, headed "If it succeeds:" and "If it fails:", and a table's rows under the table. Each
+rule has buttons to move it up or down and to delete it; **Add a rule** at the end adds one.
+
+**As an outline.** Clicking a rule's words, or one of its actions' lines, opens that rule as an outline of its JSON
+(**Done**, the ✓ in its head, closes it again); **Show as an outline** shows every rule so, and **Show as sentences**
+goes back.
+
+- One row per key the rule has, the key's name beside its value (the key's label is its tooltip). A rule always shows
+  `on`, `if` and `do`; an action, the keys its type starts with.
+- A rule's head holds its `id`; an action's head holds its `type`, a dropdown. Changing the type starts the action
+  afresh with the new type's keys, keeping its `if`, its `label`, and its `then` / `else` when the new type has them.
+- Each block folds (the arrow in its head) to one line: its name and a summary of its keys.
+- Keys that hold a block are indented under their key: a rule's `do`, an action's `then` and `else`, a group of keys
+  (`limit`, `cost`, `near`...), and lists of records (a list of `who`, an `examine`'s results), whose records have
+  their own add and delete buttons. An "Add an action…" dropdown ends each list of actions.
+- A dashed dropdown at the end of each block, "+ key, key, key…", lists the keys that block's type takes and it lacks.
+  Picking one adds its row; nothing is stored until it has a value.
+- The × at the end of a row removes that key. The keys always shown have none.
+- A condition (`if`, a `who` filter, a `value`) keeps its condition builder and editor buttons. A key with a fixed set
+  of values is a dropdown, or a tag list where it takes several; the names of the item's activities and effects stand
+  for their ids.
+- A key no field knows, or a value its field can't show, is shown and edited as its JSON.
+
+Two kinds of editing are in the [Midi QOL Editor](https://github.com/tposney/midi-qol-editor) module, not midi
+itself: editing inside a sentence (inputs in the words of an opened action) and the inspector's condition-builder rows.
+
 ## 2. A rule's parts
 
 ```js
@@ -91,7 +125,9 @@ their rules in the object's own settings, or in the item view with the Editor.
 taken, before any of its actions run. To ask the player something in the middle of the actions (after a failed
 save, say), use the `ask` action instead.
 
-Actions that roll (`save`, `check`, `use`) take `then` (on a success / a hit) and `else` lists of further actions.
+Actions with a result (`save`, `check`, `use`, `ask`, `move` and others) take `then` (on a success) and `else` (on a
+failure): lists of further actions. Which actions have a result, and what it is:
+[then and else](midi-next-Action-Reference#then-and-else).
 
 ## 3. Worked examples
 
@@ -177,7 +213,23 @@ and on the save activity, the caster's alignment changes the damage type:
 ```
 
 `use` runs another activity of the item, with its normal card, save and damage. Rules on an activity that places an
-area hear that area's events (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.ended`).
+area hear that area's events (`area.entered`, `area.left`, `area.turnStart`, `area.turnEnd`, `area.ended`). The
+choices made as the area was placed are kept on it: its rules read them as `choices.<id>`.
+
+### A glyph that explodes once (Glyph of Warding's explosive rune)
+
+On the activity that inscribes the glyph (a hidden 10-foot circle). The first chosen creature to step onto it sets off
+the *Explosive Rune* activity, a 20-foot sphere placed at the glyph's centre, and the glyph ends. `event.moved` is false
+for a creature already there as the glyph appeared.
+
+```js
+{
+  id: "explode",
+  on: "area.entered",
+  if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(event.creature.system.details?.type?.value))",
+  do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }]
+}
+```
 
 ### Regeneration that fire and acid stop (a Troll's, on its Regeneration effect)
 
@@ -336,8 +388,8 @@ that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an eff
 
 A `near` rule hears events about creatures within the distance: here, a creature within 5 ft that hits someone else.
 `B0d2x2p98X9D3vRh` is the Halted effect's id on the Sentinel feat (the same id in the SRD and the PHB's packs).
-You don't type it: in the rule editor the effect action's **What** list shows the item's effects by name (and the
-conditions), and storing the choice stores the effect's id. The id appears only in the rule text. A rule you write by
+You don't type it: in the rules editor the effect action's `what` dropdown lists the item's effects by name (and the
+conditions), and picking one stores the effect's id. The id appears only in the rule text. A rule you write by
 hand for your own item can name the effect instead (`what: "Halted"`): midi tries `what` as an id first, then as the
 name of one of the item's effects. Sentinel's overlay keeps the id because it is shipped content: dnd5e gives effects no
 identifier, and a translated world (Babele) renames the effect, which would break a name. To read an id by hand, open
@@ -465,37 +517,54 @@ their `damageChange` and `transfer` apply; a creature whose damaging rules are a
 
 ## 5. Actions
 
-The full list, with every action's fields, is [rule actions](https://github.com/tposney/midi-qol/blob/midi-next/docs/api/rule-actions.md); the form in the entry editor shows each action's fields too.
+Each action's parameters, defaults, where it can act and its `then` / `else`: the [Action reference](midi-next-Action-Reference).
 
 Looking for `offer` or `choose`? They are parts of the rule, not actions: [section 7](#7-offers-costs-limits-and-choices).
 
 | Action | Does |
 |---|---|
-| `damage`, `heal` | Roll and apply damage or healing (`formula`, `damageType`, `to`). In a use, added to the use's damage; outside one (a turn start, a death) dealt at once. `as` keeps the total for later rules as `@rolls.<as>` |
-| `save`, `check` | Someone rolls (`ability`, `skill`, `dc`, or an `activity`'s); `then` / `else` on the result |
-| `use` | Use an activity (`activity`, `item`, `to`): its own card, rolls and effects |
-| `effect` | Apply or remove an effect or status (`mode`, `what`, `to`, `expiry`, `dependsOn`). Removing, `what: "event.effect"` is only the effect the event is about (`gainsCondition`'s: Protection from Evil and Good) |
-| `end` | End the effect holding the rule |
-| `modifier` | Advantage, disadvantage, auto-success, minimums, criticals on rolls |
-| `bonus` | Add to, reroll, or change the mode of a roll as it is made |
-| `damageChange` | Change damage about to be taken (flat, percent, multiplier; by type) |
-| `change` | Change the use: activation, range, duration, components, spell level, damage type, damage die |
-| `retarget`, `fails` | Redirect an attack; make a use or its trigger fail (Counterspell) |
-| `transfer` | Pass damage taken to someone else (Warding Bond) |
-| `move`, `moveArea` | Push, pull, slide, place beside; move an area |
-| `opportunityAttack`, `grantAttacks` | Offer a reaction attack; grant extra attacks |
-| `state`, `count`, `tally` | Keep counts on the effect or creature |
-| `roll`, `table`, `ask` | Roll a value, draw from a table, ask the player (`ask` asks at that point in the actions; a rule's `choose` asks as it is taken) |
-| `update` | Set one stored field of an actor (or its token) to a value or formula (Spare the Dying's death saves); refused for derived fields and a token's position |
-| `drop` | The subject drops items (a choice's answer): unequipped, or put on the ground by a module such as Midi QOL World (Command, Fear) |
-| `enchant`, `restoreSlots`, `hide`, `search`, `hideToken` | As named |
-| `macro` | Run a macro when nothing above says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
-| `abort` | Stop the use before anything is spent; at `spendingReaction`, the reaction isn't spent |
-| `actionSave` | The bearer can repeat an effect's save by spending its action (`dialog` at its turn start, or a `roll` card); a success ends the effect. What an OverTime `actionSave=` becomes |
-| `cover`, `perception` | Answers at the `cover`, `area.cover` and `perception` events: the target's cover from this use (`level`, or the levels it `ignore`s: Sacred Flame), or whether a creature gains from being Invisible (`invisible: false`: Shining Smite) |
-| `reactionOffers` | At the `reactionOffers` event: change what the bearer's reaction prompt offers (`keep`, `remove`, `add`, `replace`) |
-| `designate` | At `use.configure`: a choice's creatures become the use's chosen ones (its target condition's and its area's rules'), in place of those targeted |
-| `whisper` | A chat message to the GMs and the owners of `to`'s creatures (default the bearer): `text`, with `value` (an expression, edited in the condition editor) where it says `{{value}}`; other `{{ expression }}` parts are filled in; a list is one item per line (Detect Evil and Good) |
+| [`abort`](midi-next-Action-Reference#abort) | Stop the use before anything is spent (`use.configure`); at `spendingReaction`, the reaction isn't spent; at `leavesDistance`, the move stops |
+| [`actionSave`](midi-next-Action-Reference#actionsave) | What an OverTime `actionSave=` becomes: the bearer repeats the effect's save by spending its action. Written by the conversion, not by hand |
+| [`ask`](midi-next-Action-Reference#ask) | Ask the player at that point in the actions; the answer is `choices.<id>` |
+| [`bonus`](midi-next-Action-Reference#bonus) | Add to, reroll, replace, give advantage to, or decide a roll as it is made; at roll events, a row in the roll bonus prompt |
+| [`change`](midi-next-Action-Reference#change) | Change the use: activation, range, duration, components, school, spell level, save DC, damage type, damage die |
+| [`check`](midi-next-Action-Reference#check) | An ability or skill check against a DC, or an activity's; `then` / `else` on the result |
+| [`count`](midi-next-Action-Reference#count) | OverTime's save and fail counts: end the effect, or make it permanent, after so many |
+| [`cover`](midi-next-Action-Reference#cover) | The target's cover from this use (`level`), or the cover the use ignores (Sacred Flame) |
+| [`damage`](midi-next-Action-Reference#damage) | Damage: added to the use's damage, an effect's damage each turn, or dealt at once. `as` keeps the total as `@rolls.<as>` |
+| [`damageChange`](midi-next-Action-Reference#damagechange) | Change damage about to be taken (extra, flat, percent, multiplier, a floor; by type) |
+| [`designate`](midi-next-Action-Reference#designate) | At `use.configure`: a choice's creatures become the use's chosen ones |
+| [`drop`](midi-next-Action-Reference#drop) | The creatures drop items (a choice's answer): unequipped, or on the ground with Midi QOL World (Command, Fear) |
+| [`effect`](midi-next-Action-Reference#effect) | Apply or remove a status, an item's effect, what the item applied, `event.effect`, or effects by a filter (dispel) |
+| [`enchant`](midi-next-Action-Reference#enchant) | Put an enchant activity's enchantment on one of the holder's items, or take it off |
+| [`end`](midi-next-Action-Reference#end) | End the effect holding the rule; at an area's event, end that area |
+| [`fails`](midi-next-Action-Reference#fails) | Make a use fail, its consumption handed back: the rule's own, or the one a reaction answers (Counterspell) |
+| [`grantAttacks`](midi-next-Action-Reference#grantattacks) | Grant extra attacks this turn |
+| [`heal`](midi-next-Action-Reference#heal) | Healing: added to the use's, or healed at once |
+| [`hide`](midi-next-Action-Reference#hide) | The user takes the Hiding condition with its check's total as the DC to find it |
+| [`hideToken`](midi-next-Action-Reference#hidetoken) | Hide or show tokens from players |
+| [`macro`](midi-next-Action-Reference#macro) | Run a macro when nothing else says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
+| [`modifier`](midi-next-Action-Reference#modifier) | Advantage, disadvantage, auto-success, minimums, criticals on rolls, before they are made |
+| [`move`](midi-next-Action-Reference#move) | Push, pull, slide; place inside, beside or outside |
+| [`moveArea`](midi-next-Action-Reference#movearea) | The user moves the area the item placed (Moonbeam) |
+| [`opportunityAttack`](midi-next-Action-Reference#opportunityattack) | Offer the holder's opportunity attack against the event's creature |
+| [`perception`](midi-next-Action-Reference#perception) | Whether a creature gains from being Invisible in this use (Shining Smite) |
+| [`reactionOffers`](midi-next-Action-Reference#reactionoffers) | Change what the holder's reaction prompt offers (War Caster) |
+| [`restoreSlots`](midi-next-Action-Reference#restoreslots) | Regain spell slots (Arcane Recovery) |
+| [`retarget`](midi-next-Action-Reference#retarget) | Redirect an attack (Sanctuary) |
+| [`roll`](midi-next-Action-Reference#roll) | Roll a value and keep it as `rolls.<as>` |
+| [`save`](midi-next-Action-Reference#save) | A save against a DC, the save that applied the effect, or an activity's; `then` / `else` on the result |
+| [`search`](midi-next-Action-Reference#search) | The user's check searches; what it finds is revealed |
+| [`state`](midi-next-Action-Reference#state) | Keep counts on the effect or the area (`entry.counts`) |
+| [`table`](midi-next-Action-Reference#table) | Draw from a table; the row's actions run |
+| [`tally`](midi-next-Action-Reference#tally) | A running total on the creature for the turn or round (`tallies.<name>`) |
+| [`transfer`](midi-next-Action-Reference#transfer) | Pass damage about to be taken to someone else or a pool (Warding Bond, Arcane Ward) |
+| [`update`](midi-next-Action-Reference#update) | Set one stored field of an actor or its token (Spare the Dying's death saves) |
+| [`use`](midi-next-Action-Reference#use) | Use an activity: its own card, rolls and effects; at an area's event, on the creature in it; `place: "area"` for a trap's burst |
+| [`whisper`](midi-next-Action-Reference#whisper) | A chat message to the GMs and the owners of `to`'s creatures, with expressions filled in (Detect Evil and Good) |
+
+With **Midi QOL World**, a scene object's rules also have `door`, `examine`, `objectState`, `reveal`, `show`, `sound`,
+`texture` and `trap`: [Midi QOL World's object actions](midi-next-Action-Reference#5-midi-qol-worlds-object-actions-8).
 
 Modules add their own actions (`MidiQOL.entries.registerAction`); they appear in the editor beside midi's.
 
@@ -520,7 +589,7 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `hasEffect(creature, ref)` | the creature has an effect from an item (by identifier) or a copy of an item effect (by id): [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names) |
 | `canSee(creature, other)`, `seesPoint(creature, point)` | sight by midi's senses, walls and darkness |
 | `nearby({ within, of, filter, wallsBlock })` | the creatures within `within` feet of `of` (default the rule's creature) that pass `filter` (a function of the actor); `wallsBlock: true` leaves out those a wall that blocks movement separates from it |
-| `bearing(creature, other)` | where `other` is from `creature`: `"20 ft north-east"` |
+| `bearing(creature, other)` | where `other` is from `creature`: `{ distance, units, heading, point }` (heading in degrees clockwise from north; point the nearest of 8 compass points); as text `"20 ft north-east"` |
 | `held(creature)` | the ids of the items in the creature's hands |
 | `actor.economy` | `used` and `left` (`action`, `bonus`, `reaction`), `movement` |
 | `config.<key>` | the item's settings (`flags.midi-qol.configSpec`) |
@@ -616,7 +685,7 @@ the GM's priorities in the Rule Sources setting decide which one stands. An item
 
 ## 9. Checking a rule
 
-- The entry editor's sentence view reads the rule back in words. If the sentence is wrong, the rule is wrong.
+- The rules editor's sentences read the rule back in words. If the sentence is wrong, the rule is wrong.
 - `MidiQOL.entries.of(item)`: every rule an item has, with its source (its own, an overlay's, a module's).
 - `MidiQOL.entries.problems(document)`: rules the schema can't hold (an unknown action, a bad field).
 - `MidiQOL.entries.listening(actor)`: which of a creature's items and effects answer which events.
