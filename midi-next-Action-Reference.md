@@ -92,9 +92,9 @@ An action is `{ type, ...its parameters }`. Every action may also have:
 | Key | Meaning |
 |---|---|
 | `type` | The registered action ([section 4](#4-midis-actions-38)). An action of a type that isn't registered is skipped with a console warning |
-| `if` | A condition: the action (and its `then` / `else`) runs only when it holds |
+| `if` | A condition: the action (and its branches) runs only when it holds |
 | `on` | On a rule with several events: the action runs only at this one |
-| `then`, `else` | Lists of actions run on the action's result, for the actions that have one (below) |
+| `then`, `else` | Lists of actions run on the action's result, for the actions that have one (below). `save`, `check` and `use` name theirs by the roll: `ifSaved` / `ifFailed`, `ifPassed` / `ifFailed`, `ifHit` / `ifMissed` |
 
 `label` is a parameter of many actions (each section lists it where it is one): what the action's card, prompt or note
 calls it. Left out, the name of the document holding the rule is used.
@@ -104,13 +104,27 @@ At one of a use's events about all its targets (not one target), an action with 
 
 ### then and else
 
-An action's handler reports a result; `then` runs on a success and `else` on a failure. An action with no result runs
-neither. These actions report one:
+An action's handler reports a result; one branch runs on a success and the other on a failure. An action with no
+result runs neither.
+
+The actions that roll name their branches by the roll:
+
+| Action | On a success | On a failure |
+|---|---|---|
+| `save` | `ifSaved`: every creature saved (with `to`) | `ifFailed`: any of them failed |
+| `check` | `ifPassed`: every creature passed (with `to`) | `ifFailed`: any of them failed |
+| `use`, of a save activity | `ifSaved`: every subject saved | `ifFailed`: any subject failed its save |
+| `use`, of a check activity | `ifPassed`: every subject passed | `ifFailed`: any subject failed its check |
+| `use`, of an attack with no save | `ifHit`: it hit any subject | `ifMissed`: it hit none |
+
+A `use` takes its branches once the triggered use has completed when run at a use event (see [`use`](#use)); a `use` of
+an activity that rolls none of these takes no branch. These actions take no `then` / `else`.
+
+The other actions with a result take `then` (success) and `else` (failure):
 
 | Action | `then` runs when | `else` runs when |
 |---|---|---|
 | `ask` | the player answered | the choice was closed, or there is no use to ask in |
-| `check`, `save` | the roll succeeded (every creature, with `to`) | it failed (any of them) |
 | `counter` | the count was added to or set | nothing was counted (no name, adding 0, or nowhere to keep it) |
 | `drop` | some item was dropped | nothing was dropped |
 | `grantAttacks` | the attacks were granted | the count came to 0, or there is no creature |
@@ -122,14 +136,18 @@ neither. These actions report one:
 | `retarget` | the attack was redirected | never |
 | `search` | the search found something | it found nothing |
 | `tell` | the message was sent | there was nothing to say (the text came out blank and there is no page) |
-| `use` | every subject saved, or an attack with no save hit (at a use event, once the triggered use has completed: see [`use`](#use)) | any subject failed its save, or the attack missed |
 | `examine` (Midi QOL World) | the total met the lowest DC | it didn't |
 
-A save or check with no DC or ability to roll, a `use` where no subject made a save, and an `examine` with no
-results report nothing.
+A save or check with no DC or ability to roll, a `use` where no subject made its save or check, and an `examine` with
+no results report nothing.
 
-The editor offers `then` and `else` on `save`, `check`, `use`, `counter`, `ask`, `grantAttacks`, `move`,
-`opportunityAttack` and `retarget`. On the other actions above they still run, but the editor shows them as JSON.
+A branch key an action's type doesn't take (`then` on a `save`) never runs; the rule checker
+(`MidiQOL.entries.problems`) reports it: "rule 1.do[3].then: save takes ifSaved / ifFailed".
+`MidiQOL.entries.branchKeys(type)` gives the keys a type takes (every branch key with no type).
+
+The editor offers branches on `save`, `check`, `use` (each its named ones; `use` all five), `counter`, `ask`,
+`grantAttacks`, `move`, `opportunityAttack` and `retarget`. On the other actions above they still run, but the editor
+shows them as JSON.
 
 ## 3. Words used on this page
 
@@ -156,8 +174,8 @@ The editor offers `then` and `else` on `save`, `check`, `use`, `counter`, `ask`,
 
 ## 4. midi's actions (38)
 
-Alphabetical by type. Each lists its label in the editor, its parameters (beside `type`, `if`, `on`, `then` and
-`else`), where it can act, and what it does elsewhere. In the tables, **Default** is what applies when the key is left
+Alphabetical by type. Each lists its label in the editor, its parameters (beside `type`, `if`, `on` and its
+branches), where it can act, and what it does elsewhere. In the tables, **Default** is what applies when the key is left
 out; "editor: …" is the value a new action starts with in the editor. A key marked *needed* has no default: without it
 the action does nothing.
 
@@ -290,10 +308,10 @@ At any other event it changes nothing and warns in the console.
 
 **Where:** the same paths as [`save`](#save), tried in the same order.
 
-**Branches:** `then` on a success, `else` on a failure (any creature's, with `to`).
+**Branches:** `ifPassed` on a success, `ifFailed` on a failure (any creature's, with `to`).
 
 ```js
-{ id: "free", on: "action", label: "Break free", do: [{ type: "check", skill: ["ath", "acr"], dc: "@entry.origin.dc", then: [{ type: "end" }] }] }
+{ id: "free", on: "action", label: "Break free", do: [{ type: "check", skill: ["ath", "acr"], dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }] }
 ```
 
 ### `count`
@@ -310,11 +328,11 @@ reaches the count, applies `replacement` and then ends the effect or makes it pe
 | `reset` | number | | The other count starts again at this |
 | `only` | `reset` | | Only reset (set this count to `reset`), counting nothing |
 
-**Where:** only on an effect; elsewhere nothing. Usually in a save's `then` / `else`.
+**Where:** only on an effect; elsewhere nothing. Usually in a save's `ifSaved` / `ifFailed`.
 
 ```js
 { id: "petrify", on: "turnEnd", do: [{ type: "save", applying: true,
-  then: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], else: [{ type: "count", counts: "fails", max: 3, mode: "permanent", replacement: "petrified" }] }] }
+  ifSaved: [{ type: "count", counts: "saves", max: 3, mode: "remove" }], ifFailed: [{ type: "count", counts: "fails", max: 3, mode: "permanent", replacement: "petrified" }] }] }
 ```
 
 ### `counter`
@@ -774,7 +792,7 @@ with an area. Elsewhere it warns and does nothing.
 
 ```js
 { id: "ward", on: "targeted", do: [{ type: "save", ability: "wis", dc: "@entry.origin.dc", by: "source",
-  else: [{ type: "retarget", to: "choose", orLose: true }] }] }
+  ifFailed: [{ type: "retarget", to: "choose", orLose: true }] }] }
 ```
 
 ### `roll`
@@ -820,13 +838,13 @@ with an area. Elsewhere it warns and does nothing.
 An activity's own save (its DC, damage and effects) is rolled with [`use`](#use): at a use event `{ type: "use",
 activity: "<id>", to: "hitTargets", consume: false, configure: false }`, a triggered use run when the use completes
 (`to: "target"` only at an event about one target, such as `use.target.each`);
-elsewhere `{ type: "use", activity: "<id>" }`, used at once with nothing consumed. Its `then` / `else` follow the
+elsewhere `{ type: "use", activity: "<id>" }`, used at once with nothing consumed. Its `ifSaved` / `ifFailed` follow the
 subjects' saves.
 
-**Branches:** `then` on a success, `else` on a failure (any creature's, with `to`).
+**Branches:** `ifSaved` on a success, `ifFailed` on a failure (any creature's, with `to`).
 
 ```js
-{ id: "close-wound", on: "turnEnd", do: [{ type: "save", ability: ["con"], dc: "15", then: [{ type: "end" }] }] }
+{ id: "close-wound", on: "turnEnd", do: [{ type: "save", ability: ["con"], dc: "15", ifSaved: [{ type: "end" }] }] }
 ```
 
 ### `search`
@@ -973,9 +991,10 @@ activity's own save or check.
   area's centre. Here `this` is the rule's own activity (an activity's rule) or the activity whose use applied the effect (an effect's rule); an item's rule names the activity.
 - **`overtime`** (no `activity`): on an effect at `turnStart` / `turnEnd`, that ActivityOverTime change.
 
-**Branches:** for an activity with a save, `then` when every subject saved, `else` when any failed; for an attack
-with no save, `then` on a hit, `else` on a miss; a use with neither takes no branch. At a use event the branch is
-taken once the triggered use has completed.
+**Branches:** by what the activity rolls: a save activity `ifSaved` when every subject saved, `ifFailed` when any
+failed; a check activity `ifPassed` / `ifFailed` the same way; an attack with no save `ifHit` when it hit any subject,
+`ifMissed` when it hit none. A use of an activity that rolls none of these takes no branch, and `use` takes no
+`then` / `else`. At a use event the branch is taken once the triggered use has completed.
 
 ```js
 { id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] }
@@ -1098,7 +1117,8 @@ out plays it to everyone.
 
 A module registers its own actions with `MidiQOL.entries.registerAction(type, handler, { model, label, ... })`; they
 appear in the editor beside midi's, with the fields their model gives. Its handler's result picks `then` or `else` as
-midi's do.
+midi's do: `{ success }`. A handler that rolls returns `{ success, rolled: "save" | "check" | "attack" }` to pick that
+roll's pair instead (`ifSaved` / `ifFailed`, `ifPassed` / `ifFailed`, `ifHit` / `ifMissed`).
 
 Registered for a type that already exists, a handler takes that action's place: it is given the previous handler as
 `run.base`, to hand on what it doesn't do itself (Midi QOL World's `show` acts on the scene's documents and passes a

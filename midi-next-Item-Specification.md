@@ -44,7 +44,7 @@ interface Entry {
   choose?: {...};               // ask for targets or a value first
   limit?: { per: "turn" | "round" | "combat" | "use" | "effect" | "day" | "total", max?: number };
   group?: string;               // one per group per use ("metamagic"); groupLimit: how many
-  do: Action[];                 // { type, ...fields }; each may have its own `if`, and `then` / `else` on a save, check or use
+  do: Action[];                 // { type, ...fields }; each may have its own `if`, and branches (`then` / `else`; a save `ifSaved` / `ifFailed`...)
 }
 ```
 
@@ -69,7 +69,7 @@ Ensnaring Strike's effect, on the creature it restrains:
     label: "Break free (Athletics)",
     on: "action",
     who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }],
-    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", then: [{ type: "end" }] }]
+    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }]
   }
 ]
 ```
@@ -125,7 +125,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 |---|---|
 | Damage and healing | `damage`, `heal`, `damageChange` (reduce, multiply, by type), `transfer` (to someone else) |
 | Rolls | `bonus`, `modifier` (advantage, success, and the rest), `roll` (dice later actions test), `table`, `ask` (a question after earlier actions) |
-| Saves and checks | `save`, `check`, `actionSave`, each with `then` / `else` |
+| Saves and checks | `save` (`ifSaved` / `ifFailed`), `check` (`ifPassed` / `ifFailed`), `actionSave` |
 | Other activities | `use` (another activity, on chosen or nearby creatures, chaining; an activity's own save or check), `grantAttacks`, `opportunityAttack`, `reactionOffers` |
 | Effects | `effect` (apply or remove, a condition included), `end` (this effect) |
 | The use itself | `change` (range, duration, components, save DC, spell level, damage type or die), `retarget`, `fails`, `abort`, `designate` (a choice's creatures are the chosen ones) |

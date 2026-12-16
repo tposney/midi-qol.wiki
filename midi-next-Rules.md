@@ -76,9 +76,9 @@ goes back.
 - One row per key the rule has, the key's name beside its value (the key's label is its tooltip). A rule always shows
   `on`, `if` and `do`; an action, the keys its type starts with.
 - A rule's head holds its `id`; an action's head holds its `type`, a dropdown. Changing the type starts the action
-  afresh with the new type's keys, keeping its `if`, its `label`, and its `then` / `else` when the new type has them.
+  afresh with the new type's keys, keeping its `if`, its `label`, and its branches when the new type has them.
 - Each block folds (the arrow in its head) to one line: its name and a summary of its keys.
-- Keys that hold a block are indented under their key: a rule's `do`, an action's `then` and `else`, a group of keys
+- Keys that hold a block are indented under their key: a rule's `do`, an action's branches, a group of keys
   (`limit`, `cost`, `near`...), and lists of records (a list of `who`, an `examine`'s results), whose records have
   their own add and delete buttons. An "Add an action…" dropdown ends each list of actions.
 - A dashed dropdown at the end of each block, "+ key, key, key…", lists the keys that block's type takes and it lacks.
@@ -126,8 +126,9 @@ itself: editing inside a sentence (inputs in the words of an opened action) and 
 taken, before any of its actions run. To ask the player something in the middle of the actions (after a failed
 save, say), use the `ask` action instead.
 
-Actions with a result (`save`, `check`, `use`, `ask`, `move` and others) take `then` (on a success) and `else` (on a
-failure): lists of further actions. Which actions have a result, and what it is:
+Actions with a result take lists of further actions to run on it. `save` takes `ifSaved` / `ifFailed`, `check`
+`ifPassed` / `ifFailed`, and `use` the pair for what its activity rolls (an attack's `ifHit` / `ifMissed`); the others
+(`ask`, `move` and more) take `then` (on a success) and `else` (on a failure). Which actions have a result, and what it is:
 [then and else](midi-next-Action-Reference#then-and-else).
 
 ## 3. Worked examples
@@ -182,7 +183,7 @@ that holds the rule. That leaves the caster free to move Hex to a new target.
         ability: "wis",
         dc: "@entry.origin.dc",
         by: "source",
-        else: [{ type: "retarget", to: "choose", orLose: true }]
+        ifFailed: [{ type: "retarget", to: "choose", orLose: true }]
       }
     ]
   },
@@ -259,7 +260,7 @@ of the damage's own update, so it costs no extra database write.
   {
     id: "close-wound",
     on: "turnEnd",
-    do: [{ type: "save", ability: ["con"], dc: "15", then: [{ type: "end" }] }]
+    do: [{ type: "save", ability: ["con"], dc: "15", ifSaved: [{ type: "end" }] }]
   }
 ]
 ```
@@ -278,7 +279,7 @@ of the damage's own update, so it costs no extra database write.
     label: "Break free (Athletics)",
     on: "action",
     who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }],
-    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", then: [{ type: "end" }] }]
+    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }]
   }
 ]
 ```
@@ -519,7 +520,7 @@ their `damageChange` and `transfer` apply; a creature whose damaging rules are a
 
 ## 5. Actions
 
-Each action's parameters, defaults, where it can act and its `then` / `else`: the [Action reference](midi-next-Action-Reference).
+Each action's parameters, defaults, where it can act and its branches: the [Action reference](midi-next-Action-Reference).
 
 Looking for `offer` or `choose`? They are parts of the rule, not actions: [section 7](#7-offers-costs-limits-and-choices).
 
@@ -530,7 +531,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`ask`](midi-next-Action-Reference#ask) | Ask the player at that point in the actions; the answer is `choices.<id>` |
 | [`bonus`](midi-next-Action-Reference#bonus) | Add to, reroll, replace, give advantage to, or decide a roll as it is made; at roll events, a row in the roll bonus prompt |
 | [`change`](midi-next-Action-Reference#change) | Change the use: activation, range, duration, components, school, spell level, save DC, damage type, damage die |
-| [`check`](midi-next-Action-Reference#check) | An ability or skill check against a DC; `then` / `else` on the result (an activity's own check: `use`) |
+| [`check`](midi-next-Action-Reference#check) | An ability or skill check against a DC; `ifPassed` / `ifFailed` on the result (an activity's own check: `use`) |
 | [`count`](midi-next-Action-Reference#count) | OverTime's save and fail counts: end the effect, or make it permanent, after so many |
 | [`counter`](midi-next-Action-Reference#counter) | Add to or set a count kept on the rule's effect, the use's area, or the creature for a turn or round (`counts.<name>`) |
 | [`cover`](midi-next-Action-Reference#cover) | The target's cover from this use (`level`), or the cover the use ignores (Sacred Flame) |
@@ -555,7 +556,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`restoreSlots`](midi-next-Action-Reference#restoreslots) | Regain spell slots (Arcane Recovery) |
 | [`retarget`](midi-next-Action-Reference#retarget) | Redirect an attack (Sanctuary) |
 | [`roll`](midi-next-Action-Reference#roll) | Roll a value and keep it as `rolls.<as>` |
-| [`save`](midi-next-Action-Reference#save) | A save against a DC, or the save that applied the effect; `then` / `else` on the result (an activity's own save: `use`) |
+| [`save`](midi-next-Action-Reference#save) | A save against a DC, or the save that applied the effect; `ifSaved` / `ifFailed` on the result (an activity's own save: `use`) |
 | [`search`](midi-next-Action-Reference#search) | The user's check searches; what it finds is revealed |
 | [`show`](midi-next-Action-Reference#show) | Hide or show tokens from players (with Midi QOL World, an object's scene documents too) |
 | [`table`](midi-next-Action-Reference#table) | Draw from a table; the row's actions run |

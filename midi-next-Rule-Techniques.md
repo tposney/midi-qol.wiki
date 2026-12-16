@@ -135,12 +135,12 @@ configSpec: [
 - `"@config.<key>"` is read where a rule names an activity (a `use` action's, or the rule's own `activity`), an effect
   (`effect` actions' `what` and `dependsOn`, an `enchant` action's `profile`) or a status (`what`); a setting holding
   several values gives them all to `what`.
-- **A second save only if the first fails**: the first `use` action's `else` (its `then` when the target saves). At one of
+- **A second save only if the first fails**: the first `use` action's `ifFailed` (its `ifSaved` when the target saves). At one of
   the use's own events the follow-up runs when the use completes, and its branch after it:
 
 ```js
 do: [{ type: "use", activity: "@config.first", to: "target",
-       else: [{ type: "use", activity: "@config.second", to: "target" }] }]
+       ifFailed: [{ type: "use", activity: "@config.second", to: "target" }] }]
 ```
 
 - **The same rules twice on one item**: give each set's settings a `scope` and its rules the same `settings`. A scoped
@@ -369,7 +369,7 @@ Outside combat the count runs until the next combat starts.
 {
   on: "spendingReaction",
   who: { is: "self" },
-  do: [{ type: "use", activity: "<check activity id>", then: [{ type: "abort" }] }]
+  do: [{ type: "use", activity: "<check activity id>", ifPassed: [{ type: "abort" }] }]
 }
 ```
 

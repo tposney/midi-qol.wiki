@@ -153,7 +153,7 @@ class SummonWolvesModel extends foundry.abstract.DataModel {
 }
 MidiQOL.entries.registerAction("summonWolves", async ({ action, found, context, conditionData }) => {
   // action.count, action.to; found.actor is whose rule it is; context.workflow, context.target, context.event
-  return { success: true };                       // picks `then` / `else`
+  return { success: true };                       // picks `then` / `else`; add rolled: "save" | "check" | "attack" for that roll's pair
 }, { label: "Summon wolves", model: SummonWolvesModel, initial: { count: "2", to: "self" } });
 ```
 
