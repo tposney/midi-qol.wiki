@@ -9,6 +9,13 @@ A **rule** is a few lines of data saying *when* something happens, *whose* event
 *what* midi then does. midi runs it itself: no macro, no hook, nothing to install. Many automations that needed a macro
 before 14.20 are now a rule or two, and the rules for every sample item in Midi QOL Content are short enough to read.
 
+Where a rule is kept decides when it can run at all, before its event or its condition is looked at. A rule on an
+**item** runs while the creature has the item (a weapon or armour equipped, an attuned item attuned). A rule on an
+**effect** runs only while that effect is active on a creature, so applying and ending the effect switches the rule on
+and off. A rule on an **area** or a scene **object** (a door, a tile, a region) runs only for the creatures that enter
+the area or use the object. Choosing the home is the first control over which rules fire:
+[when a rule is active](#when-a-rule-is-active).
+
 The rules editor lists each rule as a sentence ("When the bearer is hit, if the attacker is the one who applied this,
 deal 1d6 necrotic damage to the target") and edits it as an outline of its keys ([the rules editor](#the-rules-editor)).
 This guide shows rules as **rule text**: short, and exactly what you paste into an effect change or a module's code.
@@ -47,9 +54,41 @@ activity, an effect or a placed object can each carry its own rules.
 | **Object** | a module's own field (Midi QOL World: `flags.midi-qol-world.interactable.entries` on a tile, door, region...) | the creature acting | a lever that opens a door; a chest's trap; an inscription to read; a pressure plate |
 | **Registry / overlay** | `MidiQOL.rules.register`, or an overlay item in a compendium | as the home it names | a module automating an item it doesn't ship: matched by the item's identifier (section 8) |
 
-An item's rules count only while it is in use (a weapon or armour equipped, an attuned item attuned). An effect's rules
-count only while the effect is active. An item's effects carry their rules to whoever they are applied to: Hex's
-"Hexed" effect brings its rules onto the target.
+### When a rule is active
+
+A rule is only looked at when its home is in play. That is checked first; the rule's `on`, `who` and `if` are read
+only for the rules that pass it.
+
+| Home | Its rules are read | So the rule stops when |
+|---|---|---|
+| **Item**, about its own uses (no `who`, at a `use.` event) | whenever the item is used, equipped or not | never: using the item is what triggers it |
+| **Item**, about its owner (`who: self`, a creature `near`, or no `who` at an event that isn't a use's) | while the item is on the creature and in use: a weapon or piece of equipment is equipped, and an item that requires attunement is attuned. Any other item (a feat, a spell, a consumable): for as long as the creature has it | it is unequipped, its attunement ends, or it leaves the creature |
+| **Activity** | as its item's. A rule about its own uses hears that activity's uses only, not the item's other activities' | as its item's |
+| **Enchantment** | while the enchantment is applied to an item and active; then as that item's own rules | the enchantment ends or is disabled |
+| **Effect** | while the effect is applied and active on a creature: not disabled, and not suppressed (dnd5e suppresses the effects of an unequipped or unattuned item). The creature it is on is the rule's `bearer` | the effect ends, expires, is disabled or is suppressed |
+| **Actor** | always | never |
+| **Area** (the rules of the activity that placed it, and of its item, at `area.` events) | for each creature the area's settings let in (who it affects, reach, line of effect) that enters, leaves, moves in, or starts or ends its turn in the area, while the activity's region behaviour is on | the area is removed |
+| **Object** (Midi QOL World: a tile, door, light, region...) | when a creature uses the object, or opens the door, or enters the region: the object's rules run for that creature, and no other object's | the object is deleted, or its own state says so (a rule's `if` on `event.object.state`) |
+
+What follows from this:
+
+- **An effect is a switch.** Rules that should apply only for a time, or only to some creatures, go on an effect: they
+  run for exactly as long as the effect is on a creature, and the effect's duration, special duration or concentration
+  ends them. Hex's damage rule is on the "Hexed" effect, so it exists only on the hexed target and only while Hex
+  lasts. The same rule on the spell itself would need a condition to find the target and nothing would end it.
+- **An item's effects carry their rules with them.** A rule on an item's effect does nothing while the effect sits on
+  the item unapplied. Applied to a target it runs there, for the target. An item's passive effect (one that transfers
+  to the item's owner) is active on the owner, so its rules run for the owner, and stop when dnd5e suppresses it.
+- **An item's rule about its owner is always on** while the item is in use. Lucky, a feat's reaction, a magic weapon's
+  bonus against dragons: there is nothing to apply. To make such a rule switchable, give it `offer: "toggle"`
+  (section 7) or move it to an effect.
+- **An effect's rule can hear its origin too.** With `who: { is: "origin" }`, or at `originTurnStart` /
+  `originTurnEnd`, a rule on an applied effect runs at the events of the creature whose use applied it, while the
+  bearer is in the combat (with no combat: on the viewed scene).
+- **A `near` rule is heard on the holder's scene.** `who: { is: "near", within: 10, of: "self" }` on an item in use or
+  an active effect runs for creatures on the same scene within that distance of its holder.
+- **Area and object rules don't belong to a creature.** They run for whoever comes to them, which is why a trap or an
+  inscription needs no effect on anyone.
 
 Where to edit them: with midi-qol alone, an activity's rules are on its **Rules** tab, and an item's and an effect's
 in the sheet's Midi QOL settings window (header menu → Rules). dnd5e's item and container sheets also have a **Midi
@@ -228,7 +267,7 @@ for a creature already there as the glyph appeared.
 {
   id: "explode",
   on: "area.entered",
-  if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(event.creature.system.details?.type?.value))",
+  if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(creature.actor.system.details?.type?.value))",
   do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }]
 }
 ```
@@ -374,7 +413,7 @@ that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an eff
   {
     id: "guardian-hit",
     on: "use.hit",
-    who: { is: "near", within: 5, of: "self", filter: "event.creature?.uuid !== self.actor?.uuid" },
+    who: { is: "near", within: 5, of: "self", filter: "creature?.actor?.uuid !== self.actor?.uuid" },
     if: "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== self.actor?.uuid)",
     do: [{ type: "opportunityAttack" }]
   },
@@ -581,7 +620,8 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | `source` | the creature acting: the attacker, the caster |
 | `target` | the target in question |
 | `origin` | the creature whose use applied the effect |
-| `event` | the event's own data: `event.kind`, `event.status`, `event.damage`, `event.creature`... `gainsCondition` adds `event.effect` and `event.originType` (the creature type of whoever made it); a save or check a rule or an over-time effect makes has `event.against` (the effect it is for: `statuses`, `originType`) at `roll.preRoll` |
+| `creature` | the creature the event is about (the mover, the creature in an area, the creature a `near` rule's event is about); undefined at an event about none |
+| `event` | the event's own data: `event.kind`, `event.status`, `event.damage`... `gainsCondition` adds `event.effect` and `event.originType` (the creature type of whoever made it); a save or check a rule or an over-time effect makes has `event.against` (the effect it is for: `statuses`, `originType`) at `roll.preRoll` |
 | `tags.use`, `tags.target` | facts about the use and the target: `kind`, `attack`, `school`, `spellSlot`, `area`, `sizeRank`... |
 | `taken.<type>`, `taken.total` | damage taken in this event |
 | `takenSinceTurn.<type>`, `.total` | damage taken since the creature's last turn started |

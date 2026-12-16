@@ -59,10 +59,10 @@ The editor shows `on`, `if` and `do` on every rule, and the rest once they have 
 | | `near` | A creature within `within` of `of`: the rule hears events about that creature |
 | `within` | number (feet), formula, or `"reach"` | For `near`: how far. `"reach"` is the holder's melee reach (on an `action` rule, the taker's) |
 | `of` | `self` (default), `origin` | For `near`: measured from the rule's creature, or from the creature whose use applied its effect |
-| `filter` | condition | For `near`: only creatures for which it holds (the creature is `event.creature`) |
+| `filter` | condition | For `near`: only creatures for which it holds (the creature is `creature`) |
 
 ```js
-{ id: "guardian", on: "use.hit", who: { is: "near", within: 5, of: "self", filter: "event.creature?.uuid !== self.actor?.uuid" },
+{ id: "guardian", on: "use.hit", who: { is: "near", within: 5, of: "self", filter: "creature?.actor?.uuid !== self.actor?.uuid" },
   do: [{ type: "opportunityAttack" }] }
 ```
 
@@ -99,8 +99,8 @@ An action is `{ type, ...its parameters }`. Every action may also have:
 `label` is a parameter of many actions (each section lists it where it is one): what the action's card, prompt or note
 calls it. Left out, the name of the document holding the rule is used.
 
-At one of a use's events about all its targets (not one target), an action with an `if` and `to: "target"` (or
-`for: "target"`) runs once for each target its condition holds for, with that target as `target`.
+At one of a use's events about all its targets (not one target), an action with an `if` and `to: "targets"` runs once
+for each target its condition holds for, as that one `target`, and its `if` is read with that target as `target`.
 
 ### then and else
 
@@ -154,7 +154,7 @@ shows them as JSON.
 - **Home**: where the rule is stored: an activity, an item, an effect, an actor, a scene object (Midi QOL World), or a
   module's registered rule or overlay ([Rules: where rules live](midi-next-Rules#1-where-rules-live)).
 - **The holder**: the creature that has the rule: an item's owner, an effect's bearer. `self` names it.
-- **source**: the creature using the activity (the attacker, the caster). `attacker` and `event.actor` are older names.
+- **source**: the creature using the activity (the attacker, the caster).
 - **Use events**: the events a use raises, where an action can add to the use: `use.configure`, `use.targeted`,
   `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.end`,
   `use.completed`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed`, `use.target.saveSucceeded`,
@@ -163,12 +163,37 @@ shows them as JSON.
   even inside a use.
 - **Area events**: `area.entered`, `area.left`, `area.turnStart`, `area.turnEnd` and `area.moved`, raised for a
   creature in the area an activity placed. `area.ended` and `area.cover` are the area's too, but are not among these.
-- **Whom a `to` names**: `self` (the holder), `target` (the event's target; at a use's event about all its targets,
-  every target), `source` (the use's user), `event.creature` (the creature the event is about; for a `near` rule, the
-  creature near the holder), `origin` (the creature whose use applied the rule's effect), `taker` (who takes an `action`
-  rule), `inside` (the creatures inside the holder: swallowed, engulfed), or a choice's id (the creatures a choice of
-  targets picked). Each action's model offers some of these in the editor; the others can be typed. `to: "target"`
-  where there is no use names nobody (with a console warning).
+- **Creature words**: one list of words names creatures, read the same way by every key that names one: `to`, `by`
+  and `move`'s `from`.
+  - `self`: the holder (an item's owner, an effect's bearer). On a `use` action at a use's events it is the holder
+    too, not the use's own token.
+  - `source`: the use's user.
+  - `target`: the one target the event is about. At an event about no single target it names nobody, with a
+    console warning. Those are a use's events about the whole use (`use.configure`, `use.targeted`, `use.attack`,
+    `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.end`,
+    `use.completed`), and events outside a use that have no target.
+  - `targets`, `hitTargets`, `missedTargets`, `failedSaves`, `saveTargets`: the use's creatures, as a set (all its
+    targets, those its attack hit, those it missed, those that failed their save, those that made it). Where there is
+    no use they name nobody, with a console warning.
+  - `origin`: the creature whose use applied the rule's effect.
+  - `creature`: the creature the event is about. For a `near` rule it is the creature near the holder. A condition
+    names it `creature` too (`creature.actor`, `creature.isAlly`, `creature.distance`).
+  - `taker`: who takes an `action` rule.
+  - `inside`: the creatures inside the holder (swallowed, engulfed).
+  - `choices.<id>`: the creatures a choice of targets picked, `<id>` naming the choice (a rule's `choose` is named
+    by the rule's id).
+
+  Each action's model offers some of these in the editor; the others can be typed. Some actions also take words of
+  their own, which are not creature words: `near`, `area` and `retarget` (`use`), `anyone` (`effect`), `choose` and
+  `none` (`retarget`), `pool` (`transfer`), `gm` and `all` (`tell`).
+
+  Older words are no longer read. Each warns once in the console with the word that replaces it: `attacker`,
+  `event.actor` and `user` are now `source`, `bearer` and `owner` are now `self`, and `event.creature` is now
+  `creature`. In `to` or `by` an older word names nobody. In `move`'s `from` it counts as left out, so the move is
+  from the source. This is about the values of `to`, `by` and `from` only: a rule's `who` is unchanged.
+
+  Conditions follow the same names. `bearer` is no longer in a condition's data: the holder is `self` (its actor is
+  `self.actor`). The creature the event is about is `creature`, where it was `event.creature`.
 - **The subjects**: whom an action acts on when it has no `to`: the event's target; else, in a use, the use's hit
   targets (an attack) or its targets; else the holder.
 
@@ -302,7 +327,7 @@ At any other event it changes nothing and warns in the console.
 | `skill` | a skill, or a list | | A skill check: the creature's best of those listed |
 | `dc` | number or formula | editor: 10 | The DC (`"@entry.origin.dc"`) |
 | `to` | whom ([section 3](#3-words-used-on-this-page)) | | Who rolls, at a use event |
-| `by` | `source`, `self` (older: `attacker`, `bearer`) | | Someone else rolls, through its owner: Sanctuary's attacker |
+| `by` | `source`, `self`, or another creature word | | Someone else rolls, through its owner: Sanctuary's attacker |
 | `label` | text | the document's name | Its name on the roll's note |
 | `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | As [`save`](#save)'s over-time fields |
 
@@ -397,21 +422,24 @@ use's own activity or item.
 |---|---|---|---|
 | `formula` | formula, or `"activity"` | *needed* (editor: `"1d6"`) | What is rolled. `"activity"`: the damage parts of the rule's `activity` (in a use only) |
 | `damageType` | damage type, or `"@choices.<id>"` | the use's | Its type |
-| `to` | whom | `target` in a use, else `self` | Who takes it |
+| `to` | whom | in a use, the event's target, else the use's targets; else `self` | Who takes it |
 | `critical` | true / false | as the use | `false`: never doubled on a critical |
 | `as` | text | | Its total is kept as `rolls.<as>` for later rules of the use |
 | `label` | text | the document's name | Its name on the card |
 | `onSave`, `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | An effect's over-time damage: see below and [`save`](#save) |
 
 **Where:**
-- **At a use event:** added to the use's damage for its targets (the event's target, else every target). Rolled at
-  once if the use's damage is already rolled. `to: "self"` deals it to the holder at once; `to: "source"` deals it to
-  the user at once when the holder isn't the user (a fire shield). At `use.target.each`, `use.end` and `use.completed`
-  it is dealt at once to the event's target, else to the hit targets (an attack) or the targets. `to:
-  "event.creature"` or another creature at a use event deals nothing (a console warning).
+- **At a use event:** added to the use's damage for the creatures `to` names: `target` (the event's one target),
+  `targets` (the use's damage targets), or one of the use's named sets (`hitTargets`, `missedTargets`, `failedSaves`,
+  `saveTargets`). Left out, it is the event's target, else the use's targets. It is rolled at once if the use's damage
+  is already rolled. `to: "self"` deals it to the holder at once. `to: "source"` deals it to the user at once when the
+  holder isn't the user (a fire shield). Any other creature word (`creature`, `origin`, `choices.<id>`) deals it at
+  once to those creatures. At `use.target.each`, `use.end` and `use.completed` it is dealt at once to the creatures
+  `to` names, else to the event's target, else to the hit targets (an attack) or the targets. `to: "target"` at an
+  event about no one target deals nothing (a console warning).
 - **On an effect, at any other event, with no `to` (or `to: "self"`):** the effect's over-time damage: a use made on
   the bearer with a card (the over-time fields apply). At a turn event this is the usual over-time damage. With a
-  `to` naming someone else (`origin`, `event.creature`) it is dealt to them at once.
+  `to` naming someone else (`origin`, `creature`) it is dealt to them at once.
 - **Anywhere else** (an item's or actor's rule at a turn, an area event, a point, an object's event): dealt at once to
   `to`, default the holder (at an area event, the area's caster).
 - Damage applied outside a use raises `damaged` (and `damaging`, `healing`) with no use: there it is dealt at once to
@@ -432,12 +460,12 @@ use's own activity or item.
 | `multiplier` | number or formula | | A multiplier (0: none taken) |
 | `damageTypes` | list of damage types | any | Only damage of these types |
 | `keepAt` | number or formula | | The creature is left at least this many hit points |
-| `for` | `target`, or a choice of targets' id | the event's target, else every target | Whose damage |
+| `to` | `target`, `targets`, or `choices.<id>` | the event's target, else every target | Whose damage |
 | `label` | text | the document's name | Its name on the card |
 
-**Where:** at a use event (for the event's target; else for `for`'s creatures; else every target, worked out per target
-when `amount` or `multiplier` has an `@`). At `damaging` and `healing` raised for damage dealt outside a use
-(`applyTokenDamage`, a rule's damage dealt at once), with that damage. Elsewhere nothing.
+**Where:** at a use event (for the event's target; else for the creatures of `choices.<id>`; else every target, worked
+out per target when `amount` or `multiplier` has an `@`). At `damaging` and `healing` raised for damage dealt outside a
+use (`applyTokenDamage`, a rule's damage dealt at once), with that damage. Elsewhere nothing.
 
 ```js
 { id: "cannot-heal", on: "healing", do: [{ type: "damageChange", stage: "complete", multiplier: 0, damageTypes: ["healing"] }] }
@@ -450,13 +478,13 @@ its area's rules read), in place of those targeted.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `for` | a choice's id | | The choice (of creatures) whose answer is used |
+| `to` | `choices.<id>` | | The choice (of creatures) whose answer is used |
 | `label` | text | | Its name |
 
 **Where:** meant for `use.configure`. It needs a use and an answered choice that is a list; the event isn't checked.
 
 ```js
-{ id: "spare", on: "use.configure", choose: { kind: "targets", label: "Spare whom?" }, do: [{ type: "designate", for: "spare" }] }
+{ id: "spare", on: "use.configure", choose: { kind: "targets", label: "Spare whom?" }, do: [{ type: "designate", to: "choices.spare" }] }
 ```
 
 ### `drop`
@@ -505,7 +533,7 @@ on the ground. They are out of the creature's hands either way.
   level) with `check`; a spell of unknown level is the GM's call. Every part given must hold. Never the creature's own
   concentration or its items' own effects.
 
-**Where:** anywhere. At an area event, applying or removing one of the item's effects to `target` / `event.creature` is
+**Where:** anywhere. At an area event, applying or removing one of the item's effects to `target` / `creature` is
 the area's to give and take (removed as the creature leaves, when it came with entering).
 
 ```js
@@ -549,12 +577,12 @@ No parameters.
 ### `fails`
 
 **Make a use fail.** The use fails: no attack, save, damage or effects; its card is kept and says why, and what dnd5e
-consumed (a spell slot) is handed back. With `for`, the use only has no effect on those creatures.
+consumed (a spell slot) is handed back. With `to`, the use only has no effect on those creatures.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `which` | `triggering`, `use` | `use` (the editor starts with `triggering`) | The use this reaction answers (Counterspell), or the rule's own use |
-| `for` | list of `targets` (the rule's own use's targets), `self` (the holder) | | Only those creatures are dropped from that use's targets |
+| `to` | a creature word, or a list of them: `targets` (the rule's own use's targets), `self` (the holder), or another word (those of the use's targets it names) | | Only those creatures are dropped from that use's targets |
 | `label` | text | the document's name | Why, on the card |
 
 **Where:** `triggering` inside a reaction's use (a cast reaction, an attack reaction); the use it answers fails on
@@ -591,12 +619,14 @@ whichever client runs it. `use` inside a use. Otherwise nothing.
 |---|---|---|---|
 | `formula` | formula | *needed* (editor: `"1d6"`) | What is rolled |
 | `healingType` | `healing`, `temphp`, `maximum`, `vitality`, or `"@choices.<id>"` | `healing` | Its type. Healed at once, only `temphp` differs: everything else is hit points |
-| `to` | whom | `target` in a use, else `self` | Who is healed |
+| `to` | whom | in a use, the event's target, else the use's targets; else `self` | Who is healed |
 | `label` | text | the document's name | Its name on the card |
 
 **Where:**
-- **In a use** (any event with a use): added to the use's healing for its targets (the event's target, else every
-  target). `to: "self"` heals the holder at once. At an event about one target among `damaging`, `damaged`,
+- **In a use** (any event with a use): added to the use's healing for the creatures `to` names: `target` (the event's
+  one target), `targets`, or one of the use's named sets (`hitTargets`...). Left out, it is the event's target, else
+  every target. `to: "self"` heals the holder at once, and any other creature word (`creature`, `origin`,
+  `choices.<id>`) heals those creatures at once. At an event about one target among `damaging`, `damaged`,
   `healing`, `use.target.each`, `use.end` and `use.completed`, that target is healed at once.
 - **Anywhere else** (a turn start, a death, an area event): at once to `to`, default the holder. Unlike `damage`, an
   effect's rule heals at once too.
@@ -654,13 +684,13 @@ or may not run.
 | `mode` | `advantage`, `disadvantage`, `noAdvantage`, `noDisadvantage`, `critical`, `noCritical`, `criticalThreshold`, `fumble`, `noFumble`, `success`, `fail`, `min`, `max` | *needed* (editor: `advantage`) | The modifier |
 | `value` | number | | `criticalThreshold`, `min`, `max`: the number |
 | `rolls` | roll kinds | all | The rolls it is for |
-| `for` | `self`, `target`, `source`, a choice of targets' id | `self` | Whose rolls (at a use event) |
+| `to` | whom: `self`, `target`, `targets`, `source`, `choices.<id>`... | `self` | Whose rolls (at a use event) |
 | `label` | text | the document's name | Its name on the roll |
 
 **Where:**
 - At a use event: on the rolls the named creatures make in this use. `criticalThreshold`: the attack scores a critical
   at `value` or higher, against the event's target, else every target.
-- At `roll.preRoll`: on the rolls of the creature rolling (`for` isn't read). `offer: "ask"` asks before the d20 is
+- At `roll.preRoll`: on the rolls of the creature rolling (`to` isn't read). `offer: "ask"` asks before the d20 is
   rolled; `toggle` while on.
 - Not at points, and nowhere else.
 
@@ -677,8 +707,8 @@ or may not run.
 | `push`, `pull` | feet (number or formula) | 0 (editor: `push: 10`) | Away from, or towards, `from`; `pull` when given, else `push` |
 | `slide` | feet | | In the direction `angle`; when given, push and pull aren't read |
 | `angle` | degrees, 0 = east | 0 | The slide's direction |
-| `from` | `user`, `bearer` (the holder), `area` (the use's area's centre) | `user`: the use's token, else the holder | What they move from or towards |
-| `to` | `target`, `self`, `event.creature` | `target` | Who moves. `target`: the event's target; else in a use, the hit targets (an attack), those who failed the save (a save), or the targets |
+| `from` | `source` (the use's user), `self` (the holder), `area` (the use's area's centre) | `source`: the use's token, else the holder | What they move from or towards |
+| `to` | whom: `target`, `targets`, `self`, `creature`... | the subjects | Who moves. Left out: the event's target; else in a use, the hit targets (an attack), those who failed the save (a save), or the targets |
 | `place` | `inside`, `beside`, `outside` | | Put the creature inside or beside `from`'s creature, or outside the use's area (without `to`: every creature partly in it) |
 
 **Where:** anywhere it finds creatures to move; `place: "outside"` needs a use that placed an area.
@@ -686,7 +716,7 @@ or may not run.
 **Branches:** `then` when someone moved, `else` when nobody did.
 
 ```js
-{ id: "thunderwave", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "user" }] }
+{ id: "thunderwave", on: "use.target.saveFailed", do: [{ type: "move", push: 10, from: "source" }] }
 ```
 
 ### `moveArea`
@@ -780,7 +810,7 @@ creature, no area). They run in the order above. An empty condition is as one no
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `to` | `self` or `bearer` (both the holder), `choose`, `none`, a token uuid | *needed* (editor: `choose`) | Where it goes. `choose`: the attacker's user picks among the creatures in range |
+| `to` | `self` (the holder), `choose`, `none`, a token uuid | *needed* (editor: `choose`) | Where it goes. `choose`: the attacker's user picks among the creatures in range |
 | `orLose` | true / false | false | With `choose`: no pick loses the attack |
 | `label` | text | the document's name | Its name on the card |
 
@@ -822,7 +852,7 @@ with an area. Elsewhere it warns and does nothing.
 | `dc` | number or formula | editor: 10 | The DC (`"@entry.origin.dc"`) |
 | `applying` | true / false | | On an effect's rule: the ability and DC of the save that applied the effect, in place of `ability` and `dc` (the over-time path, and the `action` event) |
 | `to` | whom | | Who rolls, at a use event |
-| `by` | `source`, `self` (older: `attacker`, `bearer`) | | Someone else rolls, through its owner |
+| `by` | `source`, `self`, or another creature word | | Someone else rolls, through its owner |
 | `damage`, `damageType`, `onSave` | formula; damage type; `half`, `none`, `full` | `onSave: none` | Over-time path: damage taken on a failure, and on a success |
 | `label` | text | the document's name | Its name on the roll's note or card |
 | `flavor`, `rollMode`, `killAnim`, `macro`, `magic`, `damageFirst`, `incapacitated`, `perStack` | | | Over-time path: the card's text and roll mode, a kill animation, a macro run each time, a magical effect's save (default: when the applying item is a spell), damage before the save, rolled though incapacitated, damage once per stack |
@@ -934,7 +964,7 @@ creatures, else the rule's creature.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `amount` | `all`, `half`, or a formula | `all` | How much (at most the damage; `half` rounded down) |
-| `to` | `origin`, `bearer` (the holder), `pool`, or a token uuid | `origin` | Who takes it. `pool`: the uses of the rule's activity, else its item (Arcane Ward) |
+| `to` | `origin`, `self` (the holder), `pool`, or a token uuid | `origin` | Who takes it. `pool`: the uses of the rule's activity, else its item (Arcane Ward) |
 | `damageType` | a damage type, `none` | the target's types in proportion | The type the other creature takes it as; `none`: in full, no resistance |
 | `keep` | true / false | false | The creature still takes all of it (Warding Bond's "you take the same amount") |
 | `label` | text | the document's name | Its name on the card |
@@ -982,8 +1012,10 @@ activity's own save or check.
 
 **Where:** it depends on the event:
 - **At a use event** (and `use.completed`): a trigger, run when the use's card is complete (at `use.completed`, at
-  once). `to`: `targets` (default), `hitTargets`, `missedTargets`, `failedSaves`, `saveTargets`, `self`, `near`,
-  `retarget`, or `target` (the event's target). `this` is the use's own activity.
+  once). `to`: the use's own words `targets` (default), `hitTargets`, `missedTargets`, `failedSaves`, `saveTargets`,
+  `near`, `retarget` and `area`, or `target` (the event's one target), or any other creature word: `self` (the holder,
+  which is not the use's user when another creature's rule triggers it), `source`, `origin`, `creature`, `choices.<id>`.
+  `this` is the use's own activity.
 - **At an area event:** the area uses it on the creature in the area; `place: "area"` puts its template at the area's
   centre. `this` is the activity that placed the area.
 - **Elsewhere** (a turn, `area.ended`, a death, an object's event): used at once, nothing consumed, on `to` (whom, plus

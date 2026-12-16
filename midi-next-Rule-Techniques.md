@@ -432,8 +432,9 @@ once a turn. Its action uses the spell's own activity: a triggered use, so it co
 
 *Divine Smite's extra die against a Fiend or Undead.*
 
-At a use-wide event (`use.damageRoll`) a `damage` action has no `to` (`to: "target"` needs a per-target event); the
-condition reads `use.targets`.
+At a use-wide event (`use.damageRoll`) a `damage` action goes to the use's targets: leave `to` out, or write
+`to: "targets"`. `to: "target"` names nobody there, because the event is about no one target. The condition reads
+`use.targets`.
 
 ```js
 {
@@ -791,7 +792,7 @@ inside its own area saves too.
     id: "shake",
     on: "action",
     label: "Shake it out of its stupor",
-    who: { is: "near", within: 5, of: "self", filter: "event.creature?.uuid !== self.actor?.uuid" },
+    who: { is: "near", within: 5, of: "self", filter: "creature?.actor?.uuid !== self.actor?.uuid" },
     do: [{ type: "end" }]
   }
 ]
@@ -884,7 +885,7 @@ overlay: { identifier: "flames", rules: "2024", version: "1", itemIds: ["phbftFl
   id: "flames",
   on: "turnEnd",
   who: { is: "near", within: 5, of: "self" },
-  do: [{ type: "use", activity: "dnd5eactivity000", to: "event.creature" }]
+  do: [{ type: "use", activity: "dnd5eactivity000", to: "creature" }]
 }
 ```
 
