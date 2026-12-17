@@ -11,7 +11,9 @@ Much of what needed a macro can now be a **rule**: a few lines of data on an ite
 that say *when* something happens, *whose* event it is, *whether* it applies and *what* midi does. midi runs it
 itself. Hex, Sanctuary, Lucky, Spirit Guardians, Sentinel, metamagic and regeneration are each a rule or two, and you
 can read every sample item's automation. The editor shows rules as sentences ("When the bearer is hit, if the attacker
-applied this, deal 1d6 necrotic damage to the target"), as an outline of their keys and as JSON.
+applied this, deal 1d6 necrotic damage to the target") to read, and edits them as an outline of their keys (JSON for
+what no input can show). Many combinations of a rule's parts have been tested, but not all of them: bugs may well
+exist in combinations not tried yet.
 
 → **[Rules: what they can do, with worked examples](midi-next-Rules)**
 

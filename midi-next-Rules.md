@@ -9,6 +9,10 @@ A **rule** is a few lines of data saying *when* something happens, *whose* event
 *what* midi then does. midi runs it itself: no macro, no hook, nothing to install. Many automations that needed a macro
 before 14.20 are now a rule or two, and the rules for every sample item in Midi QOL Content are short enough to read.
 
+**Tested, but not exhaustively.** Many combinations of a rule's events, conditions and actions have been tested
+(the sample items' and SRD items' tests among them), but not all combinations, so bugs may well exist. If a rule
+doesn't do what it says, please report it with the rule's JSON.
+
 Where a rule is kept decides when it can run at all, before its event or its condition is looked at. A rule on an
 **item** runs while the creature has the item (a weapon or armour equipped, an attuned item attuned). A rule on an
 **effect** runs only while that effect is active on a creature, so applying and ending the effect switches the rule on

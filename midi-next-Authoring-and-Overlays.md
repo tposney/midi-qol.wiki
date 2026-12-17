@@ -41,7 +41,7 @@ What you see when editing depends on whether **[Midi QOL Editor](https://github.
 | | midi-qol alone | with Midi QOL Editor |
 |---|---|---|
 | What the sheet shows | a summary of the item's rules in words, on dnd5e's item, activity and effect sheets; on item and container sheets a **Midi rules** tab, where a rule clicked opens it for editing | the same; the Midi rules tab's Edit, or a rule clicked, opens the item view at that rule |
-| Where rules are edited | on each document: an activity's **Rules** tab; an item's or effect's **Midi QOL settings** (header menu → Rules). One document at a time, as a form or as sentences | the **item view**: one window for the whole item, a part for the item, each activity and each effect, as sentences, a form or JSON |
+| Where rules are edited | on each document: an activity's **Rules** tab; an item's or effect's **Midi QOL settings** (header menu → Rules). One document at a time: read as sentences, edited as an outline of each rule's keys | the **item view**: one window for the whole item, a part for the item, each activity and each effect, read as sentences; an activity edited from its sentence, a rule as the outline of its keys (or JSON) |
 | The activity itself (its roll, targeting, damage, effects) | dnd5e's activity sheet | the activity card in the item view: the activity read as a sentence and edited in place |
 | Rule templates, recipes, named terms, overlays shown as the item they make, the Automation tab | not available | yes |
 
