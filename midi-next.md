@@ -27,7 +27,7 @@ QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), 
 
 | You are | Read, in order |
 |---|---|
-| **A GM or player** | [Getting Started](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md) (install, the Overview's profiles, a tour of each settings tab, player settings) → [What's new](midi-next-Whats-New) → [Settings](https://github.com/tposney/midi-qol/blob/midi-next/docs/Settings-2026-12-08.md) (the reorganised settings window, profiles) → [Rules](midi-next-Rules) (sections 1–3) → [Authoring and overlays](midi-next-Authoring-and-Overlays) |
+| **A GM or player** | [Getting Started](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md) (install, the Overview's profiles, a tour of each settings tab, player settings) → [What's new](Home#whats-new-in-midi-next-1420) → [Settings](https://github.com/tposney/midi-qol/blob/midi-next/docs/Settings-2026-12-08.md) (the reorganised settings window, profiles) → [Rules](midi-next-Rules) (sections 1–3) → [Authoring and overlays](midi-next-Authoring-and-Overlays) |
 | **Writing items or automations** | [Companion modules](midi-next-Companion-Modules) (install Midi QOL Editor) → [Rules](midi-next-Rules) → [Authoring and overlays](midi-next-Authoring-and-Overlays) → [Item specification](midi-next-Item-Specification) |
 | **Bringing macros across** | [Rules](midi-next-Rules) → [From on-use macros to rules][onuse] → [Which mechanism to use][which] → [Deprecations][deprecations] |
 | **Writing a module** | [Which mechanism to use][which] → [Architecture](midi-next-Architecture) → [Extending midi](midi-next-Extending) → [Facts and points][facts] → [API reference][api] |
@@ -36,7 +36,7 @@ QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), 
 
 | Page | For | What it covers |
 |---|---|---|
-| [What's new](midi-next-Whats-New) | everyone | What a GM and players see that 14.7 doesn't do |
+| [What's new](Home#whats-new-in-midi-next-1420) | everyone | What a GM and players see that 14.7 doesn't do |
 | [Rules](midi-next-Rules) | everyone who automates | Where rules live (actors, activities, items, effects, objects, overlays), their parts, worked examples, events, actions, conditions, offers |
 | [Action reference](midi-next-Action-Reference) | everyone who automates | Every key of a rule and every action (midi's and Midi QOL World's): parameters, defaults, where each can act, `then` / `else` |
 | [Rule techniques](midi-next-Rule-Techniques) | everyone who automates | Small solutions that recur (smites, strikes, attack limits, drops, role effects...), many from an item in Midi QOL Content |

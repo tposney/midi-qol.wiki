@@ -1,10 +1,10 @@
-**[Home](Home)**
+**[Home: what's new in midi-next](Home)**
 
 **midi-next (14.20, beta)**
 - [Start here](midi-next)
 - [Getting Started](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md)
 - [README: settings reference](https://github.com/tposney/midi-qol/blob/midi-next/README.md#configuration-reference)
-- [What's new](midi-next-Whats-New)
+- [What's new](Home#whats-new-in-midi-next-1420)
 - [Rules](midi-next-Rules)
   - [Rule techniques](midi-next-Rule-Techniques)
   - [Action reference](midi-next-Action-Reference)
