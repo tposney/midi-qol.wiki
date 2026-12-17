@@ -1018,7 +1018,8 @@ activity's own save or check.
 | `activity` | `this`, an activity's id or identifier, or `"@config.<key>"` | *needed* (editor: `this`) | The activity |
 | `item` | an item identifier | | Another item of the holder's (where `use` runs at once) |
 | `to` | see below | | On whom |
-| `place` | `target`, `area` | | `target`: a summon's creatures placed where the (first) subject is. `area`: the activity's own template placed at the event's area's centre; its targets are those inside |
+| `place` | `target`, `area`, `random` | | `target`: a summon's creatures placed where the (first) subject is. `area`: the activity's own template placed at the event's area's centre; its targets are those inside. `random`: a summon's creatures placed on a random unoccupied space within `within` feet of the holder (one a creature could reach from it without crossing a wall), not placed by the user |
+| `within` | number (feet) | 30 | `place: "random"`: how far |
 | `near` | `{ within, max, of, withTarget, disposition }` | `within: 30` | With `to: "near"`: the creatures within `within` feet of the holder (`of: "target"`: of the target; `withTarget`: the target too), `disposition` `any` / `enemy` / `ally`; `max` the nearest (or the player picks), default all where it runs at once and 1 at a use event |
 | `rollAs`, `condition`, `consume`, `configure`, `chain` | | `rollAs: "self"`; `consume` and `configure` true | At a use event: as Trigger Activity's settings: who it is rolled as, a condition (the first target as `target`), whether it spends resources and shows its dialog, the chain limit |
 | `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | Where it runs at once: the subjects' rolls of that use get it |
