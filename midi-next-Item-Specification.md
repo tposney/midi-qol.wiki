@@ -132,7 +132,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 | Position and areas | `move` (push, pull, into or beside a creature), `moveArea` |
 | Hiding and items | `hide`, `search`, `show` (tokens hidden from or shown to players), `drop` (the subject drops chosen items), `enchant` |
 | Rules answers | `cover`, `perception` |
-| Resources and state | `restoreSlots`, `count`, `counter` (a count on the effect, the use's area, or the creature for a turn or round), `update` (one stored field of an actor or token) |
+| Resources and state | `restore` (spell slots, item or activity uses), `count`, `counter` (a count on the effect, the use's area, or the creature for a turn or round), `update` (one stored field of an actor or token) |
 | Telling the player | `tell` (text with values filled in and a journal page, to the creature's owners and the GMs, the GMs only, or everyone) |
 | Code | `macro`, for what data can't say |
 

@@ -592,7 +592,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`opportunityAttack`](midi-next-Action-Reference#opportunityattack) | Offer the holder's opportunity attack against the event's creature |
 | [`perception`](midi-next-Action-Reference#perception) | Whether a creature gains from being Invisible in this use (Shining Smite) |
 | [`reactionOffers`](midi-next-Action-Reference#reactionoffers) | Change what the holder's reaction prompt offers (War Caster) |
-| [`restoreSlots`](midi-next-Action-Reference#restoreslots) | Regain spell slots (Arcane Recovery) |
+| [`restore`](midi-next-Action-Reference#restore) | Regain spell slots (Arcane Recovery) or an item's or activity's uses |
 | [`retarget`](midi-next-Action-Reference#retarget) | Redirect an attack (Sanctuary) |
 | [`roll`](midi-next-Action-Reference#roll) | Roll a value and keep it as `rolls.<as>` |
 | [`save`](midi-next-Action-Reference#save) | A save against a DC, or the save that applied the effect; `ifSaved` / `ifFailed` on the result (an activity's own save: `use`) |

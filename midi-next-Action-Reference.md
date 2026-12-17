@@ -84,6 +84,7 @@ The same fields make up the `ask` action's choice.
 | `total`, `each`, `upTo` | For `allocate`: the total (a formula), each target's starting share (a formula, `@target` the target), and whether the shares may add up to less |
 | `keep` | `{ per: "turn" \| "round" }`: the answer and its payment last to the end of the turn or round (a rule's `choose` only) |
 | `if` | Ask only when this condition holds (a rule's `choose` only) |
+| `random` | Nobody is asked: this many (a formula) of the options that pass `filter` are taken at random; one, unless several may be picked (`multi`, the creature kinds). A random creature within 60 feet: `{ kind: "creatures", random: 1, filter: "bearing(subject, token).distance <= 60" }` |
 
 ## 2. Keys every action takes
 
@@ -787,21 +788,31 @@ creature, no area). They run in the order above. An empty condition is as one no
 { id: "war-caster", on: "reactionOffers", if: "event.reaction === 'isOpportunity'", do: [{ type: "reactionOffers", add: "offered.castingTime === 'action' && offered.singleTarget" }] }
 ```
 
-### `restoreSlots`
+### `restore`
 
-**Regain spell slots.** The holder regains spent spell slots (never pact slots).
+**Regain spell slots or uses.** Spent spell slots (never pact slots), or the uses of an item or of one of its
+activities, come back to the holder or the creatures `to` names.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `level` | formula | | One slot of this level. When given, `total` isn't read |
-| `total` | formula | editor: `"1"` | Slots whose levels add up to at most this; the holder's user picks (the highest suggested) |
-| `maxLevel` | number | 9 | No slot above this level |
-| `label` | text | the document's name | The prompt's title |
+| `what` | `slots`, `uses` | `slots` | What is regained |
+| `to` | whom | `self` | Who regains them: each in turn |
+| `level` | formula, or `"lowest"` | | `slots`: one slot of this level; `lowest`: of the lowest level with one spent. When given, `total` isn't read |
+| `total` | formula | editor: `"1"` | `slots`: slots whose levels add up to at most this; that creature's user picks (the highest suggested) |
+| `maxLevel` | number | 9 | `slots`: no slot above this level |
+| `item` | an item identifier, else its name | | `uses`: the creature's item (Font of Magic: `font-of-magic`) |
+| `activity` | an activity's id, identifier or name | | `uses`: that activity of the item, not the item's own uses |
+| `amount` | formula | all | `uses`: how many come back |
+| `label` | text | the document's name | The slots prompt's title |
 
 **Where:** anywhere the rule has a creature.
 
+**Branches:** `then` when something was regained, `else` when nothing was spent.
+
 ```js
-{ id: "arcane-recovery", on: "use.end", do: [{ type: "restoreSlots", total: "ceil(@classes.wizard.levels / 2)", maxLevel: 5 }] }
+{ id: "arcane-recovery", on: "use.end", do: [{ type: "restore", what: "slots", total: "ceil(@classes.wizard.levels / 2)", maxLevel: 5 }] }
+{ id: "font", on: "use.end", do: [{ type: "restore", what: "uses", item: "font-of-magic" }] }
+{ id: "ally", on: "use.end", choose: { kind: "allies", max: 1 }, do: [{ type: "restore", what: "slots", level: "lowest", to: "choices.ally" }] }
 ```
 
 ### `retarget`
@@ -838,7 +849,7 @@ with an area. Elsewhere it warns and does nothing.
 **Where:** anywhere.
 
 ```js
-{ id: "recall", on: "use.end", do: [{ type: "roll", formula: "1d4", as: "d4" }, { type: "restoreSlots", level: "@rolls.d4", if: "rolls.d4 <= 3" }] }
+{ id: "recall", on: "use.end", do: [{ type: "roll", formula: "1d4", as: "d4" }, { type: "restore", what: "slots", level: "@rolls.d4", if: "rolls.d4 <= 3" }] }
 ```
 
 ### `save`
@@ -920,8 +931,12 @@ JSON. With Midi QOL World, an object's rule can also hide or show the scene's do
 | `formula` | formula | `"1d20"` | The roll for `rows` |
 | `rows` | list of `{ range: [low, high], label, do }` | | Rows kept on the rule: the row whose range holds the total runs its `do` |
 | `id` | text | the rule's id (editor: `"table"`) | The key of its note on the use's card |
+| `as` | text | | Its total is kept as `rolls.<as>` for the rule's later actions (`@rolls.<as>` in their formulas) |
 
 The result of inline rows is a note on the use's card (whispered as the reveal setting says), else a chat message.
+
+A book's table can be drawn for its text while rows of the rule's own act on the same roll: draw it with `as`, then a
+second `table` whose `formula` is `@rolls.<as>` holds the rows with their actions.
 
 **Where:** anywhere.
 
