@@ -135,6 +135,30 @@ configSpec: [
 - `"@config.<key>"` is read where a rule names an activity (a `use` action's, or the rule's own `activity`), an effect
   (`effect` actions' `what` and `dependsOn`, an `enchant` action's `profile`) or a status (`what`); a setting holding
   several values gives them all to `what`.
+
+## A setting or a choice as any value of an action
+
+*One rule whose damage type, ability or mode the item's owner sets.*
+
+Any field of an action may give `"@config.<key>"` (a setting of the item) or `"@choices.<rule id>"` (what a rule's
+choice picked) in place of its value. The action runs with the value itself.
+
+```js
+configSpec: [
+  { key: "formula", label: "Damage", type: "text", default: "1d6" },
+  { key: "type", label: "Damage type", type: "select", options: { list: "damageTypes" }, default: "necrotic" }
+]
+```
+```js
+{ id: "extra", on: "hit", do: [{ type: "damage", formula: "@config.formula", damageType: "@config.type", to: "target" }] }
+```
+
+- **A list's item** may name one too, and takes its value or values: `ability: ["@config.abilities", "con"]`.
+- **Nothing set or chosen**: the field is left out, as if the action did not give it.
+- **A formula field** takes the value as its formula, so a setting may hold one (`"@entry.origin.dc"`). Inside a longer
+  formula (`"1d6 + @config.bonus"`) the setting is read from the formula's roll data, as before.
+- **Not read this way**: an action's `type`, `if` and `on`, and a rule's own fields (`on`, `who`). A condition reads
+  settings as `config.<key>` and choices as `choices.<id>`.
 - **A second save only if the first fails**: the first `use` action's `ifFailed` (its `ifSaved` when the target saves). At one of
   the use's own events the follow-up runs when the use completes, and its branch after it:
 

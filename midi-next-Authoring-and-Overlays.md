@@ -1,7 +1,36 @@
-# midi-next: authoring items, and overlays
+# midi-next: automating items
 
-How to build an automated item, and how overlay items automate the book's items without replacing them. What you
-see when editing depends on whether **[Midi QOL Editor](https://github.com/tposney/midi-qol-editor)** is active
+There are two ways to automate an item, and they work side by side.
+
+| | 1. An automated item | 2. An overlay |
+|---|---|---|
+| What it is | A whole item whose automation is part of it: its activities, effects and rules | An item that holds only how an existing item differs when automated |
+| How it reaches a character | The item is given to the character, or swapped in for the one it has | Automatically: every item in the world with the matching identifier is automated where it is |
+| What happens to the item the character has | It is replaced (when swapped in) | Nothing of its own is replaced: description, source, preparation and uses stay |
+| Best for | Homebrew, and content you ship as items | The books' and the SRD's items already on characters |
+| Kept up to date by | Coven's Automation Toolkit (CAT), when the item carries a version | itself: a new version of the overlay replaces what the old one added |
+
+**1. An automated item.** You make the item and its automation is stored in it. This is the direct way, and the only
+way for an item with no counterpart elsewhere.
+
+- Build it in dnd5e's sheets, or in one window with Midi QOL Editor ([Authoring an item](#authoring-an-item)).
+- **Recipes** save work: a recipe is a ready-made piece of automation (a save each turn that ends an effect, extra
+  damage from the caster's hits) attached to your item and filled in with its settings ([Recipes](#recipes-with-midi-qol-editor)).
+- **Shipping it through CAT.** An item that carries a version string is an *automation* CAT can manage: CAT matches it
+  to a character's item by identifier, ruleset and type, offers it in its medkit, and offers an update when the
+  version in your compendium is higher than the one on the character. Your module registers its compendium with CAT
+  as a source, which CAT ranks against other sources by priority ([Automated items and CAT](#automated-items-and-cat)).
+
+**2. An overlay.** A parallel solution for items that already exist. Nobody swaps anything: with overlays on, every
+matching item in the world is automated in place, and stays the book's item ([Overlays](#overlays)).
+
+- An overlay stands down for an item that is already automated another way (its own rules, a macro, CAT, CPR), so the
+  two ways don't collide ([One automation per item](#one-automation-per-item)).
+- The same automation can be offered both ways: Midi QOL Content ships whole sample items and overlays.
+
+Which to use: [Overlay, rule or the item's own entries?](#overlay-rule-or-the-items-own-entries)
+
+What you see when editing depends on whether **[Midi QOL Editor](https://github.com/tposney/midi-qol-editor)** is active
 ([companion modules](midi-next-Companion-Modules)). What an item can say: [Item specification](midi-next-Item-Specification). Start: [midi-next](midi-next).
 
 ## Authoring an item
@@ -13,7 +42,7 @@ see when editing depends on whether **[Midi QOL Editor](https://github.com/tposn
 | What the sheet shows | a summary of the item's rules in words, on dnd5e's item, activity and effect sheets; on item and container sheets a **Midi rules** tab, where a rule clicked opens it for editing | the same; the Midi rules tab's Edit, or a rule clicked, opens the item view at that rule |
 | Where rules are edited | on each document: an activity's **Rules** tab; an item's or effect's **Midi QOL settings** (header menu → Rules). One document at a time, as a form or as sentences | the **item view**: one window for the whole item, a part for the item, each activity and each effect, as sentences, a form or JSON |
 | The activity itself (its roll, targeting, damage, effects) | dnd5e's activity sheet | the activity card in the item view: the activity read as a sentence and edited in place |
-| Recipes, named terms, overlays shown as the item they make, the Automation tab | not available | yes |
+| Rule templates, recipes, named terms, overlays shown as the item they make, the Automation tab | not available | yes |
 
 Both store the same data: an item made with the Editor runs, and can be edited on the sheets, in a world without it.
 
@@ -33,7 +62,7 @@ Midi QOL settings); the [Rules](midi-next-Rules) page shows the rules to write.
    offers conditions, the item's own effects and common new ones (speed halved, an AC bonus, advantage on…), with a
    duration and a repeat save.
 4. **Set the basics.** Activation, duration, concentration, uses and recharge, spell scaling.
-5. **Add anything else as entries**, on the item, the activity or the effect it belongs to. **Recipes** add common
+5. **Add anything else as entries**, on the item, the activity or the effect it belongs to. **Rule templates** add common
    patterns: extra damage on a hit, a save each turn, a roll bonus offered to the player, shared damage, a button to
    break free.
 
@@ -59,6 +88,32 @@ Midi QOL settings); the [Rules](midi-next-Rules) page shows the rules to write.
 - `MidiQOL.preview(activity, targets)` says what a use would do; the card of a real use explains each roll.
 - The TroubleShooter's **Automation** tab lists, per actor, what automates each item and why a rule or overlay
   doesn't apply.
+
+### Automated items and CAT
+
+A whole item becomes an automation CAT manages when it carries CAT's flag:
+
+```js
+flags: {
+  cat: { automation: { source: "my-module", version: "1.2.0" } },
+  // Cauldron of Plentiful Resources' form of the same, kept in step for worlds whose CAT reads it
+  "chris-premades": { info: { source: "my-module", version: "1.2.0" } }
+}
+```
+
+| What CAT does with it | From |
+|---|---|
+| Matches it to a character's item | the item's identifier, ruleset (`system.source.rules`) and type |
+| Offers it in the medkit, and in Mass Apply | your compendium, registered as a source: `cat.api.registerAutomationModule("my-module", …)` on `catReady` |
+| Offers an update | `version` in the compendium higher than on the character's item |
+| Chooses between sources | each source's priority and on/off switch, in CAT's settings |
+
+- An item without the flag is not an automation: CAT never offers it (demos, legacy copies).
+- Raise `version` whenever the item changes. Midi QOL Content does it when its packs are compiled: an item that
+  changed gets the module's version, then a count under it (14.20.0, 14.20.0.1).
+- Midi QOL Content's sample items are registered this way under the source `midi-qol-content`.
+- Overlays are not CAT automations. midi keeps CAT's Mass Apply from replacing an overlaid item
+  ([Overlays and CAT's Mass Apply](#overlays-and-cats-mass-apply)).
 
 ## Overlays
 
@@ -209,6 +264,122 @@ the world's own and takes precedence.
 | a book's item to automate, as data to share | an overlay in a compendium |
 | a book's item to automate from a module's code | `MidiQOL.rules.register` |
 | a homebrew change to a book's item, for one world | Save as overlay, kept in the world |
+
+## Recipes (with Midi QOL Editor)
+
+An overlay automates an item that has an identifier to match. A homebrew item has none, so its automation is put
+together on the item itself. A **recipe** is a ready-made piece of automation you attach to such an item: rules, the
+activities and effects they need, settings, and fields to set on the item. Attaching writes all of that into the
+item, so nothing extra runs in play and the item works without the recipe being present.
+
+"Recipe" used to name the editor's one-rule starting points ("Add from a recipe"). Those are now **rule templates**.
+
+### Attaching one
+
+1. Open the item in the item view. The **Recipes** bar is under the header.
+2. **Attach a recipe** lists the recipes in the library. One that can't apply is greyed and says what the item lacks.
+3. Choosing one opens the review. Nothing is written until you press **Attach**.
+
+| The review shows | What you do |
+|---|---|
+| What it needs | For each part the recipe needs (say, a save activity), pick one of the item's that fits, or **Add the recipe's own** when the recipe offers one |
+| What it adds | Read its rules as sentences, and the activities and effects it brings |
+| What it changes on the item | Untick any field change you don't want |
+| Its settings | Set the recipe's own options |
+
+Who may attach: whoever may edit the item's rules (a GM; an owner when the world lets players use the rules editor).
+
+### After attaching
+
+- The recipe's rules are marked with its name and are read-only. Its settings are in the item's settings, where you
+  can change them.
+- A recipe can be attached to one item more than once. Each attachment has its own settings and parts.
+
+| Button | What it does |
+|---|---|
+| **Update** (shown when the library has another version) | Replaces the recipe's rules and the parts it brought. Your settings and chosen parts are kept. A part it brought that you edited is kept as you left it. Anything new that needs an answer is asked. |
+| **Detach** | Removes its rules, the parts it brought and its settings. Each field it set goes back to what it was, unless you changed that field since. A part you edited is kept unless you tick it. |
+| **Make this mine** | Keeps everything and cuts the link: the rules become the item's own, editable, and are no longer updated. |
+
+The list button on the bar opens **All items' recipes**: every item you can edit with a recipe attached, its version
+against the library's, and one button to update the ticked ones.
+
+### The library
+
+Recipes come from **sources**:
+
+| Source | How it becomes one | Priority |
+|---|---|---|
+| The world's items | any item in the Items directory that is a recipe | 400 |
+| A compendium you marked | right-click an Item compendium: **Holds midi recipes**, or add it in **Recipe sources** | 300 |
+| A module's compendium | marked in its manifest: `flags: { "midi-qol": { recipes: true } }` on the pack (or `{ "priority": 100 }`) | 200, or what it declares |
+
+**Recipe sources** (the layers button on the Recipes bar, GM only) lists every source with its recipe count:
+
+- **On / off**: a source switched off offers no recipes.
+- **Priority**: when two sources have a recipe with the same id, only the one from the source of higher priority is
+  offered, and attached items update from it. So a copy of a shipped recipe in your world, kept under the same id,
+  replaces the shipped one.
+- **Add a compendium / No longer a source**: the same as the right-click mark.
+
+Attach a recipe lists what is offered under each source and folder, as the compendium is laid out.
+
+### The recipes Midi QOL Content ships
+
+The **MidiQOL Recipes** compendium (priority 100). Open it to browse: each recipe's description says what it does,
+what it attaches to, what it needs and its settings.
+
+| Folder | Recipe | Attaches to | Settings |
+|---|---|---|---|
+| Ending an effect | A save each turn ends it | an effect | start or end of the turn |
+| | A save as an action ends it | an effect | |
+| | Three saves end it, three failures make it last | an effect | |
+| | Damage ends it | an effect | anyone's damage, the caster's, or the caster's side's |
+| | Ends when the creature attacks or casts | an effect | |
+| | Ends when the creature drops to 0 hit points | an effect | |
+| | A nearby creature can end it as an action | an effect | |
+| | A check as an action ends it | an effect | ability, skill, DC |
+| Each turn | An activity used on the creature each turn | an effect | which activity (or the recipe's own damage activity), start or end of the turn |
+| | Damage each turn | an effect | damage, type, start or end of the turn |
+| While an effect lasts | Attacks against it have advantage or disadvantage | an effect | which |
+| | Extra damage from its caster's hits | an effect | damage, type |
+| When a save fails | Pushed away on a failed save | a save activity | distance |
+| | A condition on a failed save | a save activity | which conditions |
+| | Advantage or disadvantage on the save | a save activity | which; always or only in combat |
+| On a hit | On a hit, offer one of the item's activities | the item | which activity |
+| | A bonus to the owner's damage rolls | the item | the bonus, and weapons, spells or any |
+| When used | Ends conditions on the targets | the item | which conditions |
+
+A save repeated by these recipes is the save that applied the effect, at its DC, so they need no settings for it.
+
+### Making a recipe
+
+There is no "save as recipe" yet: a recipe is made by hand. It is an ordinary item with this flag, its rules where an
+item keeps them (on itself, its activities, its effects), the activities and effects it brings, and its settings.
+
+```js
+flags: { "midi-qol": {
+  recipe: {
+    id: "repeat-save-ends",        // its identity
+    version: "3",                  // set by hand; raise it when the recipe changes
+    attach: "item",                // "item", or "activity" / "effect": attached to one of the item's
+    host: "!transfer",             // activity / effect: which ones it can attach to (a condition, as a setting's filter)
+    itemTypes: ["spell", "feat"],  // optional
+    changes: [{ key: "system.uses.max", value: "1" }]   // optional: fields set on the item
+  },
+  configSpec: [
+    // A part the item must have: a "slot". With `bring` the recipe can supply its own activity or effect of that id
+    { key: "save", label: "The save it repeats", type: "activity", filter: "type === 'save'", bring: "<an activity id of the recipe>" },
+    { key: "times", label: "Times", type: "number", default: 1 }
+  ]
+} }
+```
+
+- Rules name parts through settings (`"@config.save"`), never by id: that is what lets one recipe work on any item,
+  and twice on one item. See [Rule Techniques](midi-next-Rule-Techniques), "A setting that names one of the item's parts".
+- Attached to an activity or effect, the recipe item's own rules go to that host, which rules name as `"@config.host"`.
+- An activity or effect of the recipe that no slot brings is always added.
+- On the item, a recipe's rule gets the id `<attachment id>.<rule id>` and reads the attachment's settings.
 
 ## Known gaps
 

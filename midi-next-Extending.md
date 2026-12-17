@@ -197,11 +197,11 @@ MidiQOL.services.register("entryWording", "my-module", {
 | `entryWording` | how an action or event reads as a phrase |
 | `entryTriggers` | events offered in the "When…" picker |
 | `entryOptions` | values in a named list (`damageTypes`, `conditions`, `statuses`, `macros`…), or a list of your own |
-| `entryRecipes` | recipes offered where an entry is added |
+| `entryRecipes` | rule templates offered where an entry is added |
 | `entryAutomations` | a description of your module's code-based automation on a document |
 | `promptControls` | a control in a prompt's row, for an offered entry or an optional bonus |
 
-For wording the first answer wins, midi's last, so a module can reword midi's actions. For lists and recipes the answers are merged, a module's replacing midi's of the same id.
+For wording the first answer wins, midi's last, so a module can reword midi's actions. For lists and rule templates the answers are merged, a module's replacing midi's of the same id.
 
 ## Automating content you don't own
 

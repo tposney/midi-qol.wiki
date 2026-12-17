@@ -40,7 +40,7 @@ QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), 
 | [Rules](midi-next-Rules) | everyone who automates | Where rules live (actors, activities, items, effects, objects, overlays), their parts, worked examples, events, actions, conditions, offers |
 | [Action reference](midi-next-Action-Reference) | everyone who automates | Every key of a rule and every action (midi's and Midi QOL World's): parameters, defaults, where each can act, `then` / `else` |
 | [Rule techniques](midi-next-Rule-Techniques) | everyone who automates | Small solutions that recur (smites, strikes, attack limits, drops, role effects...), many from an item in Midi QOL Content |
-| [Authoring and overlays](midi-next-Authoring-and-Overlays) | content authors, GMs | Building an item in the editor; overlay items and compendiums |
+| [Authoring and overlays](midi-next-Authoring-and-Overlays) | content authors, GMs | The two ways to automate an item: a whole automated item (built in the editor, with recipes, shipped through CAT) and overlays that automate existing items in place |
 | [Item specification](midi-next-Item-Specification) | content authors | Rules, sentences and the other parts of an item that are now data |
 | [Architecture](midi-next-Architecture) | module and macro authors | How the parts fit, with diagrams: the workflow (flows, steps, step changes, the engine, points, the card) against 14.x's state machine; services, points, facts, rules, requests, the turn, companion modules |
 | [Extending midi](midi-next-Extending) | module authors | What can be plugged in, wrapped or replaced, and how |

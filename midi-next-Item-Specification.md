@@ -219,5 +219,5 @@ item**. See [Authoring and overlays](midi-next-Authoring-and-Overlays).
 
 ## Adding vocabulary
 
-A module adds events, actions, wording, lists, presets and recipes, so its mechanic is authored in the same
+A module adds events, actions, wording, lists, presets and rule templates, so its mechanic is authored in the same
 sentences: [Extending midi](midi-next-Extending#the-editors-vocabulary).
