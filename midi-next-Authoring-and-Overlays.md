@@ -280,6 +280,9 @@ item, so nothing extra runs in play and the item works without the recipe being 
 2. **Attach a recipe** lists the recipes in the library. One that can't apply is greyed and says what the item lacks.
 3. Choosing one opens the review. Nothing is written until you press **Attach**.
 
+Or **drag a recipe** from the compendium or the Items directory onto the item view: the review opens for it. Dropped on
+an activity's or effect's block, a recipe that attaches to one is attached to that one.
+
 | The review shows | What you do |
 |---|---|
 | What it needs | For each part the recipe needs (say, a save activity), pick one of the item's that fits, or **Add the recipe's own** when the recipe offers one |
@@ -326,31 +329,66 @@ Attach a recipe lists what is offered under each source and folder, as the compe
 
 ### The recipes Midi QOL Content ships
 
-The **MidiQOL Recipes** compendium (priority 100). Open it to browse: each recipe's description says what it does,
+The **MidiQOL Recipes** compendium (priority 100): 44 recipes, taken from what the sample and SRD items do. Open it to browse: each recipe's description says what it does,
 what it attaches to, what it needs and its settings.
 
 | Folder | Recipe | Attaches to | Settings |
 |---|---|---|---|
-| Ending an effect | A save each turn ends it | an effect | start or end of the turn |
-| | A save as an action ends it | an effect | |
-| | Three saves end it, three failures make it last | an effect | |
-| | Damage ends it | an effect | anyone's damage, the caster's, or the caster's side's |
-| | Ends when the creature attacks or casts | an effect | |
-| | Ends when the creature drops to 0 hit points | an effect | |
-| | A nearby creature can end it as an action | an effect | |
-| | A check as an action ends it | an effect | ability, skill, DC |
-| Each turn | An activity used on the creature each turn | an effect | which activity (or the recipe's own damage activity), start or end of the turn |
-| | Damage each turn | an effect | damage, type, start or end of the turn |
-| While an effect lasts | Attacks against it have advantage or disadvantage | an effect | which |
-| | Extra damage from its caster's hits | an effect | damage, type |
-| When a save fails | Pushed away on a failed save | a save activity | distance |
-| | A condition on a failed save | a save activity | which conditions |
-| | Advantage or disadvantage on the save | a save activity | which; always or only in combat |
-| On a hit | On a hit, offer one of the item's activities | the item | which activity |
-| | A bonus to the owner's damage rolls | the item | the bonus, and weapons, spells or any |
-| When used | Ends conditions on the targets | the item | which conditions |
+| Ending an effect | A check as an action ends it | an effect | The ability (default Strength); a skill, if any (default Athletics); the DC, a formula (default: the DC of what applied the effect) |
+|  | A nearby creature can end it as an action | an effect |  |
+|  | A save as an action ends it | an effect |  |
+|  | A save each turn ends it | an effect | When the save is repeated: the end (default) or the start of its turn |
+|  | A save when damaged ends it | an effect | Whether the save has advantage (default: yes) |
+|  | Damage at the end of its turn, then it ends | an effect | The damage, a formula (default 2d4); its type (default acid) |
+|  | Damage ends it | an effect | Whose damage ends it: anyone's (default), its caster's, or its caster's and the caster's side |
+|  | Ends when the creature attacks or casts | an effect |  |
+|  | Ends when the creature drops to 0 hit points | an effect |  |
+|  | Three saves end it, three failures make it last | an effect |  |
+| Each turn | An activity used on the creature each turn | an effect | Which activity; when: the start (default) or the end of its turn |
+|  | Damage each turn | an effect | The damage, a formula (default 1d6); its type (default fire); the start (default) or the end of its turn |
+|  | Healing or temporary hit points each turn | an effect | The amount, a formula (default 1d4); hit points or temporary hit points; the start (default) or the end of its turn |
+| While an effect lasts | Attackers must save or choose another target | an effect | The save's ability (default Wisdom); the DC, a formula (default: the DC of what applied the effect) |
+|  | Attacks against it have advantage or disadvantage | an effect | Disadvantage (default) or advantage |
+|  | Can't benefit from being invisible | an effect |  |
+|  | Can't regain hit points | an effect |  |
+|  | Extra damage from its caster's hits | an effect | The damage, a formula (default 1d6); its type (default necrotic) |
+|  | Its caster takes the same damage | an effect |  |
+| When a save fails | A condition on a failed save | a save activity | Which conditions (default Prone) |
+|  | Advantage or disadvantage on the save | a save activity | Advantage (default) or disadvantage; always, or only in combat (default) |
+|  | Pushed away on a failed save | a save activity | How far, in feet (default 10); a formula is allowed |
+| On a hit | A bonus to the owner's damage rolls | the item | The bonus, a formula (default 1d4); what it applies to |
+|  | Extra damage against a kind of creature | the item | The kinds of creature (default dragons); the damage, a formula (default 3d6); its type (default: the item's own) |
+|  | Extra damage the player may add on a hit | the item | The damage, a formula (default 1d8); its type (default: the attack's own); which attacks |
+|  | Extra damage when the owner hits | the item | The damage, a formula (default 1d6); its type (default: the attack's own); which attacks; every hit (default) or once on each turn |
+|  | Extra damage when this item hits | the item | The damage, a formula (default 1d6); its type (default: the attack's own) |
+|  | On a hit, add an activity's damage (a smite) | the item | Which activity; melee weapon hits only (default) or any attack that hits |
+|  | On a hit, offer one of the item's activities | the item | Which activity |
+| On a miss or a made save | A lesser effect on a successful save | a save activity | Which effect |
+|  | Damage on a miss | an attack activity | The damage, a formula (default 1d4); its type (default acid) |
+| When used | Ends conditions on the targets | the item | Which conditions (default Poisoned) |
+| Damage taken | A creature with the effect takes less damage | an effect | The change to the damage, a formula (default -3; negative reduces); the damage types it applies to (default all) |
+|  | The owner takes less damage | the item | The change to the damage, a formula (default -3; negative reduces); the damage types it applies to (default all) |
+| Rolls | A bonus the player may add to a roll | an effect | The bonus, a formula (default 1d4); which rolls (default attack rolls, saving throws and ability checks); once a turn (default) or every roll |
+|  | A bonus to its rolls | an effect | The bonus, a formula (default 1d4); which rolls (default all) |
+|  | Advantage or disadvantage on its rolls | an effect | Advantage (default) or disadvantage; which rolls (default attack rolls) |
+| Reactions | As a reaction, an ally rerolls a failed save | the item | Which activity is the reaction |
+|  | As a reaction, an attack on a creature next to you has disadvantage | the item | Which activity is the reaction |
+|  | As a reaction, reduce damage you take | the item | Which activity is the reaction; the change to the damage, a formula (default -5; negative reduces) |
+|  | As a reaction, reduce the damage a creature next to you takes | the item | Which activity is the reaction; the change to the damage, a formula (default -(1d10 + @prof)) |
+| Areas | An area that affects creatures entering it or ending their turn there | an activity | Which activity is used on a creature; on entering, at the end of its turn there, or both (default) |
+|  | Damage for moving through the area | an activity | The damage, a formula that may read @event.distance, the feet moved (default 2d4 for each 5 feet); its type (default piercing) |
+|  | When the area ends, an activity is used on those in it | the item | Which activity |
 
 A save repeated by these recipes is the save that applied the effect, at its DC, so they need no settings for it.
+
+- **Reactions** use one of the item's activities as the reaction (the recipe can add one), so their uses and cost are
+  that activity's. Their distances (5 feet, 60 feet) are fixed: use **Make this mine** to change one.
+- **Areas** are for an activity that places an area that stays (its area settings on).
+- **On a hit, add an activity's damage (a smite)** works as the SRD Divine Smite sample does: the activity's damage is
+  added to the weapon's hit, on its card, and taking it pays for the activity (a spell slot chosen in the prompt, at
+  whose level the damage scales). There is no second use or card, but a spell added this way counts as cast: reactions
+  to a spell being cast can answer it, and it is the turn's spell slot. The added activity's own rules run with the
+  hit, so a rule on it ("1d8 more against a Fiend or Undead") applies here as when the activity is used by itself.
 
 ### Making a recipe
 
