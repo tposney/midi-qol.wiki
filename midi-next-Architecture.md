@@ -551,7 +551,7 @@ midi's public API, so each is also an example of extending midi:
 | Midi QOL DAS HUD | the economy ledger, turn model, hands |
 | Readied Actions | deferred uses, `deferredTriggers` |
 | Roll Statistics, Encounter Chronicle | `statistics`, `combatRecord`, facts |
-| Setup Wizard 2.0 | the settings registry and profiles |
+| Setup Wizard 14.20.0 | the settings registry and profiles |
 
 Where CAT and midi do the same thing, only one acts: midi's CAT adapter (`catIntegration.ts`) steps aside for a CAT
 feature the GM switched on. What each module supplies: [Companion modules](midi-next-Companion-Modules).

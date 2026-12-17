@@ -1023,6 +1023,26 @@ activity's own save or check.
   area's centre. Here `this` is the rule's own activity (an activity's rule) or the activity whose use applied the effect (an effect's rule); an item's rule names the activity.
 - **`overtime`** (no `activity`): on an effect at `turnStart` / `turnEnd`, that ActivityOverTime change.
 
+**What the used activity knows of the use that started it (`@trigger`):** at a use event, and for an activity's
+Trigger Activity setting, the used activity is prepared with the triggering use's facts. Its formulas (damage, save
+DC, scaling) read them as `@trigger.<name>`:
+
+| `@trigger.` | What |
+|---|---|
+| `mod` | The modifier of the ability the triggering use attacked (or saved) with; 0 when it has none |
+| `ability` | That ability (`str`, `dex`...) |
+| `damageType` | The triggering activity's first damage type |
+| `mastery` | The weapon mastery dnd5e chose for the attack, for a weapon its user has mastered |
+| `attack.total`, `attack.critical`, `attack.fumble` | The triggering attack roll, when there was one |
+| `item.name`, `item.uuid`, `item.type` | The triggering item |
+| `activity.name`, `activity.uuid`, `activity.type` | The triggering activity |
+| `actorUuid` | The creature whose use it was |
+| `area.counts.<name>` | A use an area makes with `to: "area"`: the area's counts (and `mod` is 0; the rest are absent) |
+
+**A damage part with no damage type** on the used activity deals `@trigger.damageType`: the type of the use that
+started it. Give the part a type and it deals that one. (Weapon Mastery's Graze: an untyped part of `@trigger.mod`
+is "ability modifier damage of the weapon's type".) Where `use` runs at once (a turn, a death) there is no `@trigger`.
+
 **Branches:** by what the activity rolls: a save activity `ifSaved` when every subject saved, `ifFailed` when any
 failed; a check activity `ifPassed` / `ifFailed` the same way; an attack with no save `ifHit` when it hit any subject,
 `ifMissed` when it hit none. A use of an activity that rolls none of these takes no branch, and `use` takes no

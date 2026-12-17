@@ -30,6 +30,7 @@ each entry here has been tried in a running world. Add to it whenever a new item
 - [Damage added to the whole use](#damage-added-to-the-whole-use)
 - [A triggered use's damage doubled by the hit's critical](#a-triggered-uses-damage-doubled-by-the-hits-critical)
 - [Damage on a miss](#damage-on-a-miss)
+- [What a triggered use knows of the use that started it](#what-a-triggered-use-knows-of-the-use-that-started-it)
 - [Several attacks from one count](#several-attacks-from-one-count)
 - [A burst around the target](#a-burst-around-the-target)
 - [A later use at the level first cast, only while the spell lasts](#a-later-use-at-the-level-first-cast-only-while-the-spell-lasts)
@@ -479,18 +480,47 @@ dnd5e ships some smites with it off; the SRD Items copies have it on.
 
 ## Damage on a miss
 
-*Acid Arrow (SRD Items, Spells › 2nd Level).*
+*The MidiQOL Recipes pack's "Damage on a miss"; Weapon Mastery's Graze.*
+
+Use an activity on the target that was missed:
 
 ```js
 {
   id: "splash",
-  on: "use.target.each",
-  if: "!!outcome?.attack && !outcome.attack.hit",
-  do: [{ type: "damage", formula: "floor((@item.level + 2)d4 / 2)", damageType: "acid", to: "target" }]
+  on: "use.target.missed",
+  do: [{ type: "use", activity: "<the damage activity>", to: "target", consume: false, configure: false }]
 }
 ```
 
-Not `use.target.missed`: damage there joins the use's damage, which a miss never rolls.
+- The damage is a real activity: its dice, type and scaling are set on dnd5e's sheet, and the player sees its roll.
+- Leave its damage part with no type and it deals the type of the attack that missed
+  ([what a triggered use knows](#what-a-triggered-use-knows-of-the-use-that-started-it)).
+- Not a `damage` action at `use.missed` or `use.target.missed`: damage there joins the use's damage roll, which is
+  not rolled when everything missed and is applied only to the targets that were hit. A `damage` action does work at
+  the end of the use, `on: "use.end"` with `to: "missedTargets"`, or as Acid Arrow has it (SRD Items, Spells ›
+  2nd Level), `on: "use.target.each"` with `if: "!!outcome?.attack && !outcome.attack.hit"`; it shows a total, not a roll.
+
+## What a triggered use knows of the use that started it
+
+*Weapon Mastery's Graze (ability modifier damage of the weapon's type); the smites.*
+
+An activity used by a rule's `use` action at a use event, or by an activity's Trigger Activity setting, is prepared
+with the triggering use's facts. Its own formulas read them as `@trigger.<name>`: `@trigger.mod` (the modifier of
+the ability the triggering use attacked with), `@trigger.damageType`, `@trigger.attack.total`,
+`@trigger.attack.critical`, `@trigger.item.name` and the rest
+([the full list](midi-next-Action-Reference#use)).
+
+```js
+// The used activity's damage part, on dnd5e's sheet: a custom formula and no damage type
+{ custom: { enabled: true, formula: "@trigger.mod" }, types: [] }
+```
+
+- **No damage type on a part**: it deals the triggering use's first damage type. This is how one "on a miss" or
+  "extra blow" activity serves a slashing sword and a fire bolt alike.
+- **Only the first type** is passed on: an attack dealing slashing and fire passes slashing.
+- **Where it is read**: `@trigger` is part of the used activity's roll data, so it is read by that activity's own
+  formulas (its damage, its save DC).
+- **Not where `use` runs at once** (a turn's start, a death): there is no triggering use.
 
 ## Several attacks from one count
 

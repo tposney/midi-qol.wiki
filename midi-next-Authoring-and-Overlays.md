@@ -16,6 +16,7 @@ way for an item with no counterpart elsewhere.
 - Build it in dnd5e's sheets, or in one window with Midi QOL Editor ([Authoring an item](#authoring-an-item)).
 - **Recipes** save work: a recipe is a ready-made piece of automation (a save each turn that ends an effect, extra
   damage from the caster's hits) attached to your item and filled in with its settings ([Recipes](#recipes-with-midi-qol-editor)).
+  They build overlays the same way.
 - **Shipping it through CAT.** An item that carries a version string is an *automation* CAT can manage: CAT matches it
   to a character's item by identifier, ruleset and type, offers it in its medkit, and offers an update when the
   version in your compendium is higher than the one on the character. Your module registers its compendium with CAT
@@ -216,6 +217,9 @@ same identifier updates that overlay and raises its version.
   dropping them silently.
 - If the base item changes after the overlay was saved, the TroubleShooter reports it.
 
+**From recipes**: open the overlay in the item view and attach recipes to the item it makes
+([Recipes on an overlay](#recipes-on-an-overlay)).
+
 **By hand**: an overlay is an ordinary item with this flag, and whatever entries, effects and activities it adds.
 
 ```js
@@ -267,10 +271,11 @@ the world's own and takes precedence.
 
 ## Recipes (with Midi QOL Editor)
 
-An overlay automates an item that has an identifier to match. A homebrew item has none, so its automation is put
-together on the item itself. A **recipe** is a ready-made piece of automation you attach to such an item: rules, the
-activities and effects they need, settings, and fields to set on the item. Attaching writes all of that into the
-item, so nothing extra runs in play and the item works without the recipe being present.
+A **recipe** is a ready-made piece of automation you attach to an item: rules, the activities and effects they need,
+settings, and fields to set on the item. Attaching writes all of that into the item, so nothing extra runs in play
+and the item works without the recipe being present. Recipes are for the item you are building, most often homebrew
+(which no overlay can match, having no identifier), and for an overlay you are building
+([Recipes on an overlay](#recipes-on-an-overlay)).
 
 "Recipe" used to name the editor's one-rule starting points ("Add from a recipe"). Those are now **rule templates**.
 
@@ -294,18 +299,44 @@ Who may attach: whoever may edit the item's rules (a GM; an owner when the world
 
 ### After attaching
 
-- The recipe's rules are marked with its name and are read-only. Its settings are in the item's settings, where you
-  can change them.
+- The recipe's rules are marked with its name and are read-only. They name the parts you chose directly ("use On a
+  miss on the target"), so they read as any rule of the item's does.
+- Its options (a damage type, a formula, start or end of the turn) are in the item's settings, where you can change
+  them. The parts it uses are not settings: change them with **Parts**.
 - A recipe can be attached to one item more than once. Each attachment has its own settings and parts.
 
 | Button | What it does |
 |---|---|
+| **Parts** (shown when the recipe uses parts of the item) | Reopens the choice of which activities or effects it uses. Its rules are written again naming the new ones. A part the recipe brought that you no longer choose is removed; one you still choose stays as it is. |
 | **Update** (shown when the library has another version) | Replaces the recipe's rules and the parts it brought. Your settings and chosen parts are kept. A part it brought that you edited is kept as you left it. Anything new that needs an answer is asked. |
 | **Detach** | Removes its rules, the parts it brought and its settings. Each field it set goes back to what it was, unless you changed that field since. A part you edited is kept unless you tick it. |
 | **Make this mine** | Keeps everything and cuts the link: the rules become the item's own, editable, and are no longer updated. |
 
 The list button on the bar opens **All items' recipes**: every item you can edit with a recipe attached, its version
 against the library's, and one button to update the ticked ones.
+
+### Recipes on an overlay
+
+A recipe can be attached to an overlay too, so an overlay for a book's item can be put together from recipes. GM only,
+as overlays are.
+
+1. Open the overlay in the item view, shown as **the item it makes** (its base with the overlay applied).
+2. The Recipes bar is there, and a dropped recipe is taken, as on any item. The review offers the base item's
+   activities and effects as parts.
+3. What the recipe writes goes to the overlay at once, as its difference from the base: its rules, the parts it
+   brought, the fields it set. The overlay's version is raised, so items already overlaid follow.
+
+| | On an item | On an overlay |
+|---|---|---|
+| Where the recipe's record is kept | the item | the overlay item; nothing of it is written to the characters' items |
+| Its options | the item's settings | settings of every overlaid item. What you chose when attaching is their default; each item's owner can change theirs |
+| Parts, Update, Detach, Make this mine | as above | the same, in the overlay's view; **All items' recipes** lists overlays too |
+
+- Shown as the overlay alone or as its base, the bar is not offered: a recipe needs the whole item to choose parts from.
+- An overlay with no base to show (none found for its identifier) takes recipes on itself, with only its own parts to
+  choose from.
+- A base item that has settings of its own keeps them: an overlay's settings are read only when the item has none,
+  so a recipe's options on such an overlay don't reach the overlaid items. Use recipes without options there.
 
 ### The library
 
@@ -330,54 +361,54 @@ Attach a recipe lists what is offered under each source and folder, as the compe
 ### The recipes Midi QOL Content ships
 
 The **MidiQOL Recipes** compendium (priority 100): 44 recipes, taken from what the sample and SRD items do. Open it to browse: each recipe's description says what it does,
-what it attaches to, what it needs and its settings.
+what it attaches to, what it needs, the parts you choose when attaching and its settings.
 
-| Folder | Recipe | Attaches to | Settings |
-|---|---|---|---|
-| Ending an effect | A check as an action ends it | an effect | The ability (default Strength); a skill, if any (default Athletics); the DC, a formula (default: the DC of what applied the effect) |
-|  | A nearby creature can end it as an action | an effect |  |
-|  | A save as an action ends it | an effect |  |
-|  | A save each turn ends it | an effect | When the save is repeated: the end (default) or the start of its turn |
-|  | A save when damaged ends it | an effect | Whether the save has advantage (default: yes) |
-|  | Damage at the end of its turn, then it ends | an effect | The damage, a formula (default 2d4); its type (default acid) |
-|  | Damage ends it | an effect | Whose damage ends it: anyone's (default), its caster's, or its caster's and the caster's side |
-|  | Ends when the creature attacks or casts | an effect |  |
-|  | Ends when the creature drops to 0 hit points | an effect |  |
-|  | Three saves end it, three failures make it last | an effect |  |
-| Each turn | An activity used on the creature each turn | an effect | Which activity; when: the start (default) or the end of its turn |
-|  | Damage each turn | an effect | The damage, a formula (default 1d6); its type (default fire); the start (default) or the end of its turn |
-|  | Healing or temporary hit points each turn | an effect | The amount, a formula (default 1d4); hit points or temporary hit points; the start (default) or the end of its turn |
-| While an effect lasts | Attackers must save or choose another target | an effect | The save's ability (default Wisdom); the DC, a formula (default: the DC of what applied the effect) |
-|  | Attacks against it have advantage or disadvantage | an effect | Disadvantage (default) or advantage |
-|  | Can't benefit from being invisible | an effect |  |
-|  | Can't regain hit points | an effect |  |
-|  | Extra damage from its caster's hits | an effect | The damage, a formula (default 1d6); its type (default necrotic) |
-|  | Its caster takes the same damage | an effect |  |
-| When a save fails | A condition on a failed save | a save activity | Which conditions (default Prone) |
-|  | Advantage or disadvantage on the save | a save activity | Advantage (default) or disadvantage; always, or only in combat (default) |
-|  | Pushed away on a failed save | a save activity | How far, in feet (default 10); a formula is allowed |
-| On a hit | A bonus to the owner's damage rolls | the item | The bonus, a formula (default 1d4); what it applies to |
-|  | Extra damage against a kind of creature | the item | The kinds of creature (default dragons); the damage, a formula (default 3d6); its type (default: the item's own) |
-|  | Extra damage the player may add on a hit | the item | The damage, a formula (default 1d8); its type (default: the attack's own); which attacks |
-|  | Extra damage when the owner hits | the item | The damage, a formula (default 1d6); its type (default: the attack's own); which attacks; every hit (default) or once on each turn |
-|  | Extra damage when this item hits | the item | The damage, a formula (default 1d6); its type (default: the attack's own) |
-|  | On a hit, add an activity's damage (a smite) | the item | Which activity; melee weapon hits only (default) or any attack that hits |
-|  | On a hit, offer one of the item's activities | the item | Which activity |
-| On a miss or a made save | A lesser effect on a successful save | a save activity | Which effect |
-|  | Damage on a miss | an attack activity | The damage, a formula (default 1d4); its type (default acid) |
-| When used | Ends conditions on the targets | the item | Which conditions (default Poisoned) |
-| Damage taken | A creature with the effect takes less damage | an effect | The change to the damage, a formula (default -3; negative reduces); the damage types it applies to (default all) |
-|  | The owner takes less damage | the item | The change to the damage, a formula (default -3; negative reduces); the damage types it applies to (default all) |
-| Rolls | A bonus the player may add to a roll | an effect | The bonus, a formula (default 1d4); which rolls (default attack rolls, saving throws and ability checks); once a turn (default) or every roll |
-|  | A bonus to its rolls | an effect | The bonus, a formula (default 1d4); which rolls (default all) |
-|  | Advantage or disadvantage on its rolls | an effect | Advantage (default) or disadvantage; which rolls (default attack rolls) |
-| Reactions | As a reaction, an ally rerolls a failed save | the item | Which activity is the reaction |
-|  | As a reaction, an attack on a creature next to you has disadvantage | the item | Which activity is the reaction |
-|  | As a reaction, reduce damage you take | the item | Which activity is the reaction; the change to the damage, a formula (default -5; negative reduces) |
-|  | As a reaction, reduce the damage a creature next to you takes | the item | Which activity is the reaction; the change to the damage, a formula (default -(1d10 + @prof)) |
-| Areas | An area that affects creatures entering it or ending their turn there | an activity | Which activity is used on a creature; on entering, at the end of its turn there, or both (default) |
-|  | Damage for moving through the area | an activity | The damage, a formula that may read @event.distance, the feet moved (default 2d4 for each 5 feet); its type (default piercing) |
-|  | When the area ends, an activity is used on those in it | the item | Which activity |
+| Folder | Recipe | Attaches to | Parts you choose | Settings |
+|---|---|---|---|---|
+| Ending an effect | A check as an action ends it | an effect |  | The ability (default Strength); a skill, if any (default Athletics); the DC, a formula (default: the DC of what applied the effect) |
+|  | A nearby creature can end it as an action | an effect |  |  |
+|  | A save as an action ends it | an effect |  |  |
+|  | A save each turn ends it | an effect |  | When the save is repeated: the end (default) or the start of its turn |
+|  | A save when damaged ends it | an effect |  | Whether the save has advantage (default: yes) |
+|  | Damage at the end of its turn, then it ends | an effect |  | The damage, a formula (default 2d4); its type (default acid) |
+|  | Damage ends it | an effect |  | Whose damage ends it: anyone's (default), its caster's, or its caster's and the caster's side |
+|  | Ends when the creature attacks or casts | an effect |  |  |
+|  | Ends when the creature drops to 0 hit points | an effect |  |  |
+|  | Three saves end it, three failures make it last | an effect |  |  |
+| Each turn | An activity used on the creature each turn | an effect | The activity (or the recipe's own) | When: the start (default) or the end of its turn |
+|  | Damage each turn | an effect |  | The damage, a formula (default 1d6); its type (default fire); the start (default) or the end of its turn |
+|  | Healing or temporary hit points each turn | an effect |  | The amount, a formula (default 1d4); hit points or temporary hit points; the start (default) or the end of its turn |
+| While an effect lasts | Attackers must save or choose another target | an effect |  | The save's ability (default Wisdom); the DC, a formula (default: the DC of what applied the effect) |
+|  | Attacks against it have advantage or disadvantage | an effect |  | Disadvantage (default) or advantage |
+|  | Can't benefit from being invisible | an effect |  |  |
+|  | Can't regain hit points | an effect |  |  |
+|  | Extra damage from its caster's hits | an effect |  | The damage, a formula (default 1d6); its type (default necrotic) |
+|  | Its caster takes the same damage | an effect |  |  |
+| When a save fails | A condition on a failed save | a save activity |  | Which conditions (default Prone) |
+|  | Advantage or disadvantage on the save | a save activity |  | Advantage (default) or disadvantage; always, or only in combat (default) |
+|  | Pushed away on a failed save | a save activity |  | How far, in feet (default 10); a formula is allowed |
+| On a hit | A bonus to the owner's damage rolls | the item |  | The bonus, a formula (default 1d4); what it applies to |
+|  | Extra damage against a kind of creature | the item |  | The kinds of creature (default dragons); the damage, a formula (default 3d6); its type (default: the item's own) |
+|  | Extra damage the player may add on a hit | the item |  | The damage, a formula (default 1d8); its type (default: the attack's own); which attacks |
+|  | Extra damage when the owner hits | the item |  | The damage, a formula (default 1d6); its type (default: the attack's own); which attacks; every hit (default) or once on each turn |
+|  | Extra damage when this item hits | the item |  | The damage, a formula (default 1d6); its type (default: the attack's own) |
+|  | On a hit, add an activity's damage (a smite) | the item | The activity | Melee weapon hits only (default) or any attack that hits |
+|  | On a hit, offer one of the item's activities | the item | The activity |  |
+| On a miss or a made save | A lesser effect on a successful save | a save activity | The effect |  |
+|  | Damage on a miss | an attack activity | The activity used on a target that is missed (or the recipe's own) |  |
+| When used | Ends conditions on the targets | the item |  | Which conditions (default Poisoned) |
+| Damage taken | A creature with the effect takes less damage | an effect |  | The change to the damage, a formula (default -3; negative reduces); the damage types it applies to (default all) |
+|  | The owner takes less damage | the item |  | The change to the damage, a formula (default -3; negative reduces); the damage types it applies to (default all) |
+| Rolls | A bonus the player may add to a roll | an effect |  | The bonus, a formula (default 1d4); which rolls (default attack rolls, saving throws and ability checks); once a turn (default) or every roll |
+|  | A bonus to its rolls | an effect |  | The bonus, a formula (default 1d4); which rolls (default all) |
+|  | Advantage or disadvantage on its rolls | an effect |  | Advantage (default) or disadvantage; which rolls (default attack rolls) |
+| Reactions | As a reaction, an ally rerolls a failed save | the item | The activity that is the reaction (or the recipe's own) |  |
+|  | As a reaction, an attack on a creature next to you has disadvantage | the item | The activity that is the reaction (or the recipe's own) |  |
+|  | As a reaction, reduce damage you take | the item | The activity that is the reaction (or the recipe's own) | The change to the damage, a formula (default -5; negative reduces) |
+|  | As a reaction, reduce the damage a creature next to you takes | the item | The activity that is the reaction (or the recipe's own) | The change to the damage, a formula (default -(1d10 + @prof)) |
+| Areas | An area that affects creatures entering it or ending their turn there | an activity | The activity used on a creature in the area | On entering, at the end of its turn there, or both (default) |
+|  | Damage for moving through the area | an activity |  | The damage, a formula that may read @event.distance, the feet moved (default 2d4 for each 5 feet); its type (default piercing) |
+|  | When the area ends, an activity is used on those in it | the item | The activity |  |
 
 A save repeated by these recipes is the save that applied the effect, at its DC, so they need no settings for it.
 
@@ -413,11 +444,14 @@ flags: { "midi-qol": {
 } }
 ```
 
-- Rules name parts through settings (`"@config.save"`), never by id: that is what lets one recipe work on any item,
+- In the recipe, rules name parts through settings (`"@config.save"`), never by id: that is what lets one recipe work on any item,
   and twice on one item. See [Rule Techniques](midi-next-Rule-Techniques), "A setting that names one of the item's parts".
-- Attached to an activity or effect, the recipe item's own rules go to that host, which rules name as `"@config.host"`.
+- Attached to an activity or effect, the recipe item's own rules go to that host, which the recipe's rules name as
+  `"@config.host"`.
+- **On attaching, each part is written in.** Where a recipe's rule says `"@config.save"` (or `config.save` in a
+  condition), the rule on the item names the part chosen. Only the recipe's other settings stay settings of the item.
 - An activity or effect of the recipe that no slot brings is always added.
-- On the item, a recipe's rule gets the id `<attachment id>.<rule id>` and reads the attachment's settings.
+- On the item, a recipe's rule gets the id `<attachment id>.<rule id>` and reads the attachment's options.
 
 ## Known gaps
 
