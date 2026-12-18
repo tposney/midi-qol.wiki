@@ -2,7 +2,7 @@
 
 midi-qol automates attacks, damage, saving throws and effects for the D&D 5e system in Foundry VTT. The current
 release is **14.7** (Foundry 14, dnd5e 6.1); its versions, documents and migration guides are
-[further down](#midi-qol-14x-the-current-release). The next generation, **midi-next** (midi-qol 14.20.0, a beta), changes
+[further down](#midi-qol-14x-the-current-release). The next generation, **midi-next** (midi-qol 14.20.0, an alpha test, not a beta), changes
 far more than a release usually does, and this page starts with what is new in it.
 
 ## What's new in midi-next (14.20)
@@ -248,7 +248,7 @@ Piles pile, a vehicle, a hidden token or an object's stand-in doesn't count as a
 ### Automation you already have: the aim is that it keeps working
 
 The intention is that automation written for midi-qol 14.6 or 14.7 keeps working with midi-next, with nothing to
-convert before trying the beta. That is a goal, not a promise: midi's own items and tests have been run against it,
+convert before trying the alpha. That is a goal, not a promise: midi's own items and tests have been run against it,
 but many interactions with other modules, macros and worlds have not been looked at, and some will behave
 differently.
 
@@ -271,7 +271,7 @@ unused ones were removed in 14.20 without a warning (see
 [Deprecations](https://github.com/tposney/midi-qol/blob/midi-next/docs/Deprecations-2026-12-03.md)). Until then the aim
 is that a module needs an update only to *use* what is new (services, steps, rules).
 
-If something that works on 14.7 doesn't on the beta, please report it: reports are how these gaps get found.
+If something that works on 14.7 doesn't on the alpha, please report it: reports are how these gaps get found.
 
 ### What is gone or different
 

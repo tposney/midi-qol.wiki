@@ -1,6 +1,6 @@
 **[Home: what's new in midi-next](Home)**
 
-**midi-next (14.20, beta)**
+**midi-next (14.20, alpha)**
 - [Start here](midi-next)
 - [Getting Started](https://github.com/tposney/midi-qol/blob/midi-next/Getting%20Started.md)
 - [README: settings reference](https://github.com/tposney/midi-qol/blob/midi-next/README.md#configuration-reference)

@@ -1,7 +1,8 @@
 # midi-next (midi-qol 14.20): start here
 
-midi-next is the next generation of midi-qol, for Foundry 14 and dnd5e 6.1, to be released as 14.20.0. It is a **beta**:
-it runs, it is tested, and it is not finished. Stored formats may still change, so back up a world before trying it.
+midi-next is the next generation of midi-qol, for Foundry 14 and dnd5e 6.1, to be released as 14.20.0. It is an **alpha** test,
+not a beta: it runs and has been tested, but it is not finished. Features and stored formats may still change, so
+back up a world before trying it.
 
 **This page is the place to start.** Everything about midi-next is linked from here, in the order to read it.
 
@@ -101,7 +102,8 @@ intention, not a guarantee: many interactions with other modules and worlds have
 
 ## Installing
 
-**Not released yet.** The first release, 14.20.0, will be published on its own update channel, `latest-next-beta`.
+**Not released yet.** The first release, 14.20.0, will be published on its own update channel, `latest-next-beta` (the channel's
+name; the release itself is an alpha).
 It is never offered as an update to a 14.7 world, and is not listed on foundryvtt.com. Once it is out, install by
 manifest:
 
@@ -115,7 +117,7 @@ taken before trying midi-next rather than carrying a world back by hand.
 
 ## Status and limits
 
-- **Formats may change.** Rules, plans, overlays and the new settings can change shape during the beta; migrations
+- **Formats may change.** Rules, plans, overlays and the new settings can change shape during the alpha; migrations
   begin once they are fixed.
 - **Several features are off by default** or chosen per player: the hub (Foundry's hotbar is the default), click to
   attack, reminders, the "around me" view. The movement budget is shown but not enforced by default.
