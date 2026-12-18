@@ -279,7 +279,7 @@ copy from another caster's. An enemy only: add `t.disposition * (use.token?.disp
 {
   id: "no-duel",
   on: "use.end",
-  if: "!use.workflow?.failedSaves?.size",
+  if: "!workflow?.failedSaves?.size",
   do: [{ type: "effect", mode: "remove", what: "concentrating", to: "self" }]
 }
 ```
@@ -706,7 +706,7 @@ Ask on the hit, change at `use.damageRolled`. The asking rule has no actions of 
   offer: "ask",
   limit: { per: "turn" },
   cost: { amount: 1, from: ["monks-focus"], label: "Focus Points" },
-  if: "!!outcome?.attack?.hit && (w.item?.system?.identifier === 'unarmed-strike' || ...)",
+  if: "!!outcome?.attack?.hit && (workflow.item?.system?.identifier === 'unarmed-strike' || ...)",
   do: [{ type: "use", activity: "Xto99a8Zt46VLwaR", to: "target", consume: false, configure: false }]
 }
 ```
@@ -831,7 +831,7 @@ replaces asking whether to push at all.
 The activity's target condition (`midiProperties.targetCondition`) filters the area's creatures before the save:
 
 ```
-seesPoint(target, w?.template?.object?.center)
+seesPoint(target, workflow?.template?.object?.center)
 ```
 
 `seesPoint(creature, point)` uses the creature's own senses, walls and darkness: a Blinded creature, or one with a wall
@@ -986,7 +986,7 @@ it a darkness source.
   nothing). Read what you need from `use`, `target`, `event` and the helpers.
 - Array and string methods such as `flat`, `map`, `some`, `join`, `split` are allowed; methods that change an array
   (`push`, `sort`, `splice`) are not.
-- `moved` comes after a move (`event.forced` tells forced movement apart); to stop a move, use `leavesDistance`.
+- `moves` comes after a move (`event.forced` tells forced movement apart); to stop a move, use `leavesDistance`.
 - The rule holder's roll data is at the top level (`attributes.hp.value`) and on `self` (`self.attributes.hp.value`,
   `self.economy`); `actor` is not a name to use (its old fields are deprecated: `source.raceOrType` and so on). Pass
   `self` (or `target`, `source`) to helpers that need the creature, such as `hasEffect(self, ...)`.

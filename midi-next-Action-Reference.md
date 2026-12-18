@@ -203,8 +203,8 @@ shows them as JSON.
   `creature` are no longer in a condition's data, nor are the event fields that were creatures (`event.creature`,
   `event.actor`, `event.token`, `event.target`...): read `source`, `target` or `self` instead.
 - **The subjects**: whom an action acts on when it has no `to`: the event's target; else, in a use, the use's hit
-  targets (an attack) or its targets; else the holder. The target is who the event happens to, so at `entersReach`,
-  `leavesReach` and `spaceEntered` it is the creature whose reach or space was entered, not the mover: an action meant
+  targets (an attack) or its targets; else the holder. The target is who the event happens to, so at `reachEntered`,
+  `reachLeft` and `spaceEntered` it is the creature whose reach or space was entered, not the mover: an action meant
   for the mover names `to: "source"`.
 
 ## 4. midi's actions (38)
@@ -752,13 +752,13 @@ its reaction, with the usual checks (incapacitated, reaction used, the owner's r
 
 No parameters.
 
-**Where:** an event with a creature to strike: the event's source (the mover at `entersReach`, `leavesReach`, a
+**Where:** an event with a creature to strike: the event's source (the mover at `reachEntered`, `reachLeft`, a
 move; the attacker in a use), else a `near` rule's creature, else the target.
 
 **Branches:** `then` when taken, `else` when not.
 
 ```js
-{ id: "polearm", on: "entersReach", do: [{ type: "opportunityAttack" }] }
+{ id: "polearm", on: "reachEntered", do: [{ type: "opportunityAttack" }] }
 ```
 
 ### `perception`

@@ -114,7 +114,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 | What it does | `attacks`, `casts`, `dealsDamage`, `spendingReaction` |
 | Rolls | `roll.preRoll`, `roll.preResult`, `roll.postResult` |
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` |
-| Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` |
+| Movement | `moves`, `reachEntered`, `reachLeft`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` |
 | Questions midi asks | `cover`, `perception` |
 | Areas | `area.ended`, `area.cover` (with `area.entered`, `area.left`, `area.moved`, `area.turnStart`, `area.turnEnd` on an activity that places an area) |
 | Others | `started`, `ended` (the effect starts, ends), `action` (a button of the entry's own, on the sheet and card), `reactionOffers`, `overtime.actionRoll` |
