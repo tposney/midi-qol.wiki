@@ -77,7 +77,7 @@ has an effect that came from an item, read from what dnd5e, DAE and midi record 
 
 - `hasEffect(self.actor, 'bladesong')`: an effect from the item whose identifier is `bladesong`.
 - `hasEffect(t, { effect: '<effect id>' })`: a copy of that item effect (or the effect itself).
-- `hasEffect(t, { effect: '<effect id>', origin: entry.origin.uuid })`: this casting's copy, not another caster's.
+- `hasEffect(t, { effect: '<effect id>', origin: effect.origin })`: this casting's copy, not another caster's.
 - `{ item, effect, origin }` combine: every one given must match.
 
 ## A player's choice, remembered
@@ -156,7 +156,7 @@ configSpec: [
 
 - **A list's item** may name one too, and takes its value or values: `ability: ["@config.abilities", "con"]`.
 - **Nothing set or chosen**: the field is left out, as if the action did not give it.
-- **A formula field** takes the value as its formula, so a setting may hold one (`"@entry.origin.dc"`). Inside a longer
+- **A formula field** takes the value as its formula, so a setting may hold one (`"@origin.dc"`). Inside a longer
   formula (`"1d6 + @config.bonus"`) the setting is read from the formula's roll data, as before.
 - **Not read this way**: an action's `type`, `if` and `on`, and a rule's own fields (`on`, `who`). A condition reads
   settings as `config.<key>` and choices as `choices.<id>`.
@@ -245,9 +245,9 @@ In an effect's rule two names look alike:
 | Name | What it is |
 |---|---|
 | `origin` | the creature whose use applied the effect: `origin.actor` |
-| `entry.origin` | the effect's origin: `entry.origin.uuid` (the effect's `origin` string), `.item`, `.activity`, `.spellLevel`, `.dc` |
+| `origin` | whoever applied the rule's effect, and that use: `origin.item`, `.activity`, `.spellLevel`, `.dc`; the effect's own `origin` string (what applied it, by uuid) is `effect.origin` |
 
-`origin.uuid` is undefined, and a comparison with it quietly fails: use `entry.origin.uuid`.
+`origin.uuid` is the origin creature's token uuid, not what applied the effect: compare an effect's origin with `effect.origin`.
 
 ## Is this creature the caster's ally?
 
@@ -265,7 +265,7 @@ never counted as an ally's.
 *Compelled Duel: the caster attacks a creature other than the duelled one.*
 
 ```
-use.targets.some(t => !hasEffect(t, { effect: 'mqeCdCompelled00', origin: entry.origin?.uuid }))
+use.targets.some(t => !hasEffect(t, { effect: 'mqeCdCompelled00', origin: effect.origin }))
 ```
 
 `use.targets` is the use's target tokens. Matching the copy's `origin` as well as its source effect tells this casting's
@@ -296,12 +296,15 @@ protection holding the rule. The creature type is a setting (`{ list: "creatureT
 {
   id: "resolute",
   on: "gainsCondition",
-  if: "event.status === 'frightened' && !!config.creatureType && (fromUuidSync(event.effect?.origin ?? '')?.actor ?? fromUuidSync(event.effect?.origin ?? ''))?.system?.details?.type?.value === config.creatureType",
+  if: "event.status === 'frightened' && !!config.creatureType && isA(source, config.creatureType)",
   do: [{ type: "effect", mode: "remove", what: "frightened", to: "self" }, { type: "end" }]
 }
 ```
 
-`event.effect.origin` is the item that frightened it; `fromUuidSync(...).actor` its creature.
+At `gainsCondition`, `source` is the creature that frightened it (the actor of the item, activity or enchantment the
+effect came from) and `target` the creature gaining it; `isA` matches its type, subtypes and species. Its type alone is
+`source.details.type.value`: Protection from Evil and Good (*MidiQOL SRD Items*) checks several types with
+`['aberration', 'celestial', ...].includes(source.details.type.value)`.
 
 ## Stopping a creature's own move at a distance
 
@@ -317,8 +320,8 @@ is split at the last space within it and the rule runs there; `abort` ends the m
 - Forced movement and teleports are not checked.
 - Already beyond the distance (pushed there), a step farther away is stopped; moving closer is allowed.
 - Every space of the path counts: a route out past the distance and back is stopped at the edge.
-- `entersDistance` is the other direction (raised at the first space within it). `event.within` and
-  `event.creatureToken` (the anchor) are in the rule's condition data.
+- `entersDistance` is the other direction (raised at the first space within it). `event.within` is in the rule's
+  condition data; the mover is `source` and the anchor (the creature the distance is measured from) is `target`.
 
 ## An overlay's rules name its effects by id
 
@@ -567,7 +570,7 @@ and records the cast level). A rule on that effect sets the later activity's lev
   id: "cast-level",
   on: "use.configure",
   if: "use.activity?.id === 'mqsVampTouchAgn0'",
-  do: [{ type: "change", spellLevel: "@entry.origin.spellLevel" }]
+  do: [{ type: "change", spellLevel: "@origin.spellLevel" }]
 }
 ```
 
@@ -745,12 +748,12 @@ The budgets are effect changes on `flags.midi-qol.actions.<budget>`, number fiel
   id: "one-action",
   on: "use.configure",
   who: { is: "self" },
-  if: "(tags.use.activation === 'bonus' && !!actor.economy?.used?.action) || (tags.use.activation === 'action' && !!actor.economy?.used?.bonus)",
+  if: "(tags.use.activation === 'bonus' && !!self.economy?.used?.action) || (tags.use.activation === 'action' && !!self.economy?.used?.bonus)",
   do: [{ type: "abort", reason: "Slowed: an action or a Bonus Action this turn, not both" }]
 }
 ```
 
-`actor.economy` in a condition has `used` and `left` (`action`, `bonus`, `reaction`) and `movement`.
+`self.economy` (the rule's holder's) has `used` and `left` (`action`, `bonus`, `reaction`) and `movement`.
 
 ## A target drops what it holds
 
@@ -846,7 +849,7 @@ inside its own area saves too.
     id: "shake",
     on: "action",
     label: "Shake it out of its stupor",
-    who: { is: "near", within: 5, of: "self", filter: "creature?.actor?.uuid !== self.actor?.uuid" },
+    who: { is: "near", within: 5, of: "self", filter: "near?.actor?.uuid !== self.actor?.uuid" },
     do: [{ type: "end" }]
   }
 ]
@@ -939,9 +942,12 @@ overlay: { identifier: "flames", rules: "2024", version: "1", itemIds: ["phbftFl
   id: "flames",
   on: "turnEnd",
   who: { is: "near", within: 5, of: "self" },
-  do: [{ type: "use", activity: "dnd5eactivity000", to: "creature" }]
+  do: [{ type: "use", activity: "dnd5eactivity000", to: "target" }]
 }
 ```
+
+A near rule hears the events of the creature near its holder: at `turnEnd` that creature is the event's `target`
+(the one whose turn ends), and in the rule's conditions it is also `near`.
 
 ## One overlay for many creatures: role effects and creature settings
 
@@ -981,5 +987,6 @@ it a darkness source.
 - Array and string methods such as `flat`, `map`, `some`, `join`, `split` are allowed; methods that change an array
   (`push`, `sort`, `splice`) are not.
 - `moved` comes after a move (`event.forced` tells forced movement apart); to stop a move, use `leavesDistance`.
-- `actor` is the actor's roll data (`actor.attributes.hp.value`, `actor.economy`), not the Actor: pass `self` (or
-  `target`, `source`) to helpers that need the creature, such as `hasEffect(self, ...)`.
+- The rule holder's roll data is at the top level (`attributes.hp.value`) and on `self` (`self.attributes.hp.value`,
+  `self.economy`); `actor` is not a name to use (its old fields are deprecated: `source.raceOrType` and so on). Pass
+  `self` (or `target`, `source`) to helpers that need the creature, such as `hasEffect(self, ...)`.

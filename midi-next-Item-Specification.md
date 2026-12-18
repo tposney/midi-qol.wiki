@@ -24,7 +24,7 @@ actions. What rules can do, with many worked examples: [Rules](midi-next-Rules).
 
 | Home | Stored at | Acts for (the default `who`) |
 |---|---|---|
-| an activity | the activity's `midiEntries` | uses of that activity |
+| an activity | the activity's `flags.midi-qol.entries` | uses of that activity |
 | an item | `flags.midi-qol.entries` | uses of the item (`who: { is: "self" }`: any use by its owner) |
 | an enchantment | `flags.midi-qol.entries` on it | as the enchanted item's own, while it lasts |
 | an effect | `flags.midi-qol.entries` | the creature that has the effect (the bearer) |
@@ -58,7 +58,7 @@ Ensnaring Strike's effect, on the creature it restrains:
     do: [
       {
         type: "damage",
-        formula: "(@entry.origin.spellLevel)d6",
+        formula: "(@origin.spellLevel)d6",
         damageType: "piercing",
         label: "Ensnaring Strike"
       }
@@ -69,7 +69,7 @@ Ensnaring Strike's effect, on the creature it restrains:
     label: "Break free (Athletics)",
     on: "action",
     who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }],
-    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }]
+    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@origin.dc", ifPassed: [{ type: "end" }] }]
   }
 ]
 ```
@@ -141,9 +141,9 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 - **Who** (`who`): uses of this item, any use by its owner, the bearer of the effect, the caster who applied it, or
   anyone within a distance or reach of either.
 - **Conditions** (`if`): expressions over `tags.*`, `event.*`, `use.*`, `targets`, `choices.<id>`, `counts.<name>`,
-  `taken.<type>` / `takenSinceTurn.<type>` and `entry.origin.*` (the use that applied the effect), with helpers such as
-  `nearby(...)` (optionally not through walls), `canSee(a, b)` and `bearing(a, b)`. Formulas read the same through `@entry.origin.spellLevel`,
-  `@entry.origin.dc`.
+  `taken.<type>` / `takenSinceTurn.<type>` and `origin.*` (whoever applied the effect, and that use: `dc`, `spellLevel`), with helpers such as
+  `nearby(...)` (optionally not through walls), `canSee(a, b)` and `bearing(a, b)`. Formulas read the same through `@origin.spellLevel`,
+  `@origin.dc`.
 - **Tags** (50): named facts about a use, its targets and its results: `use.kind`, `use.spellLevel`, `use.mastery`, `use.projectile`,
   `target.size`, `target.cover`, `target.bloodied`, `target.charge`, `relation.distance`, `result.hit`,
   `result.critical`… A module registers more.

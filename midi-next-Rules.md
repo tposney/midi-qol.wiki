@@ -50,11 +50,11 @@ activity, an effect or a placed object can each carry its own rules.
 
 | Home | Stored at | Default `who` | Typical use |
 |---|---|---|---|
-| **Activity** | the activity's `midiEntries` | `this`: uses of this activity | a save with advantage for Large targets; a damage retype for one activity; an area's turn-end save |
+| **Activity** | the activity's `flags.midi-qol.entries` | `this`: uses of this activity | a save with advantage for Large targets; a damage retype for one activity; an area's turn-end save |
 | **Item** | `flags.midi-qol.entries` | `this`: uses of this item | a weapon's bonus damage against dragons; a feat (`who: self`) that watches every use its owner makes |
-| **Effect** | `flags.midi-qol.entries` on the effect | `bearer`: the creature the effect is on | Hex on the target; Sanctuary's ward; Regeneration at turn start; the save to end a condition |
+| **Effect** | `flags.midi-qol.entries` on the effect | `self`: the creature the effect is on (its bearer) | Hex on the target; Sanctuary's ward; Regeneration at turn start; the save to end a condition |
 | **Enchantment** | `flags.midi-qol.entries` on the enchantment | as the enchanted item's | a spell that enchants a weapon: its rules belong to the weapon while the enchantment lasts |
-| **Actor** | `flags.midi-qol.entries` on the actor | `owner`: the creature itself | creature-wide behaviour set by a module or script (there is no sheet editor for an actor's rules yet) |
+| **Actor** | `flags.midi-qol.entries` on the actor | `self`: the creature itself | creature-wide behaviour set by a module or script (there is no sheet editor for an actor's rules yet) |
 | **Object** | a module's own field (Midi QOL World: `flags.midi-qol-world.interactable.entries` on a tile, door, region...) | the creature acting | a lever that opens a door; a chest's trap; an inscription to read; a pressure plate |
 | **Registry / overlay** | `MidiQOL.rules.register`, or an overlay item in a compendium | as the home it names | a module automating an item it doesn't ship: matched by the item's identifier (section 8) |
 
@@ -69,7 +69,7 @@ only for the rules that pass it.
 | **Item**, about its owner (`who: self`, a creature `near`, or no `who` at an event that isn't a use's) | while the item is on the creature and in use: a weapon or piece of equipment is equipped, and an item that requires attunement is attuned. Any other item (a feat, a spell, a consumable): for as long as the creature has it | it is unequipped, its attunement ends, or it leaves the creature |
 | **Activity** | as its item's. A rule about its own uses hears that activity's uses only, not the item's other activities' | as its item's |
 | **Enchantment** | while the enchantment is applied to an item and active; then as that item's own rules | the enchantment ends or is disabled |
-| **Effect** | while the effect is applied and active on a creature: not disabled, and not suppressed (dnd5e suppresses the effects of an unequipped or unattuned item). The creature it is on is the rule's `bearer` | the effect ends, expires, is disabled or is suppressed |
+| **Effect** | while the effect is applied and active on a creature: not disabled, and not suppressed (dnd5e suppresses the effects of an unequipped or unattuned item). The creature it is on (its bearer) is the rule's `self` | the effect ends, expires, is disabled or is suppressed |
 | **Actor** | always | never |
 | **Area** (the rules of the activity that placed it, and of its item, at `area.` events) | for each creature the area's settings let in (who it affects, reach, line of effect) that enters, leaves, moves in, or starts or ends its turn in the area, while the activity's region behaviour is on | the area is removed |
 | **Object** (Midi QOL World: a tile, door, light, region...) | when a creature uses the object, or opens the door, or enters the region: the object's rules run for that creature, and no other object's | the object is deleted, or its own state says so (a rule's `if` on `event.object.state`) |
@@ -141,7 +141,7 @@ itself: editing inside a sentence (inputs in the words of an opened action) and 
 {
   id: "hex.damage",
   on: "hit",
-  who: { is: "bearer" },
+  who: { is: "self" },
   if: "source.actor?.uuid === origin.actor?.uuid",
   label: "Hex",
   do: [{ type: "damage", formula: "1d6", damageType: "necrotic", to: "target" }]
@@ -152,7 +152,7 @@ itself: editing inside a sentence (inputs in the words of an opened action) and 
 |---|---|
 | `id` | Unique on its document. No dots in a new id: a rule's counts are stored under it |
 | `on` | The event, or a list of events. Section 4 |
-| `who` | Whose event: `this` (this item's/activity's uses), `self` / `owner` / `bearer` (the creature that has the rule), `origin` (the creature whose use applied the effect), or `{ is: "near", within: 5, of: "self", filter: "…" }` (a creature within 5 ft, or `"reach"`, that passes the condition). Left out: the home's default. An `action` rule may give a list: who may take it |
+| `who` | Whose event: `this` (this item's/activity's uses), `self` (the creature that has the rule: an item's owner, an effect's bearer; `owner` and `bearer` are read as `self`), `origin` (the creature whose use applied the effect), or `{ is: "near", within: 5, of: "self", filter: "…" }` (a creature within 5 ft, or `"reach"`, that passes the condition). Left out: the home's default. An `action` rule may give a list: who may take it |
 | `if` | A condition (section 6). Left out: always |
 | `label`, `description` | What cards and prompts call it |
 | `do` | The actions, run in order. Section 5. Each action may have its own `if`, and an `on` when the rule has several events |
@@ -219,12 +219,12 @@ that holds the rule. That leaves the caster free to move Hex to a new target.
     id: "ward",
     on: "targeted",
     label: "Sanctuary",
-    if: "(!!tags.use.attack || (tags.use.kind === 'spell' && !!event.use?.activity?.hasDamage)) && !tags.use.area",
+    if: "(!!tags.use.attack || (tags.use.kind === 'spell' && !!use?.activity?.hasDamage)) && !tags.use.area",
     do: [
       {
         type: "save",
         ability: "wis",
-        dc: "@entry.origin.dc",
+        dc: "@origin.dc",
         by: "source",
         ifFailed: [{ type: "retarget", to: "choose", orLose: true }]
       }
@@ -264,14 +264,14 @@ choices made as the area was placed are kept on it: its rules read them as `choi
 ### A glyph that explodes once (Glyph of Warding's explosive rune)
 
 On the activity that inscribes the glyph (a hidden 10-foot circle). The first chosen creature to step onto it sets off
-the *Explosive Rune* activity, a 20-foot sphere placed at the glyph's centre, and the glyph ends. `event.moved` is false
-for a creature already there as the glyph appeared.
+the *Explosive Rune* activity, a 20-foot sphere placed at the glyph's centre, and the glyph ends. At an area's events
+`target` is the creature in the area; `event.moved` is false for a creature already there as the glyph appeared.
 
 ```js
 {
   id: "explode",
   on: "area.entered",
-  if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(creature.actor.system.details?.type?.value))",
+  if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(target.actor.system.details?.type?.value))",
   do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }]
 }
 ```
@@ -315,14 +315,14 @@ of the damage's own update, so it costs no extra database write.
   {
     id: "vines",
     on: "turnStart",
-    do: [{ type: "damage", formula: "(@entry.origin.spellLevel)d6", damageType: "piercing" }]
+    do: [{ type: "damage", formula: "(@origin.spellLevel)d6", damageType: "piercing" }]
   },
   {
     id: "free",
     label: "Break free (Athletics)",
     on: "action",
     who: [{ is: "self" }, { is: "near", within: "reach", of: "self" }],
-    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@entry.origin.dc", ifPassed: [{ type: "end" }] }]
+    do: [{ type: "check", ability: "str", skill: ["ath"], dc: "@origin.dc", ifPassed: [{ type: "end" }] }]
   }
 ]
 ```
@@ -330,7 +330,7 @@ of the damage's own update, so it costs no extra database write.
 An `action` rule is an action a creature can take on its turn, and its `who` says who may take it; a list means any of
 them. Here that is the bearer (`self`), or a creature that can reach the bearer: `near` is measured from `self`, and
 `within: "reach"` is the helper's own melee reach. Whoever takes it spends their action and rolls the check.
-`@entry.origin` reads the use that applied the effect: its spell level and DC.
+`@origin` reads the use that applied the effect: its spell level and DC.
 
 ### Advantage on some saves (Necklace of Adaptation, item)
 
@@ -417,7 +417,7 @@ that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an eff
   {
     id: "guardian-hit",
     on: "use.hit",
-    who: { is: "near", within: 5, of: "self", filter: "creature?.actor?.uuid !== self.actor?.uuid" },
+    who: { is: "near", within: 5, of: "self", filter: "near?.actor?.uuid !== self.actor?.uuid" },
     if: "(use.workflow?.hitTargets?.documents ?? []).some(t => t.actor?.uuid !== self.actor?.uuid)",
     do: [{ type: "opportunityAttack" }]
   },
@@ -551,15 +551,92 @@ The full list with descriptions is [rule events](https://github.com/tposney/midi
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` (the turn of whoever applied the effect) |
 | The effect itself | `started`, `ended` |
 | Movement | `moved`, `entersReach`, `leavesReach`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` (the creature's own move crossing the rule's `distance`; `abort` stops it there) |
-| Areas | `area.entered`, `area.left`, `area.moved` (each move into or within it: `event.distance`, the feet travelled inside, teleports not counted; `event.forced`), `area.turnStart`, `area.turnEnd`, `area.ended`, `area.cover` (a use's line to a target crosses the area: a `cover` action gives that target cover from it; Wind Wall) |
+| Areas | `area.entered`, `area.left`, `area.moved` (each move into or within it, teleports not counted), `area.turnStart`, `area.turnEnd`, `area.ended`, `area.cover` (a use's line to a target crosses the area: a `cover` action gives that target cover from it; Wind Wall) |
 | Offered | `action` (an action to take on a turn), `reactionOffers` (change what a reaction prompt offers), `overtime.actionRoll` (the bearer rolls an action save from its card) |
 | Questions midi asks | `cover`, `perception` (a rule answers: Sacred Flame ignores cover; Shining Smite denies Invisible) |
 | Anything else | `point:<id>` (a step of a use) and `fact:<id>` (something that happened): [FactsAndPoints](https://github.com/tposney/midi-qol/blob/midi-next/docs/FactsAndPoints-2026-12-03.md) |
 
 `damaged` runs as soon as damage is applied, however it was applied: a use, a damage card's Apply, another module's
-`applyDamage`. `event.damage` / `taken.<type>` hold what was taken. Damage or healing dealt outside a use
-(`MidiQOL.applyTokenDamage`, a rule's damage dealt at once) also raises the target's `damaging` and `healing` rules, so
+`applyDamage`. `event.total`, `event.hpLost` and `taken.<type>` hold what was taken; `source` is absent for damage applied
+outside a use. Damage or healing dealt outside a use (`MidiQOL.applyTokenDamage`, a rule's damage dealt at once) also raises the target's `damaging` and `healing` rules, so
 their `damageChange` and `transfer` apply; a creature whose damaging rules are already running is not asked again.
+
+### Who is who, and what each event gives
+
+At every event a rule's condition reads `source` (who does what the event is about) and `target` (who it is done to,
+or happens to), beside `self` and `origin`; the table says who they are at each event, and which `event.*` fields it
+gives. It is generated from midi's own description of its events (`lib/entries/eventFields.ts`).
+
+<!-- event-fields:start -->
+<!-- Generated from midi-qol-next lib/entries/eventFields.ts (npm run api, then node tools/wikiEventFields.mjs): do not edit here -->
+`source` does what the event is about, `target` is who it is done to or happens to; either is absent where the event has none (never `self` by default). Everywhere: `self`, `origin`, `config`, `counts`, `entry`, `choices`, `takenSinceTurn`, `self.economy`. A use's `use`, `targets`, `outcomes`, `rolls`, `tags.use.*` and `tags.result.*` only where it says so; `tags.target.*` read the target, with or without a use.
+
+| Event | source | target | event.* | Use |
+|---|---|---|---|---|
+| `action` | the creature taking the action | the effect's bearer | `effect`: the effect holding the rule; `outcome`: the result of a roll already made, when given | no |
+| `area.cover` | the use's user | the target whose line crosses the area | `region`: the area's region (uuid) | yes |
+| `area.ended` | the creature that placed the area | — | `region`: the area's region (uuid); `area`: `{ tokens, center, elevation, counts }` as it ended; `choices`: the choices the area's use made | no |
+| `area.entered` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made; `moved`: it moved in (not placed); `forced`: forced movement; `cancel`: on a move: a function, the move is undone | no |
+| `area.left` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made; `moved`: it moved out; `forced`: forced movement; `cancel`: on a move: a function, the move is undone | no |
+| `area.moved` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made; `distance`: feet travelled inside; `forced`: forced movement | no |
+| `area.turnEnd` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made | no |
+| `area.turnStart` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made | no |
+| `attacked` | the use's user | the bearer (the creature it is done to) | `roll`: the attack roll; `total`: the attack total; `ac`: the target's AC; `critical`: a critical hit; `fumble`: a fumble | yes |
+| `attacks` | the use's user | — | — | yes |
+| `bloodied` | — | the bearer | `hp`: `{ before, after, max }` | no |
+| `casts` | the use's user | — | — | yes |
+| `cover` | the use's user | the target asked about (none: the use's own question) | — | yes |
+| `damaged` | the use's user (none for damage applied outside a use) | the creature damaged | `total`: the damage in all; `hpLost`: the hit points it cost; `damage`: `{ rolled, applied }`, each by type (`taken`: what it took by type) | in a use |
+| `damaging` | whoever deals it: the use's user, else the damage's source when known | the creature to be damaged | `total`: the damage (or healing) in all; `damage`: `{ rolled, applied }`, each by type: worked out, not yet applied | in a use |
+| `dealsDamage` | the bearer (its use's user) | the creature damaged | — | yes |
+| `dies` | — | the bearer | `effect`: the dead status's effect | no |
+| `droppedToZero` | — | the bearer | `hp`: `{ before, after, max }` | no |
+| `ended` | — | the effect's bearer | `effect`: the effect | no |
+| `entersDistance` | the mover | the creature the distance is measured from | `within`: the distance (feet); `movementAction`: how it moves (walk, fly...); `cancel`: a function: the move stops there | no |
+| `entersReach` | the mover | the bearer (whose reach it entered) | `movementAction`: how it moves (walk, fly...); `reach`: the bearer's reach (feet) | no |
+| `entersSpace` | the mover | the creature whose space it entered | `movementAction`: how it moves (walk, fly...) | no |
+| `gainsCondition` | the creature whose item, activity or enchantment made the effect | the bearer | `effect`: the effect; `status`: the status it gained | no |
+| `healing` | whoever heals it: the use's user, else the healing's source when known | the creature to be healed | `total`: the damage (or healing) in all; `damage`: `{ rolled, applied }`, each by type: worked out, not yet applied | in a use |
+| `hit` | the use's user | the bearer (the creature it is done to) | `roll`: the attack roll; `total`: the attack total; `ac`: the target's AC; `critical`: a critical hit; `fumble`: a fumble | yes |
+| `leavesDistance` | the mover | the creature the distance is measured from | `within`: the distance (feet); `movementAction`: how it moves (walk, fly...); `cancel`: a function: the move stops there | no |
+| `leavesReach` | the mover | the bearer (whose reach it left) | `movementAction`: how it moves (walk, fly...); `reach`: the bearer's reach (feet) | no |
+| `missed` | the use's user | the bearer (the creature it is done to) | `roll`: the attack roll; `total`: the attack total; `ac`: the target's AC; `critical`: a critical hit; `fumble`: a fumble | yes |
+| `moved` | the mover | — | `distance`: feet moved; `cost`: movement spent; `movementAction`: how it moves (walk, fly...); `forced`: forced movement or a teleport; `from`: where it started; `to`: where it ended | no |
+| `originTurnEnd` | — | the creature whose turn it is | — | no |
+| `originTurnStart` | — | the creature whose turn it is | — | no |
+| `overtime.actionRoll` | — | the effect's bearer | `roll`: the action's save or check; `rollFlags`: its flags | no |
+| `perception` | the use's user | the target asked about (none: the use's own question) | — | yes |
+| `reactionOffers` | the creature the trigger comes from (the attacker, the mover, the caster) | the creature the trigger was done to (none for a cast) | `reaction`: the trigger (isHit, isAttacked, isMoved...); `triggerType`: midi's trigger type; `eventId`: the event it answers; `usedReaction`: the reactor has used its reaction; `cause`: what asked for an opportunity attack; `offers`: the offered reactions (changed by the action) | no |
+| `roll.postResult` | the use's user, else the roller | the roll's target (an attack's); the roller when the use is another's (a save against a spell) | `kind`: attack, save, check, skill, tool, damage, death, concentration; `ability`: the ability; `skill`: the skill; `tool`: the tool; `against`: the effect a save or check is against: `{ effect, name, statuses, origin }` (origin: whose item made it) | for a use's roll |
+| `roll.preResult` | the use's user, else the roller | the roll's target (an attack's); the roller when the use is another's (a save against a spell) | `kind`: attack, save, check, skill, tool, damage, death, concentration; `ability`: the ability; `skill`: the skill; `tool`: the tool; `against`: the effect a save or check is against: `{ effect, name, statuses, origin }` (origin: whose item made it) | for a use's roll |
+| `roll.preRoll` | the use's user, else the roller | the roll's target (an attack's); the roller when the use is another's (a save against a spell) | `kind`: attack, save, check, skill, tool, damage, death, concentration; `ability`: the ability; `skill`: the skill; `tool`: the tool; `against`: the effect a save or check is against: `{ effect, name, statuses, origin }` (origin: whose item made it) | for a use's roll |
+| `roundStart` | — | each combatant in turn | — | no |
+| `saveFailed` | the use's user | the bearer (the creature it is done to) | `total`: the save total; `dc`: the DC; `saved`: whether it saved; `critical`: a natural 20; `fumble`: a natural 1; `roll`: the save roll | yes |
+| `saveRequested` | the use's user | the bearer (the creature it is done to) | `dc`: the save's DC; `kind`: save or check | yes |
+| `saveSucceeded` | the use's user | the bearer (the creature it is done to) | `total`: the save total; `dc`: the DC; `saved`: whether it saved; `critical`: a natural 20; `fumble`: a natural 1; `roll`: the save roll | yes |
+| `spaceEntered` | the mover | the creature whose space it entered | `movementAction`: how it moves (walk, fly...) | no |
+| `spendingReaction` | the creature spending it | — | `cancel`: a function: the reaction isn't spent | no |
+| `started` | — | the effect's bearer | `effect`: the effect | no |
+| `targeted` | the use's user | the bearer (the creature it is done to) | — | yes |
+| `turnEnd` | — | the creature whose turn it is | — | no |
+| `turnStart` | — | the creature whose turn it is | — | no |
+| `use.attack` | the use's user | — | — | yes |
+| `use.completed` | the use's user | — | — | yes |
+| `use.configure` | the use's user | — | `usage`: dnd5e's usage config (afterDialog when casting) | yes |
+| `use.damageRoll` | the use's user | — | — | yes |
+| `use.damageRolled` | the use's user | — | — | yes |
+| `use.effects` | the use's user | — | — | yes |
+| `use.end` | the use's user | — | — | yes |
+| `use.hit` | the use's user | — | — | yes |
+| `use.missed` | the use's user | — | — | yes |
+| `use.saves` | the use's user | — | — | yes |
+| `use.target.each` | the use's user | the target this step is about | — | yes |
+| `use.target.hit` | the use's user | the target this step is about | — | yes |
+| `use.target.missed` | the use's user | the target this step is about | — | yes |
+| `use.target.saveFailed` | the use's user | the target this step is about | — | yes |
+| `use.target.saveSucceeded` | the use's user | the target this step is about | — | yes |
+| `use.targeted` | the use's user | — | — | yes |
+<!-- event-fields:end -->
 
 ## 5. Actions
 
@@ -593,7 +670,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`modifier`](midi-next-Action-Reference#modifier) | Advantage, disadvantage, auto-success, minimums, criticals on rolls, before they are made |
 | [`move`](midi-next-Action-Reference#move) | Push, pull, slide; place inside, beside or outside |
 | [`moveArea`](midi-next-Action-Reference#movearea) | The user moves the area the item placed (Moonbeam) |
-| [`opportunityAttack`](midi-next-Action-Reference#opportunityattack) | Offer the holder's opportunity attack against the event's creature |
+| [`opportunityAttack`](midi-next-Action-Reference#opportunityattack) | Offer the holder's opportunity attack against the event's `source` (the mover, the attacker) |
 | [`perception`](midi-next-Action-Reference#perception) | Whether a creature gains from being Invisible in this use (Shining Smite) |
 | [`reactionOffers`](midi-next-Action-Reference#reactionoffers) | Change what the holder's reaction prompt offers (War Caster) |
 | [`restore`](midi-next-Action-Reference#restore) | Regain spell slots (Arcane Recovery) or an item's or activity's uses |
@@ -621,31 +698,50 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 | Name | Is |
 |---|---|
 | `self` | the creature that has the rule |
-| `source` | the creature acting: the attacker, the caster |
-| `target` | the target in question |
-| `origin` | the creature whose use applied the effect |
-| `creature` | the creature the event is about (the mover, the creature in an area, the creature a `near` rule's event is about); undefined at an event about none |
-| `event` | the event's own data: `event.kind`, `event.status`, `event.damage`... `gainsCondition` adds `event.effect` and `event.originType` (the creature type of whoever made it); a save or check a rule or an over-time effect makes has `event.against` (the effect it is for: `statuses`, `originType`) at `roll.preRoll` |
-| `tags.use`, `tags.target` | facts about the use and the target: `kind`, `attack`, `school`, `spellSlot`, `area`, `sizeRank`... |
+| `source` | who does what the event is about: the attacker, the caster, the mover, the creature taking an action, whoever applied a condition, the creature that placed an area. Absent where the event has none: outside a use, only events that name one give it ([the table](#who-is-who-and-what-each-event-gives)) |
+| `target` | who it is done to, or happens to: the attacked or damaged creature, the creature in an area, the bearer at its turn or when it gains a condition. Absent where the event has none |
+| `origin` | the creature whose use applied the rule's effect |
+| `near` | a `near` rule's creature, the one beside the holder |
+| `event` | the event's own fields (`event.kind`, `event.total`, `event.status`...): each event's are in [the table](#who-is-who-and-what-each-event-gives). A save or check a rule or an over-time effect makes has `event.against` at `roll.preRoll`, `roll.preResult` and `roll.postResult`: the effect it is for (`effect`, `name`, `statuses`, `origin`: the creature whose item made it) |
+| `event.reaction` | at `reactionOffers`, the trigger (`isHit`, `isAttacked`, `isMoved`...). An activity's reaction condition keeps the bare `reaction` |
+| `use`, `targets`, `outcomes` | the use (`activity`, `item`, `actor`, `token`, `spellLevel`, `targets`...), its targets, and each target's outcome: only at an event that is part of a use |
+| `tags.use`, `tags.result`, `tags.target` | facts about the use, its result and the target: `tags.use.kind`, `tags.use.attack`, `tags.use.hasDamage`, `tags.target.sizeRank`, `tags.target.statuses`, `tags.target.fromSource`... `tags.use.*` and `tags.result.*` are there only in a use; `tags.target.*` read the event's target with or without one |
 | `taken.<type>`, `taken.total` | damage taken in this event |
 | `takenSinceTurn.<type>`, `.total` | damage taken since the creature's last turn started |
 | `counts.<name>` | the `counter` action's counts: the creature's for this turn or round, the event's area's and this rule's on its effect |
-| `entry.counts`, `entry.origin` | this rule's own counts on its effect; the use that applied its effect (`dc`, `spellLevel`) |
-| `choices.<id>` | answers to `choose` / `ask` |
-| `isA(creature, type)` | creature type checks |
+| `entry.counts` | this rule's own counts on its effect |
+| `origin.dc`, `origin.spellLevel`, `origin.item`, `origin.activity` | on a rule on an applied effect: the use that applied it (`effect.origin` is what applied it, by uuid) |
+| `choices.<id>` | answers to `choose` / `ask`; at an event about one target, an `allocate` answer reads as that target's share |
+| `combat` | the started combat, else null: `!combat` is out of combat |
+| `isA(creature?, ...types)` | whether a creature is any of these types, subtypes or species; with no creature named first, the condition's `target`: `isA('dragon')`, `isA(source, 'undead')` |
 | `hasEffect(creature, ref)` | the creature has an effect from an item (by identifier) or a copy of an item effect (by id): [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names) |
-| `canSee(creature, other)`, `seesPoint(creature, point)` | sight by midi's senses, walls and darkness |
-| `nearby({ within, of, filter, wallsBlock })` | the creatures within `within` feet of `of` (default the rule's creature) that pass `filter` (a function of the actor); `wallsBlock: true` leaves out those a wall that blocks movement separates from it |
+| `canSee(a, b)`, `seesPoint(creature, point)` | sight by midi's senses, walls and darkness; `canSee` takes tokens, uuids, actors or the creature views (`canSee(target, source)`) |
+| `nearby({ within, of, filter, wallsBlock })` | the creatures within `within` feet of `of` (default: a `near` rule's `near`, else the rule's holder) that pass `filter` (a function of the actor); `wallsBlock: true` leaves out those a wall that blocks movement separates from it |
 | `bearing(creature, other)` | where `other` is from `creature`: `{ distance, units, heading, point }` (heading in degrees clockwise from north; point the nearest of 8 compass points); as text `"20 ft north-east"` |
 | `held(creature)` | the ids of the items in the creature's hands |
-| `actor.economy` | `used` and `left` (`action`, `bonus`, `reaction`), `movement` |
+| `self.economy` | `used` and `left` (`action`, `bonus`, `reaction`), `movement` |
 | `config.<key>` | the item's settings (`flags.midi-qol.configSpec`); where a rule names an activity, an effect or a status, `"@config.<key>"` names the one the setting holds |
 | `rolls.<as>` | totals kept by a `roll` or `damage` action's `as` |
-| `targetShare` | the current target's share of an allocate choice |
 
-`actor` is the actor's roll data, not the Actor: helpers that take a creature want `self`, `target` or `source`.
+`source`, `target`, `self`, `origin` and `near` are creature views: `.actor`, `.token`, `.uuid`, `.isSelf`, `.isAlly`
+(the same disposition as `self`), `.isSeen` (`self` sees it), `.seesYou`, `.distance` (from `self`), `.kinds`,
+`.sizeRank`. `creature` is not a name any more: a mover, an area's creature or a near rule's creature is the event's
+`source`, its `target` or `near`.
 
-Formulas take the same names with `@`: `@entry.origin.dc`, `@taken.necrotic`, `@choices.element`, `@counts.destroyed`.
+The rule holder's roll data is at the top level (`attributes.hp.value`, `abilities.str.mod`) and on `self`; helpers
+that take a creature want `self`, `target` or `source`.
+
+Names conditions read before midi-next still work in other modules' items, with a deprecation warning each, until
+14.22.0; the condition editor marks them. Use instead: `target.raceOrType` / `.typeOrRace` / `.kinds` (for the
+top-level `raceOrType`, `typeOrRace`, `kinds`), `target.uuid` / `target.token.id` / `target.actor.uuid` / `target.actor.id`
+(`targetUuid`, `targetId`, `targetActorUuid`, `targetActorId`), `source.*` (`actor.raceOrType`, `actor.typeOrRace`,
+`actor.kinds`, `actor.sizeRank`, `isCombatTurn`), `tags.relation.canSee` / `.canSense` (the data `canSee`, `canSense`:
+`canSee(a, b)` is the helper), `event.kind === 'concentration'` / `'death'` (`isConcentrationCheck`, `isDeathSave`: a
+roll's conditions get `event.kind` even outside a rule), `combat.round` / `combat.turn` (`combatRound`, `combatTurn`,
+`combatTime`), `tags.use.attack` / `.hasDamage` / `.hasSave` / `.rollsDamage` (`hasAttack`, `hasDamage`, `hasSave`,
+`shouldRollDamage`).
+
+Formulas take the same names with `@`: `@origin.dc`, `@taken.necrotic`, `@choices.element`, `@counts.destroyed`.
 
 ## 7. Offers, costs, limits and choices
 
@@ -687,7 +783,7 @@ fields adjust it or spell a choice out.
 | `targets` | some of the use's targets (`min`, `max`) |
 | `items` | a creature's items, filtered by `filter` (a condition on `item`); `selected` ticks some to start, and they are taken on a time-out (Command's Drop) |
 | `number` | a number between `min` and `max` |
-| `allocate` | shares of a `total` among the targets: `each` is a target's starting share (a formula with `@target`), `upTo: true` allows less than the total; `targetShare` is a target's share in conditions and formulas (Mass Heal) |
+| `allocate` | shares of a `total` among the targets: `each` is a target's starting share (a formula with `@target`), `upTo: true` allows less than the total. At an event about one target, `choices.<id>` reads as that target's share (Mass Heal) |
 
 | Field | Meaning |
 |---|---|
