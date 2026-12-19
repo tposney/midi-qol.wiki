@@ -77,6 +77,7 @@ The same fields make up the `ask` action's choice.
 | `source`, `table` | Where the options come from, when no kind says: `list` (the `options`), `config` (a `CONFIG.DND5E` table named by `table`), `statuses`, `targets`, `creatures`, `partTypes`, `effects`, `items` |
 | `options` | The options for `list`: plain texts, or `value: label` pairs |
 | `multi` | Ticked boxes: the answer is a list |
+| `radio` | One answer shown as radio buttons, every option in view (a creature's with its token image), not a drop-down |
 | `filter`, `selected` | Conditions on each option: which are offered, which start ticked (and are taken when nobody answers) |
 | `ask` | `"subject"`: the creature the choice is about answers, through its owner |
 | `from` | For `conditions`: the statuses that may be chosen |
