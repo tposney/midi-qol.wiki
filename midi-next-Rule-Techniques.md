@@ -43,6 +43,7 @@ each entry here has been tried in a running world. Add to it whenever a new item
 - [Limiting or raising actions and attacks](#limiting-or-raising-actions-and-attacks)
 - [An action or a Bonus Action, not both](#an-action-or-a-bonus-action-not-both)
 - [A target drops what it holds](#a-target-drops-what-it-holds)
+- [An effect until a creature's next turn](#an-effect-until-a-creatures-next-turn)
 - [Rolling a die and acting on it](#rolling-a-die-and-acting-on-it)
 - [A distance chosen as the rule runs](#a-distance-chosen-as-the-rule-runs)
 - [Only creatures that can see the area](#only-creatures-that-can-see-the-area)
@@ -302,9 +303,9 @@ protection holding the rule. The creature type is a setting (`{ list: "creatureT
 ```
 
 At `gainsCondition`, `source` is the creature that frightened it (the actor of the item, activity or enchantment the
-effect came from) and `target` the creature gaining it; `isA` matches its type, subtypes and species. Its type alone is
-`source.details.type.value`: Protection from Evil and Good (*MidiQOL SRD Items*) checks several types with
-`['aberration', 'celestial', ...].includes(source.details.type.value)`.
+effect came from) and `target` the creature gaining it; `isA` matches its type, subtypes and species: Protection from
+Evil and Good (*MidiQOL SRD Items*) checks several types with `isA(source, ['aberration', 'celestial', ...])`. Its type
+alone is `source.details.type.value`. Not `source.raceOrType` for a type: it gives a species name ahead of the type.
 
 ## Stopping a creature's own move at a distance
 
@@ -469,7 +470,7 @@ At a use-wide event (`use.damageRoll`) a `damage` action goes to the use's targe
   id: "unholy",
   on: "use.damageRoll",
   label: "Divine Smite: Fiend or Undead",
-  if: "use.targets.some(t => ['fiend', 'undead'].includes(t.actor?.system?.details?.type?.value))",
+  if: "use.targets.some(t => isA(t.actor, 'fiend', 'undead'))",
   do: [{ type: "damage", formula: "1d8", damageType: "radiant", label: "Divine Smite: Fiend or Undead" }]
 }
 ```
@@ -706,7 +707,7 @@ Ask on the hit, change at `use.damageRolled`. The asking rule has no actions of 
   offer: "ask",
   limit: { per: "turn" },
   cost: { amount: 1, from: ["monks-focus"], label: "Focus Points" },
-  if: "!!outcome?.attack?.hit && (workflow.item?.system?.identifier === 'unarmed-strike' || ...)",
+  if: "!!outcome?.attack?.hit && (use.item?.system?.identifier === 'unarmed-strike' || ...)",
   do: [{ type: "use", activity: "Xto99a8Zt46VLwaR", to: "target", consume: false, configure: false }]
 }
 ```
@@ -778,6 +779,35 @@ The budgets are effect changes on `flags.midi-qol.actions.<budget>`, number fiel
 the ticked items are taken on a time-out. The itemDrop service drops them: midi unequips them; with Midi QOL World they
 land on a free square beside the creature.
 
+## An effect until a creature's next turn
+
+*Cloak of Displacement (the sample item), the Protection overlay.*
+
+"Until the start of your next turn" is dnd5e's own expiry with **no round count**: `targetStart` / `targetEnd` for the
+creature that has the effect, `sourceStart` / `sourceEnd` for the creature whose item applied it. Set it on the effect
+(Duration: no value, Ends: at the start of its bearer's next turn), or on the rule's copy with `expiry`:
+
+```js
+{ type: "effect", mode: "apply", what: "mqeProtected0000", to: "target", expiry: "sourceStart" }
+```
+
+Two things make such an effect end on the wrong turn:
+
+- **`turnStart` / `turnEnd` are not "its bearer's turn".** Core fires them on the turn of whichever combatant was
+  acting when the effect was applied. An effect put on a creature during its attacker's turn ends at the *attacker's*
+  next turn, a round late. They are right only for an effect applied on the creature's own turn that should end with
+  that turn or its next (a save made as it starts its turn).
+- **A round count delays the source and target expiries.** With "1 round" the effect skips that creature's turn in
+  the round it was applied (a reaction or an opportunity attack before your own turn) and ends a round late.
+
+Without a count they end on the right turn however the effect is applied: on the user's own turn, on another creature's
+turn, or as a reaction or an opportunity attack. The recipe *An effect until the target's next turn, or the user's*
+(MidiQOL Recipes › Ending an effect) attaches this to an activity, with the ending as a setting.
+
+An overlay can't change the duration of a base item's effect. It removes that effect and carries its own under another
+id (the Protection overlay: `removes: [{ kind: "effect", name: "Protected", id: "oSby0tJpvySxGrjY" }]`), or ends the base
+effect with a rule at `turnStart` (the Cloak of Displacement overlay's `restore`).
+
 ## Rolling a die and acting on it
 
 *Blink (SRD Items, Spells › 3rd Level).*
@@ -793,12 +823,14 @@ land on a free square beside the creature.
       mode: "apply",
       what: "La5ofK0TnPSTL3iq",
       to: "self",
-      expiry: "turnStart",
       if: "(rolls.blink ?? 0) >= 4"
     }
   ]
 }
 ```
+
+The *Ethereal* effect's own duration ends it at the start of the caster's next turn (`sourceStart`, no count); the rule
+sets no `expiry`.
 
 ## A distance chosen as the rule runs
 

@@ -526,7 +526,7 @@ on the ground. They are out of the creature's hands either way.
 | `what` | see below | *needed* (editor: `"prone"`) | What is applied or removed |
 | `to` | whom, or `anyone` (every creature on the holder's scene) | `self` | On whom |
 | `whole` | true / false | false | Removing a condition: an effect that carries other things too ends whole, instead of losing only the status |
-| `expiry` | `sourceStart`, `sourceEnd`, `targetStart`, `targetEnd`, `turnStart`, `turnEnd`, `useEnd` | | When the applied copy ends (dnd5e's expiry); `useEnd`: when the use that applied it ends, finished or aborted |
+| `expiry` | `sourceStart`, `sourceEnd`, `targetStart`, `targetEnd`, `turnStart`, `turnEnd`, `useEnd` | | When the applied copy ends (dnd5e's expiry). `source…`: the next turn of the creature whose item applied it; `target…`: the next turn of the creature given it; `turn…`: the turn of whoever was acting when it was applied; `useEnd`: when the use that applied it ends, finished or aborted |
 | `dependsOn` | `concentration`, or one of the item's effects (id or name) | | The copy ends with the user's concentration on the item, or with the user's copy of that effect. Not applied when it is missing |
 | `dependsOnItem` | an item identifier | | The copy ends with the effect the creature has from that item of the user's. Not applied when it is missing |
 | `label` | text | the document's name | Its name when the GM is asked about a spell's level (removal by filter) |
@@ -546,6 +546,10 @@ on the ground. They are out of the creature's hands either way.
 
 **Where:** anywhere. At an area event, applying or removing one of the item's effects to `target` (the creature in the area) is
 the area's to give and take (removed as the creature leaves, when it came with entering).
+
+`expiry` sets only the copy's expiry event; the copy keeps its source effect's round count, and a count delays a
+`source…` / `target…` expiry by a round when the effect is applied before that creature's turn in the round. Give
+"until its next turn" effects no count ([Rule Techniques](midi-next-Rule-Techniques#an-effect-until-a-creatures-next-turn)).
 
 ```js
 { id: "halt", on: "use.target.hit", do: [{ type: "effect", mode: "apply", what: "Halted", to: "target", expiry: "sourceStart" }] }

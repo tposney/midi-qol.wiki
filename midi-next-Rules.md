@@ -240,10 +240,7 @@ attack. The ward ends as soon as the bearer attacks, casts or deals damage.
 ### An area: save on entering and at turn end (Spirit Guardians, on the casting activity)
 
 ```js
-[
-  { id: "area-1", on: "area.entered", do: [{ type: "use", activity: "spirit-guardians-save" }] },
-  { id: "area-2", on: "area.turnEnd", do: [{ type: "use", activity: "spirit-guardians-save" }] }
-]
+{ id: "guardians", on: ["area.entered", "area.turnEnd"], do: [{ type: "use", activity: "spirit-guardians-save" }] }
 ```
 
 and on the save activity, the caster's alignment changes the damage type:
@@ -271,7 +268,7 @@ the *Explosive Rune* activity, a 20-foot sphere placed at the glyph's centre, an
 {
   id: "explode",
   on: "area.entered",
-  if: "event.moved && (!choices.creatures?.length || choices.creatures.includes(target.actor.system.details?.type?.value))",
+  if: "event.moved && (!choices.creatures?.length || isA(target, choices.creatures))",
   do: [{ type: "use", activity: "dnd5eactivity100", place: "area" }, { type: "end" }]
 }
 ```
@@ -491,7 +488,7 @@ left; `group` with `groupLimit` limits how many metamagic options one cast takes
           do: [
             { type: "retarget", to: "none" },
             { type: "counter", name: "destroyed" },
-            { type: "end", if: "(counts.destroyed ?? 0) >= 3" }
+            { type: "end", if: "counts.destroyed >= 3" }
           ]
         }
       ]

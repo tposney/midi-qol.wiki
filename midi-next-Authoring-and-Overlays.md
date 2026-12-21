@@ -360,7 +360,7 @@ Attach a recipe lists what is offered under each source and folder, as the compe
 
 ### The recipes Midi QOL Content ships
 
-The **MidiQOL Recipes** compendium (priority 100): 44 recipes, taken from what the sample and SRD items do. Open it to browse: each recipe's description says what it does,
+The **MidiQOL Recipes** compendium (priority 100): 45 recipes, taken from what the sample and SRD items do. Open it to browse: each recipe's description says what it does,
 what it attaches to, what it needs, the parts you choose when attaching and its settings.
 
 | Folder | Recipe | Attaches to | Parts you choose | Settings |
