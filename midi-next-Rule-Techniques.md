@@ -749,7 +749,7 @@ The budgets are effect changes on `flags.midi-qol.actions.<budget>`, number fiel
   id: "one-action",
   on: "use.configure",
   who: { is: "self" },
-  if: "(tags.use.activation === 'bonus' && !!self.economy?.used?.action) || (tags.use.activation === 'action' && !!self.economy?.used?.bonus)",
+  if: "(tags.use.activation === 'bonus' && self.economy?.used?.action) || (tags.use.activation === 'action' && self.economy?.used?.bonus)",
   do: [{ type: "abort", reason: "Slowed: an action or a Bonus Action this turn, not both" }]
 }
 ```
