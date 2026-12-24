@@ -405,7 +405,7 @@ what it attaches to, what it needs, the parts you choose when attaching and its 
 | Reactions | As a reaction, an ally rerolls a failed save | the item | The activity that is the reaction (or the recipe's own) |  |
 |  | As a reaction, an attack on a creature next to you has disadvantage | the item | The activity that is the reaction (or the recipe's own) |  |
 |  | As a reaction, reduce damage you take | the item | The activity that is the reaction (or the recipe's own) | The change to the damage, a formula (default -5; negative reduces) |
-|  | As a reaction, reduce the damage a creature next to you takes | the item | The activity that is the reaction (or the recipe's own) | The change to the damage, a formula (default -(1d10 + @prof)) |
+|  | As a reaction, reduce the damage a creature next to you takes | the item | The activity that is the reaction (or the recipe's own) | The change to the damage, a formula (default -(1d10 + @self.prof)) |
 | Areas | An area that affects creatures entering it or ending their turn there | an activity | The activity used on a creature in the area | On entering, at the end of its turn there, or both (default) |
 |  | Damage for moving through the area | an activity |  | The damage, a formula that may read @event.travelled, the feet moved (default 2d4 for each 5 feet); its type (default piercing) |
 |  | When the area ends, an activity is used on those in it | the item | The activity |  |
