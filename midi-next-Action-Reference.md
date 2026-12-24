@@ -127,10 +127,10 @@ The other actions with a result take `then` (success) and `else` (failure):
 | Action | `then` runs when | `else` runs when |
 |---|---|---|
 | `ask` | the player answered | the choice was closed, or there is no use to ask in |
+| `act` | the action was done | it was refused or dropped |
 | `counter` | the count was added to or set | nothing was counted (no name, adding 0, or nowhere to keep it) |
 | `drop` | some item was dropped | nothing was dropped |
 | `grantAttacks` | the attacks were granted | the count came to 0, or there is no creature |
-| `hide` | the creature is now hidden | its check failed, or it couldn't hide |
 | `macro` | the macro ran and didn't return `false` | it returned `false` or `{ haltEffectsApplication: true }`, wasn't found, or may not run |
 | `move` | someone was moved | nobody was moved |
 | `opportunityAttack` | the attack (or another opportunity reaction) was taken | it wasn't |
@@ -231,6 +231,25 @@ that can be cancelled), that is cancelled. Elsewhere it does nothing.
 
 ```js
 { id: "no-casting", on: "use.configure", if: "tags.use.kind === 'spell'", do: [{ type: "abort", reason: "You can't cast spells" }] }
+```
+
+### `act`
+
+**Take an action.** The rule's creature takes a generic action (Hide, Search, Dash, Disengage, Dodge, Help... the
+catalogue: `MidiQOL.interactions.list()`), carried out the way the GM chose for that action. Nothing more is paid: the
+feature's own activity cost what it costs.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `action` | action id | | The action, as `midi-qol.hide`, `midi-qol.search`, `midi-qol.dash` |
+| `to` | creature word | | What it acts on, for an action that acts on something (`target`, `self`...) |
+
+**Where:** anywhere the rule has a creature; usually at `use.end` of a feature that grants the action (Cunning Action).
+
+**Branches:** `then` when the action was done, `else` when it was refused (out of reach, nowhere to hide) or dropped.
+
+```js
+{ id: "cunning-hide", on: "use.end", do: [{ type: "act", action: "midi-qol.hide" }] }
 ```
 
 ### `actionSave`
@@ -650,23 +669,6 @@ whichever client runs it. `use` inside a use. Otherwise nothing.
 { id: "blessed-healer", on: "use.end", who: { is: "self" }, if: "tags.use.healedOthers > 0", do: [{ type: "heal", formula: "2 + @tags.use.spellSlot", to: "self" }] }
 ```
 
-### `hide`
-
-**Hide.** The use's user takes the Hiding condition, found by a Search that beats the DC.
-
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `dc` | number or formula | the check's total | The DC to find the creature |
-
-**Where:** inside a use in which the user rolled a check on itself (a self check activity, such as Stealth), usually
-at `use.end`. The check must have succeeded against the activity's DC.
-
-**Branches:** `then` when the creature is hidden, `else` otherwise.
-
-```js
-{ id: "hide", on: "use.end", do: [{ type: "hide" }] }
-```
-
 ### `macro`
 
 **Run a macro.**
@@ -904,17 +906,20 @@ subjects' saves.
 
 ### `search`
 
-**Search.** The use's user searches with its own check: what its total finds within reach is revealed.
+**Search with no check of a use's.** The creature searches where it stands: what its scores find within Search's reach
+is revealed. For a search that takes time (an effect's rule). The Search action itself is `act`.
 
-No parameters.
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `take` | number or formula | | That number on the die with each skill searching allows (20 is take 20): no check is made |
+| `rolls` | number or formula | | The best of that many checks made unseen with each skill; only a find is said |
 
-**Where:** inside a use in which the user rolled a check on itself, usually at `use.end`. The check's skill is the
-activity's (Perception by default).
+One of the two is needed.
 
 **Branches:** `then` when something was found, `else` when nothing was.
 
 ```js
-{ id: "search", on: "use.end", do: [{ type: "search" }] }
+{ id: "searched", on: "ended", if: "event.expired", do: [{ type: "search", take: "20" }] }
 ```
 
 ### `show`
