@@ -99,7 +99,7 @@ configSpec: [{ key: "cantrips", label: "Cantrips it improves", type: "select", m
   on: "use.damageRolled",
   who: { is: "self" },
   if: "[config.cantrips ?? []].flat().includes(use.item?.system?.identifier)",
-  do: [{ type: "bonus", kind: "add", formula: "@abilities.cha.mod" }]
+  do: [{ type: "bonus", kind: "add", formula: "@self.abilities.cha.mod" }]
 }
 ```
 
@@ -158,7 +158,7 @@ configSpec: [
 - **A list's item** may name one too, and takes its value or values: `ability: ["@config.abilities", "con"]`.
 - **Nothing set or chosen**: the field is left out, as if the action did not give it.
 - **A formula field** takes the value as its formula, so a setting may hold one (`"@origin.dc"`). Inside a longer
-  formula (`"1d6 + @config.bonus"`) the setting is read from the formula's roll data, as before.
+  formula (`"1d6 + @config.bonus"`) the setting is read from the rule's data, as every `@name` in a rule's formula.
 - **Not read this way**: an action's `type`, `if` and `on`, and a rule's own fields (`on`, `who`). A condition reads
   settings as `config.<key>` and choices as `choices.<id>`.
 - **A second save only if the first fails**: the first `use` action's `ifFailed` (its `ifSaved` when the target saves). At one of
@@ -385,7 +385,7 @@ Outside combat the count runs until the next combat starts.
 {
   on: "damaging",
   who: { is: "self" },
-  if: "attributes.hp.value > 0",
+  if: "self.attributes.hp.value > 0",
   do: [{ type: "damageChange", stage: "complete", keepAt: 1 }]
 }
 ```
@@ -417,7 +417,7 @@ Checks, saves and skills take bonuses at `roll.preResult` (an `add` at `roll.pre
   on: "roll.preResult",
   who: { is: "self" },
   if: "event.skill === 'ath'",
-  do: [{ type: "bonus", kind: "add", formula: "@prof", rolls: "skill" }]
+  do: [{ type: "bonus", kind: "add", formula: "@self.prof", rolls: "skill" }]
 }
 ```
 
@@ -586,7 +586,7 @@ and the later activity refuses to run without it:
 }
 ```
 
-- `self` is the rule's owner; `actor` in a condition is the actor's roll data, not the Actor, so `hasEffect(actor, ...)`
+- `self` is the rule's owner; `actor` is not a name in a rule (the Actor is `self.actor`), so `hasEffect(actor, ...)`
   finds nothing.
 - Give the later activity its own duration (`duration.override: true`, `units: "inst"`, `concentration: false`).
   Otherwise it uses the spell's, concentration included, and starting that concentration again ends the first casting.
@@ -925,14 +925,14 @@ by the creature's own heal activity unless stopped, then sets the count back to 
       type: "use",
       activity: "5cGvjZJIJVicjJ3d",
       to: "self",
-      if: "!event.damage && !counts.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax"
+      if: "!event.damage && !counts.stopped && self.attributes.hp.value >= 0 && self.attributes.hp.value < self.attributes.hp.effectiveMax"
     },
     {
       type: "effect",
       mode: "remove",
       what: "dead",
       to: "self",
-      if: "!event.damage && !counts.stopped && attributes.hp.value >= 0 && attributes.hp.value < attributes.hp.effectiveMax"
+      if: "!event.damage && !counts.stopped && self.attributes.hp.value >= 0 && self.attributes.hp.value < self.attributes.hp.effectiveMax"
     },
     { type: "counter", name: "stopped", set: 0, if: "!event.damage" }
   ]
@@ -1019,6 +1019,7 @@ it a darkness source.
 - Array and string methods such as `flat`, `map`, `some`, `join`, `split` are allowed; methods that change an array
   (`push`, `sort`, `splice`) are not.
 - `moves` comes after a move (`event.forced` tells forced movement apart); to stop a move, use `leavesDistance`.
-- The rule holder's roll data is at the top level (`attributes.hp.value`) and on `self` (`self.attributes.hp.value`,
-  `self.economy`); `actor` is not a name to use (its old fields are deprecated: `source.raceOrType` and so on). Pass
-  `self` (or `target`, `source`) to helpers that need the creature, such as `hasEffect(self, ...)`.
+- The rule holder's roll data is on `self` only (`self.attributes.hp.value`, `@self.prof`, `self.economy`): nothing
+  of a creature is at the top level of a rule's data, and a bare `attributes`, `prof`, `items`, `tokenUuid` or `actor`
+  is reported as an error (it reads as nothing). Every creature is named: `self`, `source`, `target`, `origin`, `near`.
+  Pass `self` (or `target`, `source`) to helpers that need the creature, such as `hasEffect(self, ...)`.

@@ -249,7 +249,7 @@ and on the save activity, the caster's alignment changes the damage type:
 {
   id: "necrotic",
   on: "use.configure",
-  if: "/evil/i.test(details.alignment ?? '')",
+  if: "/evil/i.test(self.details.alignment ?? '')",
   do: [{ type: "change", retype: { from: ["radiant"], to: "necrotic" } }]
 }
 ```
@@ -280,7 +280,7 @@ the *Explosive Rune* activity, a 20-foot sphere placed at the glyph's centre, an
   id: "regeneration",
   on: "turnStart",
   label: "Regeneration",
-  if: "attributes.hp.value < attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
+  if: "self.attributes.hp.value < self.attributes.hp.effectiveMax && !((takenSinceTurn.fire ?? 0) > 0 || (takenSinceTurn.acid ?? 0) > 0)",
   do: [{ type: "use", activity: "5cGvjZJIJVicjJ3d", to: "self" }]
 }
 ```
@@ -689,8 +689,10 @@ Modules add their own actions (`MidiQOL.entries.registerAction`); they appear in
 
 ## 6. Conditions
 
-`if` (on a rule, or on any action) is a midi condition: the same expressions as activity use conditions, with these
-names besides the actor's roll data (`attributes`, `abilities`, `details`...):
+`if` (on a rule, or on any action) is a midi condition: the same expressions as activity use conditions, with one
+difference: **in a rule no creature's data is at the top level; every creature is named** (`self.attributes.hp.value`,
+never a bare `attributes.hp.value`). An action's formula reads the same data: `x` in a condition is `@x` in a formula
+(`@self.prof`, `@origin.dc`, `@rolls.<as>`). The names:
 
 | Name | Is |
 |---|---|
@@ -725,8 +727,25 @@ names besides the actor's roll data (`attributes`, `abilities`, `details`...):
 `.sizeRank`. `creature` is not a name any more: a mover, an area's creature or a near rule's creature is the event's
 `source`, its `target` or `near`.
 
-The rule holder's roll data is at the top level (`attributes.hp.value`, `abilities.str.mod`) and on `self`; helpers
-that take a creature want `self`, `target` or `source`.
+Each view also has that creature's whole roll data (`self.attributes.hp.value`, `source.abilities.str.mod`,
+`target.details.cr`, `@origin.prof`) and `.name`, `.system`, `.items`, `.equippedItems`, `.identifiedItems` and
+`.effects` (each `{ name, origin, statuses }`); helpers that take a creature want `self`, `target` or `source`.
+
+Nothing of a creature is at the top level of a rule's data: a roll data key (`attributes`, `abilities`, `prof`,
+`details`, `flags`, `name`...), `items`, `equippedItems`, `identifiedItems`, `tokenUuid`, `tokenId`, `actorUuid` or
+`actor` written bare is an error. The name is nothing there (undefined in a condition, 0 in a formula); the rule still
+runs, and midi reports it once a session when the rule first comes up, with a console error and a notification naming
+the item or effect, the rule and what to write (`self.<name>`; `source.uuid` for `tokenUuid`, `source.actor.uuid` for
+`actorUuid`). `MidiQOL.entries.problems(rules)` lists the same. What is bare in a rule is the use's (`use`, `item`: the
+item used, absent with no use, `activity`, `mod`, `scaling`, `workflow`, `tags`, `outcome`, `outcomes`, `targets`...),
+the rule's and the event's (`event`, `rolls`, `taken`, `takenSinceTurn`, `counts`, `choices`, `config`, `entry`,
+`effect`, `stackCount`, `combat`), the globals (`worldTime`, `CONFIG`, `CONST`) and the helper functions.
+`entry.item` is the rule's own item (the shape of `item`), with or without a use; `entry.self` the document holding
+the rule.
+
+Not rules, so unchanged: a flag's condition, an activity's use or target condition and an OverTime flag's spec keep
+the user's (or bearer's) roll data at the top level. The formulas of an activity a rule uses are dnd5e's, with that
+activity's roll data; an applied effect's change values are DAE's.
 
 Names conditions read before midi-next still work in other modules' items, with a deprecation warning each, until
 14.22.0; the condition editor marks them. Use instead: `target.raceOrType` / `.typeOrRace` / `.kinds` (for the

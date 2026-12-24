@@ -90,7 +90,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
   group: "metamagic",
   label: "Careful Spell",
   cost: { amount: 1, from: ["metamagic-adept", "font-of-magic"] },
-  choose: { kind: "targets", max: "max(1, @abilities.cha.mod)", label: "Careful Spell: protected creatures" },
+  choose: { kind: "targets", max: "max(1, @self.abilities.cha.mod)", label: "Careful Spell: protected creatures" },
   do: [
     { type: "modifier", mode: "success", rolls: "save", to: "choices.careful" },
     {

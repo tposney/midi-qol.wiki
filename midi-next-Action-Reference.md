@@ -623,7 +623,7 @@ whichever client runs it. `use` inside a use. Otherwise nothing.
 **Branches:** `then` when granted, `else` when the count is 0.
 
 ```js
-{ id: "flurry", on: "use.end", do: [{ type: "grantAttacks", count: "@scale.monk.flurry-of-blows", filter: "unarmed", kind: "bonus" }] }
+{ id: "flurry", on: "use.end", do: [{ type: "grantAttacks", count: "@self.scale.monk.flurry-of-blows", filter: "unarmed", kind: "bonus" }] }
 ```
 
 ### `heal`
@@ -824,7 +824,7 @@ activities, come back to the holder or the creatures `to` names.
 **Branches:** `then` when something was regained, `else` when nothing was spent.
 
 ```js
-{ id: "arcane-recovery", on: "use.end", do: [{ type: "restore", what: "slots", total: "ceil(@classes.wizard.levels / 2)", maxLevel: 5 }] }
+{ id: "arcane-recovery", on: "use.end", do: [{ type: "restore", what: "slots", total: "ceil(@self.classes.wizard.levels / 2)", maxLevel: 5 }] }
 { id: "font", on: "use.end", do: [{ type: "restore", what: "uses", item: "font-of-magic" }] }
 { id: "ally", on: "use.end", choose: { kind: "allies", max: 1 }, do: [{ type: "restore", what: "slots", level: "lowest", to: "choices.ally" }] }
 ```
@@ -1014,7 +1014,7 @@ creatures, else the rule's creature.
 | `to` | whom | the subjects | Whose |
 | `document` | `actor`, `token` | `actor` | The actor or its token |
 | `field` | text | *needed* | The field's path (`system.attributes.death.success`) |
-| `value` | formula | editor: `"0"` | The value: a formula on the creature's roll data; a true/false or text field takes it as written |
+| `value` | formula | editor: `"0"` | The value: a formula on the rule's data (`@self.…`, `@target.…`, `@rolls.<as>`; with `to: "targets"` each target is `target` for its own value); a true/false or text field takes it as written |
 
 **Where:** anywhere. Refused (with a console warning) for a field that isn't stored, one calculated when unset, and a
 token's `x`, `y` and `rotation` (use `move`).

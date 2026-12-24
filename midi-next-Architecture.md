@@ -337,7 +337,9 @@ tray matches). Rolls are read back from the card and the use's dnd5e damage mess
 - `Workflow.getWorkflow(cardUuid)` gives the use from its card (read-only by default); during a use before its card
   exists, `Workflow.workflowFor(activity)`.
 - A use rebuilt from the card has what the in-memory one had: `MidiQOL.outcomes(workflow)` gives the same answer in
-  flight and afterwards.
+  flight and afterwards (checked for each field, after a page reload too). Each target's `effects` is the target as it
+  is now, not a record; its `damage` is read from the use's damage cards; the attack's `mode` from the attack roll. A
+  use whose item is deleted can't be rebuilt.
 - Targets are `TokenDocument`s throughout (`TokenDocumentSet`). A use's targets are its own: after it starts it
   doesn't read or change the user's targets.
 
