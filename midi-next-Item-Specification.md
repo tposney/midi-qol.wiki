@@ -130,7 +130,7 @@ Careful Spell, on the feature, offered in the casting dialog for any spell its o
 | Effects | `effect` (apply or remove, a condition included), `end` (this effect) |
 | The use itself | `change` (range, duration, components, save DC, spell level, damage type or die), `retarget`, `fails`, `abort`, `designate` (a choice's creatures are the chosen ones) |
 | Position and areas | `move` (push, pull, into or beside a creature), `moveArea` |
-| Hiding and items | `hide`, `search`, `show` (tokens hidden from or shown to players), `drop` (the subject drops chosen items), `enchant` |
+| Actions, hiding and items | `act` (take a generic action: Hide, Search, Dash...), `search`, `show` (tokens hidden from or shown to players), `drop` (the subject drops chosen items), `enchant` |
 | Rules answers | `cover`, `perception` |
 | Resources and state | `restore` (spell slots, item or activity uses), `count`, `counter` (a count on the effect, the use's area, or the creature for a turn or round), `update` (one stored field of an actor or token) |
 | Telling the player | `tell` (text with values filled in and a journal page, to the creature's owners and the GMs, the GMs only, or everyone) |

@@ -139,6 +139,13 @@ More: [Rules](midi-next-Rules) (worked examples), [Item specification](midi-next
   drags the grappled creature. With Midi QOL World, doors, locks and traps too. The free object interaction is
   tracked with its setting on (off by default). A creature with `flags.midi-qol.hide.plainSight` can
   hide anywhere, even in an enemy's sight (Hide in Plain Sight).
+- **What hiding does** is the *Hidden* setting. *The Invisible condition (2024 rules)*, the default for a new world:
+  a creature that hides has the Invisible condition while it stays hidden, for every other creature alike, its allies
+  included. *Per observer* (what 14.7 did, and what a world coming from 14.7 keeps): the hider is hidden from each
+  creature that doesn't perceive it, on the map and in the unseen attacker and target rules; its allies still see it.
+  *Per observer, on the map only* leaves the attack rules alone, *Per observer, with passive Perception* is a house
+  rule (a passive Perception of at least the hide's DC perceives it), and *Perceptive* leaves it to that module.
+  A module can replace the whole of this through the perception service.
 - **Multiattack.** midi reads a creature's Multiattack text (English) into a plan where it can, opens it when Multiattack is used, and
   counts the attacks made as part of it. The GM can edit a plan.
 - **Legendary and lair actions** are offered to the GM at the right points of the round.

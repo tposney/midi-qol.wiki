@@ -544,7 +544,7 @@ The full list with descriptions is [rule events](https://github.com/tposney/midi
 |---|---|
 | A use of this item or activity | `use.configure` (before checks and costs), `use.targeted`, `use.attack`, `use.hit`, `use.missed`, `use.damageRoll`, `use.damageRolled`, `use.saves`, `use.effects`, `use.completed`, `use.end`; per target `use.target.each`, `use.target.hit`, `use.target.missed`, `use.target.saveFailed`, `use.target.saveSucceeded` |
 | Something happening to the bearer | `targeted`, `attacked`, `hit`, `missed`, `saveRequested`, `saveSucceeded`, `saveFailed`, `damaging`, `damaged`, `healing`, `bloodied`, `droppedToZero`, `dies`, `gainsCondition` |
-| The bearer acting | `attacks`, `casts`, `dealsDamage`, `roll.preRoll`, `roll.preResult`, `roll.postResult`, `spendingReaction` (about to spend its reaction; `abort` keeps it) |
+| The bearer acting | `attacks`, `casts`, `dealsDamage`, `acts` (it took a generic action: `event.action` is its id, as `midi-qol.hide`), `roll.preRoll`, `roll.preResult`, `roll.postResult`, `spendingReaction` (about to spend its reaction; `abort` keeps it) |
 | Time | `turnStart`, `turnEnd`, `roundStart`, `originTurnStart`, `originTurnEnd` (the turn of whoever applied the effect) |
 | The effect itself | `started`, `ended` |
 | Movement | `moves`, `reachEntered`, `reachLeft`, `entersSpace`, `spaceEntered`, `entersDistance`, `leavesDistance` (the creature's own move crossing the rule's `distance`; `abort` stops it there) |
@@ -571,6 +571,7 @@ gives. It is generated from midi's own description of its events (`lib/entries/e
 | Event | source | target | event.* | Use |
 |---|---|---|---|---|
 | `action` | the creature taking the action | the effect's bearer | `effect`: the effect holding the rule; `outcome`: the result of a roll already made, when given | no |
+| `acts` | the creature taking the action | the creature it acts on, when it acts on one | `action`: the action's id (midi-qol.hide, midi-qol.search...); `provider`: what carried it out (absent: the built in way); `variant`: the action's variant, when it has them | no |
 | `area.cover` | the use's user | the target whose line crosses the area | `region`: the area's region (uuid) | yes |
 | `area.ended` | the creature that placed the area | — | `region`: the area's region (uuid); `area`: `{ tokens, center, elevation, counts }` as it ended; `choices`: the choices the area's use made | no |
 | `area.entered` | the creature that placed the area | the creature in the area | `region`: the area's region (uuid); `spellLevel`: the level the area was cast at; `choices`: the choices the area's use made; `moved`: it moved in (not placed); `forced`: forced movement; `cancel`: on a move: a function, the move is undone | no |
@@ -582,6 +583,8 @@ gives. It is generated from midi's own description of its events (`lib/entries/e
 | `attacks` | the use's user | — | — | yes |
 | `bloodied` | — | the bearer | `hp`: `{ before, after, max }` | no |
 | `casts` | the use's user | — | — | yes |
+| `combatEnd` | — | each combatant in turn | — | no |
+| `combatStart` | — | each combatant in turn | — | no |
 | `cover` | the use's user | the target asked about (none: the use's own question) | — | yes |
 | `damaged` | the use's user (none for damage applied outside a use) | the creature damaged | `total`: the damage in all; `hpLost`: the hit points it cost; `damage`: `{ rolled, applied }`, each by type (`taken`: what it took by type) | in a use |
 | `damaging` | whoever deals it: the use's user, else the damage's source when known | the creature to be damaged | `total`: the damage (or healing) in all; `damage`: `{ rolled, applied }`, each by type: worked out, not yet applied | in a use |
@@ -644,6 +647,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | Action | Does |
 |---|---|
 | [`abort`](midi-next-Action-Reference#abort) | Stop the use before anything is spent (`use.configure`); at `spendingReaction`, the reaction isn't spent; at `leavesDistance`, the move stops |
+| [`act`](midi-next-Action-Reference#act) | The rule's creature takes a generic action (Hide, Search, Dash, Disengage...), carried out the way the GM chose for it |
 | [`actionSave`](midi-next-Action-Reference#actionsave) | What an OverTime `actionSave=` becomes: the bearer repeats the effect's save by spending its action. Written by the conversion, not by hand |
 | [`ask`](midi-next-Action-Reference#ask) | Ask the player at that point in the actions; the answer is `choices.<id>` |
 | [`bonus`](midi-next-Action-Reference#bonus) | Add to, reroll, replace, give advantage to, or decide a roll as it is made; at roll events, a row in the roll bonus prompt |
@@ -662,7 +666,6 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`fails`](midi-next-Action-Reference#fails) | Make a use fail, its consumption handed back: the rule's own, or the one a reaction answers (Counterspell) |
 | [`grantAttacks`](midi-next-Action-Reference#grantattacks) | Grant extra attacks this turn |
 | [`heal`](midi-next-Action-Reference#heal) | Healing: added to the use's, or healed at once |
-| [`hide`](midi-next-Action-Reference#hide) | The user takes the Hiding condition with its check's total as the DC to find it |
 | [`macro`](midi-next-Action-Reference#macro) | Run a macro when nothing else says it: [OnUseToRules](https://github.com/tposney/midi-qol/blob/midi-next/docs/OnUseToRules-2026-12-04.md) |
 | [`modifier`](midi-next-Action-Reference#modifier) | Advantage, disadvantage, auto-success, minimums, criticals on rolls, before they are made |
 | [`move`](midi-next-Action-Reference#move) | Push, pull, slide; place inside, beside or outside |
@@ -674,7 +677,7 @@ Looking for `offer` or `choose`? They are parts of the rule, not actions: [secti
 | [`retarget`](midi-next-Action-Reference#retarget) | Redirect an attack (Sanctuary) |
 | [`roll`](midi-next-Action-Reference#roll) | Roll a value and keep it as `rolls.<as>` |
 | [`save`](midi-next-Action-Reference#save) | A save against a DC, or the save that applied the effect; `ifSaved` / `ifFailed` on the result (an activity's own save: `use`) |
-| [`search`](midi-next-Action-Reference#search) | The user's check searches; what it finds is revealed |
+| [`search`](midi-next-Action-Reference#search) | A search with no check: what the creature's passive scores find is revealed (the Search action itself is `act`) |
 | [`show`](midi-next-Action-Reference#show) | Hide or show tokens from players (with Midi QOL World, an object's scene documents too) |
 | [`table`](midi-next-Action-Reference#table) | Draw from a table; the row's actions run |
 | [`tell`](midi-next-Action-Reference#tell) | A chat message to the owners of `to`'s creatures and the GMs, the GMs only, or everyone, with expressions filled in and an optional journal page (Detect Evil and Good) |
