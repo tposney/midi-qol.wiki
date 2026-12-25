@@ -158,7 +158,7 @@ MidiQOL.entries.registerAction("summonWolves", async ({ action, found, context, 
 ```
 
 The action's words in the sentence view come from a `sentence` function or sentence templates in your lang file
-(`templates`, `variants`). Midi QOL World's object actions (`src/interactions/behaviour.ts`) are a complete example.
+(`templates`, `variants`). Midi QOL World's object actions (`src/genericActions/behaviour.ts`) are a complete example.
 
 Registering a type that already exists replaces that action: the new handler is given the previous one as `run.base`,
 to hand on what it doesn't do itself, and its model, label and words replace the previous ones; without a `priority` it
@@ -244,7 +244,7 @@ id) on the item, and is reported as a misfit without it.
 - **Activity types**: `MidiQOL.registerActivityPolicy(type, policy)`.
 - **Optional rules and settings**: a rule unit beside midi's (`MidiQOL.optionalRules`), with settings shown in
   midi's settings (`MidiQOL.settings.register`).
-- **Interactions**: `MidiQOL.interactions.register(id, definition)`: an action offered from the token HUD, with
+- **Generic actions**: `MidiQOL.genericActions.register(id, definition)`: an action offered from the token HUD, with
   its cost.
 - **Economy kinds**: a new kind of action in the ledger (`MidiQOL.economy`).
 - **HUD roles**: a module fills the action bar, the party or the turn order role. Entries of midi's own hub's

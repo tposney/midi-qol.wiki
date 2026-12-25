@@ -23,7 +23,7 @@ exist in combinations not tried yet.
 midi-next keeps to the engine; separate modules add the rest. The two most worlds want: **Midi QOL Content** (sample
 items and overlays) and, for anyone writing automation, **Midi QOL Editor**, which replaces per-sheet editing with
 one window for the whole item. Midi QOL Content also has an SRD Items compendium: SRD spells up to 3rd level,
-many automated with rules only, a proof of concept to look at. Also: Midi QOL World (world interactions and objects), Midi
+many automated with rules only, a proof of concept to look at. Also: Midi QOL World (world generic actions and objects), Midi
 QOL DAS HUD (a turn HUD), Roll Statistics, Encounter Chronicle (combat recaps), Readied Actions and the Setup Wizard. What each supplies: **[Companion modules](midi-next-Companion-Modules)**.
 
 ## Where to go next

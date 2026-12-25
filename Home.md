@@ -10,7 +10,7 @@ far more than a release usually does, and this page starts with what is new in i
 midi-next keeps midi's engine (attacks, saves, damage, effects) and aims to keep 14.7's settings, macros and effect
 flags working, and adds a great deal around it. An item's special behaviour can be data instead of a macro, midi follows the whole turn rather than one
 use at a time, a player answers every prompt in one place, and a use usually survives a reload. Companion modules
-add an editor, content, world interactions, HUDs and recaps. It is for Foundry 14 and dnd5e 6.1. Setting it up,
+add an editor, content, world generic actions, HUDs and recaps. It is for Foundry 14 and dnd5e 6.1. Setting it up,
 requirements and every page about it: **[midi-next: start here](midi-next)**.
 
 ### At a glance
@@ -54,7 +54,7 @@ midi-next. Details: **[Companion modules](midi-next-Companion-Modules)**.
 |---|---|
 | **Midi QOL Content** | Sample items written as rules, 70+ overlays that automate the book's items in place, the SRD Items proof of concept (SRD spells to 3rd level, many automated with rules only), recipes and sample effects. Recommended for every world |
 | **Midi QOL Editor** | The item view: one window that reads a whole item (activities, effects, rules) as rules text. An activity is edited from its sentence; a rule opens beside it to edit key by key. With recipes and an Automation tab. For anyone writing automation |
-| **Midi QOL World** | World interactions: looting, items dropped on the ground, containers with locks and traps, attackable doors and chests, pickpocketing, and objects with their own rules (a lever that opens a door, a trap) |
+| **Midi QOL World** | World generic actions: looting, items dropped on the ground, containers with locks and traps, attackable doors and chests, pickpocketing, and objects with their own rules (a lever that opens a door, a trap) |
 | **Midi QOL DAS HUD** | A turn HUD adapted from DAS · Combat UI: action bar, party portraits and initiative strip on midi's action economy |
 | **Midi QOL Roll Statistics** | Attacks, hits, criticals, damage, kills and saves per creature and player, per session and all time |
 | **Encounter Chronicle** | A battle report when a combat ends (outcome, awards, damage chart, timeline, an optional AI-written chronicle) and a history of fights |
@@ -116,7 +116,7 @@ More: [Rules](midi-next-Rules) (worked examples), [Item specification](midi-next
   say why: the action, bonus action, reaction or one-spell-slot-a-turn reasons (modern rules) are off, shown or warned
   by the Enforce settings; incapacitated and raging are off, warned or refused by their own settings; missing
   components are refused; a two-handed weapon with a shield is refused when *Check two-handed* is on (off by default).
-  Interactions, and Midi QOL World's doors and objects, follow the same Enforce settings: display only lets them run,
+  Generic actions, and Midi QOL World's doors and objects, follow the same Enforce settings: display only lets them run,
   warn asks.
 - **Attack and action limits.** How many actions, bonus actions, reactions and Attack-action attacks a creature has
   are numbers on effects (`flags.midi-qol.actions.actionsMax`, `bonusActionsMax`, `reactionsMax`, `attacksMax`,
@@ -135,7 +135,7 @@ More: [Rules](midi-next-Rules) (worked examples), [Item specification](midi-next
   interaction); otherwise switching is free. A thrown weapon leaves the hand until
   picked up. A rule can make a creature drop what it holds (Command, Fear): it is unequipped, or with Midi QOL World
   put on the ground beside the creature.
-- **Interactions** from the token HUD: Hide, Search, Stabilize, Help, Grapple, Shove and Escape; a grappler's move
+- **Generic actions** from the token HUD: Hide, Search, Stabilize, Help, Grapple, Shove and Escape; a grappler's move
   drags the grappled creature. With Midi QOL World, doors, locks and traps too. The free object interaction is
   tracked with its setting on (off by default). A creature with `flags.midi-qol.hide.plainSight` can
   hide anywhere, even in an enemy's sight (Hide in Plain Sight).

@@ -127,7 +127,7 @@ itself as a state machine and as a sequence across clients.
 | Action economy | Reaction / bonus action markers, checked in places | An **economy ledger** with kinds, costs and issues; a **turn model** says what is legal now |
 | Settings | One long configuration app | A settings registry and table, a Midi rules tab, profiles; modules' settings in their own tab |
 | Public surface | ~150 exports, undocumented hooks | `docs/surface.json`: 255 API names, 124 hooks, 44 services, 30 steps, 6 flows, 57 events, 37 actions, 49 tags, 232 flags; tests fail when it and the code disagree; `apiVersion` 2.0.0 |
-| Size | One module | midi-next plus companion modules: content, editor, world interactions, HUD and others moved out |
+| Size | One module | midi-next plus companion modules: content, editor, world generic actions, HUD and others moved out |
 
 ## 3. The workflow: how a use runs
 
@@ -432,7 +432,7 @@ A service is a named question midi asks. There are 44, on one registry (`MidiQOL
 | Rules questions | `cover`, `range`, `distance`, `perception`, `flanking`, `revealPolicy`, `attackOutcome`, `saveOutcome` |
 | Rolls and damage | `rollModifiers`, `rollBonuses`, `bonusPrompt`, `promptControls`, `diceReroll`, `damageContributions`, `damageModifiers` |
 | Asking people | `rollRequests`, `responses`, `targetConfirmation`, `chooseTokens` |
-| Areas, objects and interactions | `areaTargets`, `areaTargetRules`, `objectTargets`, `searchables`, `interactionAccess`, `interactionReach`, `interactionTarget`, `itemDrop` |
+| Areas, objects and generic actions | `areaTargets`, `areaTargetRules`, `objectTargets`, `searchables`, `genericActionAccess`, `genericActionReach`, `genericActionTarget`, `itemDrop` |
 | The shape of a use | `useFlow`, `multiattack`, `forcedMovement`, `deferredTriggers`, `weaponMastery` |
 | Presentation and record | `presenters`, `tokenVisuals`, `tokenNames`, `combatRecord`, `statistics` |
 | Configuration | `settingNeeds`, `conditions` |
@@ -511,7 +511,7 @@ Formats: [Rules](midi-next-Rules), [Item specification](midi-next-Item-Specifica
   refunded and reset in one place, with cost and issue contributors. The markers on the actor are the ledger's view.
 - **A turn model**: the movement budget, what is legal now and the reasons it isn't; attack and action limits.
 - **Hands**: which weapons are held, and what switching costs.
-- **Interactions**: registered things a creature can do to a token, door or object (Hide, Search, Grapple, Shove,
+- **Generic actions**: registered things a creature can do to a token, door or object (Hide, Search, Grapple, Shove,
   Help, doors), with reach and access as services.
 
 midi's hub, Midi QOL DAS HUD and Argon are views of these; none holds the state.
@@ -542,14 +542,14 @@ TroubleShooter lists each one not met with an Auto Fix. Retired settings read th
 
 ## 13. Companion modules
 
-midi-next keeps to the engine. Content, the authoring window, world interactions and the HUD are separate modules on
+midi-next keeps to the engine. Content, the authoring window, world generic actions and the HUD are separate modules on
 midi's public API, so each is also an example of extending midi:
 
 | Module | Builds on |
 |---|---|
 | Midi QOL Content (sample items, SRD items, 70 overlays) | rules, overlays, CAT registration |
 | Midi QOL Editor (the item view) | the entry editor services, rule formats |
-| Midi QOL World (objects, looting, locks, traps, doors) | interactions, `objectTargets`, `searchables`, `itemDrop`, rules on objects |
+| Midi QOL World (objects, looting, locks, traps, doors) | generic actions, `objectTargets`, `searchables`, `itemDrop`, rules on objects |
 | Midi QOL DAS HUD | the economy ledger, turn model, hands |
 | Readied Actions | deferred uses, `deferredTriggers` |
 | Roll Statistics, Encounter Chronicle | `statistics`, `combatRecord`, facts |

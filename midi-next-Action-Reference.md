@@ -236,7 +236,7 @@ that can be cancelled), that is cancelled. Elsewhere it does nothing.
 ### `act`
 
 **Take an action.** The rule's creature takes a generic action (Hide, Search, Dash, Disengage, Dodge, Help... the
-catalogue: `MidiQOL.interactions.list()`), carried out the way the GM chose for that action. Nothing more is paid: the
+catalogue: `MidiQOL.genericActions.list()`), carried out the way the GM chose for that action. Nothing more is paid: the
 feature's own activity cost what it costs.
 
 | Key | Type | Default | Meaning |
