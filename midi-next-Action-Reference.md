@@ -1036,24 +1036,27 @@ activity's own save or check.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `activity` | `this`, an activity's id or identifier, or `"@config.<key>"` | *needed* (editor: `this`) | The activity |
-| `item` | an item identifier | | Another item of the holder's (where `use` runs at once) |
+| `item` | an item identifier, or an item's uuid (`"@choices.<id>"`) | | Another item: the holder's by identifier, or the one given by uuid. Its activity named, else its first of the type named, else its first |
 | `to` | see below | | On whom |
-| `place` | `target`, `area`, `random` | | `target`: a summon's creatures placed where the (first) subject is. `area`: the activity's own template placed at the event's area's centre; its targets are those inside. `random`: a summon's creatures placed on a random unoccupied space within `within` feet of the holder (one a creature could reach from it without crossing a wall), not placed by the user |
+| `place` | `target`, `area`, `random` | | `target`: a summon's creatures placed where the (first) subject is (at an area event: an activity with an area of its own centred on the creature). `area`: the activity's own template placed at the event's area's centre (at a use event: the area that use placed); its targets are those inside. `random`: a summon's creatures placed on a random unoccupied space within `within` feet of the holder (one a creature could reach from it without crossing a wall), not placed by the user |
 | `within` | number (feet) | 30 | `place: "random"`: how far |
-| `near` | `{ within, max, of, withTarget, disposition }` | `within: 30` | With `to: "near"`: the creatures within `within` feet of the holder (`of: "target"`: of the target; `withTarget`: the target too), `disposition` `any` / `enemy` / `ally`; `max` the nearest (or the player picks), default all where it runs at once and 1 at a use event |
-| `rollAs`, `condition`, `consume`, `configure`, `chain` | | `rollAs: "self"`; `consume` and `configure` true | At a use event: as Trigger Activity's settings: who it is rolled as, a condition (the first target as `target`), whether it spends resources and shows its dialog, the chain limit |
-| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | Where it runs at once: the subjects' rolls of that use get it |
+| `near` | `{ within, max, of, withTarget, disposition, wallsBlock }` | `within: 30` | With `to: "near"`: the creatures within `within` feet of the holder (`of: "target"`: of the target; `withTarget`: the target too), `disposition` `any` / `enemy` / `ally` (the holder's); `wallsBlock: false`: those behind a wall too; `max` that many, picked by the holder's player or the nearest, default all where it runs at once and 1 at a use event |
+| `condition` | a condition | | It is used only if this holds (the first creature it goes to as `target`) |
+| `ability` | an ability, or `spellcasting` | | The ability of its attack and damage rolls (`spellcasting`: the triggering spell's at a use event, the rule's item's elsewhere). Not at an area event |
+| `consume`, `configure` | true / false | true at a use event, false elsewhere | Whether it spends its resources and shows its dialog. Not at an area event (the area's use never does) |
+| `rollAs`, `chain` | | `rollAs: "self"` | At a use event only, as Trigger Activity's settings: who it is rolled as, the chain limit |
+| `rollModifier`, `rolls` | `advantage` / `disadvantage`; roll kinds | | The rolls of those it goes to get it, in that use. Not at an area event |
 | `label` | text | | Its name |
 | `overtime` | text | | Instead of an activity: an ActivityOverTime change, by name |
 
 **Where:** it depends on the event:
 - **At a use event** (and `use.completed`): a trigger, run when the use's card is complete (at `use.completed`, at
   once). `to`: the use's own words `targets` (default), `hitTargets`, `missedTargets`, `failedSaves`, `saveTargets`,
-  `near`, `retarget` and `area`, or `target` (the event's one target), or any other creature word: `self` (the holder,
+  `near`, `retarget` and `area` (the creatures in the area the use placed), or `target` (the event's one target), or any other creature word: `self` (the holder,
   which is not the use's user when another creature's rule triggers it), `source`, `origin`, `choices.<id>`.
   `this` is the use's own activity.
-- **At an area event:** the area uses it on the creature in the area; `place: "area"` puts its template at the area's
-  centre. `this` is the activity that placed the area.
+- **At an area event:** the area uses it on the creature in the area (`to` and `near` are not read); `place: "area"`
+  puts its template at the area's centre. `this` is the rule's own activity, else the activity that placed the area.
 - **Elsewhere** (a turn, `area.ended`, a death, an object's event): used at once, nothing consumed, on `to` (whom, plus
   `near` and `area`: the creatures in the event's area), else the subjects. `place: "area"` uses it at the event's
   area's centre. Here `this` is the rule's own activity (an activity's rule) or the activity whose use applied the effect (an effect's rule); an item's rule names the activity.
