@@ -355,6 +355,7 @@ them. Here that is the bearer (`self`), or a creature that can reach the bearer:
 ```
 
 `damaging` is "about to take damage": the damage is worked out and not yet applied, so the change still counts.
+Damage that works out to none (immunity, a save for no damage, Evasion) raises no `damaging` rule and offers no damage reaction.
 `offer: "reaction"` puts it in the bearer's reaction prompt and spends the reaction; `activity` is the item's activity
 that pays (its spell slot or uses). `hasEffect(self.actor, 'bladesong')`: an effect from the item whose identifier is
 `bladesong` (see [Rule techniques](midi-next-Rule-Techniques#identifiers-and-ids-never-names)).

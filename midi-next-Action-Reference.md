@@ -75,7 +75,7 @@ The same fields make up the `ask` action's choice.
 | `kind` | A ready-made choice: `option`, `damageType`, `ability`, `skill`, `creatureType`, `conditions`, `targets`, `creatures`, `allies`, `enemies`, `items`, `number`, `allocate` (modules add more) |
 | `label` | The question |
 | `source`, `table` | Where the options come from, when no kind says: `list` (the `options`), `config` (a `CONFIG.DND5E` table named by `table`), `statuses`, `targets`, `creatures`, `partTypes`, `effects`, `items` |
-| `options` | The options for `list`: plain texts, or `value: label` pairs |
+| `options` | The options for `list`: plain texts, or `{ value, label }` objects (the form's text input takes `value: label`) |
 | `multi` | Ticked boxes: the answer is a list |
 | `radio` | One answer shown as radio buttons, every option in view (a creature's with its token image), not a drop-down |
 | `filter`, `selected` | Conditions on each option: which are offered, which start ticked (and are taken when nobody answers) |
@@ -277,7 +277,7 @@ taken); the answer is `choices.<id>` for the actions after it and the use's late
 **Branches:** `then` when answered, `else` when closed without an answer or outside a use.
 
 ```js
-{ type: "ask", id: "push", kind: "option", options: ["yes: Push it", "no: Leave it"],
+{ type: "ask", id: "push", kind: "option", options: [{ value: "yes", label: "Push it" }, { value: "no", label: "Leave it" }],
   then: [{ type: "move", push: 10, if: "choices.push === 'yes'" }] }
 ```
 
